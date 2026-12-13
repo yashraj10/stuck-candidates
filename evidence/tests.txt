@@ -1,6 +1,7 @@
 test_default_folder_is_out_and_the_as_of_date (test_end_to_end.SampleRunTest.test_default_folder_is_out_and_the_as_of_date) ... ok
 test_empty_file_writes_summary_and_no_drafts (test_end_to_end.SampleRunTest.test_empty_file_writes_summary_and_no_drafts) ... ok
 test_folder_that_cannot_be_written_is_one_plain_sentence (test_end_to_end.SampleRunTest.test_folder_that_cannot_be_written_is_one_plain_sentence) ... ok
+test_internal_outcome_names_never_shown (test_end_to_end.SampleRunTest.test_internal_outcome_names_never_shown) ... ok
 test_sample_writes_summary_and_two_drafts (test_end_to_end.SampleRunTest.test_sample_writes_summary_and_two_drafts) ... ok
 test_same_seed_same_file (test_large_file.LargeFileTest.test_same_seed_same_file) ... ok
 test_ten_thousand_rows_accounted_for_in_time (test_large_file.LargeFileTest.test_ten_thousand_rows_accounted_for_in_time) ... ok
@@ -36,6 +37,38 @@ test_stale_drafts_removed_other_files_kept (test_output.OutputTests.test_stale_d
 test_summary_lists_unassigned_and_each_manager (test_output.OutputTests.test_summary_lists_unassigned_and_each_manager) ... ok
 test_totals_add_up_to_row_count (test_output.OutputTests.test_totals_add_up_to_row_count) ... ok
 test_two_managers_and_unassigned_give_two_drafts_and_summary (test_output.OutputTests.test_two_managers_and_unassigned_give_two_drafts_and_summary) ... ok
+test_also_applying_and_score_only_when_present (test_output.SummaryPolishTests.test_also_applying_and_score_only_when_present) ... ok
+test_data_problems_say_spreadsheet_row (test_output.SummaryPolishTests.test_data_problems_say_spreadsheet_row) ... ok
+test_drafts_parse_back_with_headers_and_every_candidate (test_output.SummaryPolishTests.test_drafts_parse_back_with_headers_and_every_candidate) ... ok
+test_email_groups_by_job_and_keeps_order (test_output.SummaryPolishTests.test_email_groups_by_job_and_keeps_order) ... ok
+test_empty_file_says_so_and_writes_no_drafts (test_output.SummaryPolishTests.test_empty_file_says_so_and_writes_no_drafts) ... ok
+test_escaping_and_header_injection (test_output.SummaryPolishTests.test_escaping_and_header_injection) ... ok
+test_every_issue_shown_grouped_with_line (test_output.SummaryPolishTests.test_every_issue_shown_grouped_with_line) ... ok
+test_every_outcome_has_plain_words_on_page_and_in_terminal (test_output.SummaryPolishTests.test_every_outcome_has_plain_words_on_page_and_in_terminal) ... ok
+test_invalid_address_in_config_does_not_crash (test_output.SummaryPolishTests.test_invalid_address_in_config_does_not_crash) ... ok
+test_job_groups_ordered_by_longest_wait_undated_last (test_output.SummaryPolishTests.test_job_groups_ordered_by_longest_wait_undated_last) ... ok
+test_left_out_lists_name_each_candidate (test_output.SummaryPolishTests.test_left_out_lists_name_each_candidate) ... ok
+test_long_data_problem_groups_fold_away_but_keep_every_entry (test_output.SummaryPolishTests.test_long_data_problem_groups_fold_away_but_keep_every_entry) ... ok
+test_manager_without_address_gets_draft_without_to_and_summary_warns (test_output.SummaryPolishTests.test_manager_without_address_gets_draft_without_to_and_summary_warns) ... ok
+test_missing_days_and_single_day (test_output.SummaryPolishTests.test_missing_days_and_single_day) ... ok
+test_no_hiring_manager_none_stuck (test_output.SummaryPolishTests.test_no_hiring_manager_none_stuck) ... ok
+test_no_hiring_manager_rolled_up_by_job (test_output.SummaryPolishTests.test_no_hiring_manager_rolled_up_by_job) ... ok
+test_nobody_stuck (test_output.SummaryPolishTests.test_nobody_stuck) ... ok
+test_non_ascii_manager_gets_ascii_slug (test_output.SummaryPolishTests.test_non_ascii_manager_gets_ascii_slug) ... ok
+test_non_ascii_name_round_trips (test_output.SummaryPolishTests.test_non_ascii_name_round_trips) ... ok
+test_nothing_to_do_is_one_sentence (test_output.SummaryPolishTests.test_nothing_to_do_is_one_sentence) ... ok
+test_row_without_disposition_is_counted_and_flagged (test_output.SummaryPolishTests.test_row_without_disposition_is_counted_and_flagged) ... ok
+test_rules_follow_changed_settings (test_output.SummaryPolishTests.test_rules_follow_changed_settings) ... ok
+test_rules_table_comes_from_settings (test_output.SummaryPolishTests.test_rules_table_comes_from_settings) ... ok
+test_script_in_source_name_and_issue_is_escaped (test_output.SummaryPolishTests.test_script_in_source_name_and_issue_is_escaped) ... ok
+test_slug_collision_gives_two_files (test_output.SummaryPolishTests.test_slug_collision_gives_two_files) ... ok
+test_stale_drafts_removed_other_files_kept (test_output.SummaryPolishTests.test_stale_drafts_removed_other_files_kept) ... ok
+test_steps_with_zero_count_are_left_out (test_output.SummaryPolishTests.test_steps_with_zero_count_are_left_out) ... ok
+test_summary_lists_unassigned_and_each_manager (test_output.SummaryPolishTests.test_summary_lists_unassigned_and_each_manager) ... ok
+test_ten_entries_start_open (test_output.SummaryPolishTests.test_ten_entries_start_open) ... ok
+test_totals_add_up_to_row_count (test_output.SummaryPolishTests.test_totals_add_up_to_row_count) ... ok
+test_two_managers_and_unassigned_give_two_drafts_and_summary (test_output.SummaryPolishTests.test_two_managers_and_unassigned_give_two_drafts_and_summary) ... ok
+test_what_to_do_now_comes_first_and_uses_real_counts (test_output.SummaryPolishTests.test_what_to_do_now_comes_first_and_uses_real_counts) ... ok
 test_bad_config (test_reader.CliTest.test_bad_config) ... ok
 test_directory (test_reader.CliTest.test_directory) ... ok
 test_long_groups_are_capped (test_reader.CliTest.test_long_groups_are_capped) ... ok
@@ -63,6 +96,7 @@ test_utf8_with_byte_order_mark (test_reader.EncodingTest.test_utf8_with_byte_ord
 test_issue_per_problem (test_reader.MessyRowTest.test_issue_per_problem) ... ok
 test_kept_row_values (test_reader.MessyRowTest.test_kept_row_values) ... ok
 test_messages_name_the_candidate (test_reader.MessyRowTest.test_messages_name_the_candidate) ... ok
+test_messages_say_row_and_are_true_for_every_blank_manager (test_reader.MessyRowTest.test_messages_say_row_and_are_true_for_every_blank_manager) ... ok
 test_only_blank_and_no_identity_rows_are_skipped (test_reader.MessyRowTest.test_only_blank_and_no_identity_rows_are_skipped) ... ok
 test_comma_and_newline_inside_quotes (test_reader.QuotedFieldTest.test_comma_and_newline_inside_quotes) ... ok
 test_date_formats_and_scores (test_reader.SampleExportTest.test_date_formats_and_scores) ... ok
@@ -112,6 +146,6 @@ test_reason_and_action_come_from_config (test_rules.ThresholdTest.test_reason_an
 test_default_rule_and_one_issue_per_status (test_rules.UnknownStatusTest.test_default_rule_and_one_issue_per_status) ... ok
 
 ----------------------------------------------------------------------
-Ran 112 tests in 1.392s
+Ran 146 tests in 1.603s
 
 OK

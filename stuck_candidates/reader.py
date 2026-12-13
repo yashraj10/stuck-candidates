@@ -103,7 +103,7 @@ def _parse_csv(text: str) -> tuple[list[tuple[int, list[str]]], list[Issue]]:
             start = end + 1
     except csv.Error:
         raise ExportError(
-            f"The file could not be read near line {reader.line_num}; "
+            f"The file could not be read near row {reader.line_num}; "
             "it may not be a CSV export from Discovered."
         ) from None
     return records, issues
@@ -133,10 +133,10 @@ def _read_line_alone(line: str) -> list[str]:
 
 
 def _unclosed_quote_issue(start: int, end: int) -> Issue:
-    lines = f"lines {start} to {end} were read one line at a time" if end > start else f"line {start} was read on its own"
+    rows = f"rows {start} to {end} were read one row at a time" if end > start else f"row {start} was read on its own"
     return Issue(
         start, "unclosed_quote",
-        f"Line {start} has a quotation mark that is never closed, so {lines} and nobody was lost; "
+        f"Row {start} has an unmatched quotation mark, so {rows} and nobody was lost; "
         "please check those rows.",
     )
 
@@ -195,7 +195,7 @@ def _clean_row(
     line: int, fields: list[str], positions: dict, n_headers: int, formats: list[str]
 ) -> tuple[Optional[Row], list[Issue]]:
     if _is_blank(fields):
-        return None, [Issue(line, "blank_row", f"Line {line} is empty, so it was skipped.")]
+        return None, [Issue(line, "blank_row", f"Row {line} is empty, so it was skipped.")]
 
     def value(field: str) -> str:
         i = positions.get(field)
@@ -203,7 +203,7 @@ def _clean_row(
 
     name, email = value("name"), value("email").lower()
     if not name and not email:
-        return None, [Issue(line, "no_identity", f"The row on line {line} has no name or email, so it was left out.")]
+        return None, [Issue(line, "no_identity", f"Row {line} has no name or email, so it was left out.")]
 
     who = name or email
     issues = []
@@ -222,7 +222,7 @@ def _clean_row(
     if not manager:
         issues.append(Issue(
             line, "blank_manager",
-            f"{who} has no hiring manager; they were kept and will go on the unassigned list.",
+            f"{who} has no hiring manager; if they are stuck they are listed under 'No hiring manager'.",
         ))
     raw_date = value("status_date")
     status_date = _parse_date(raw_date, formats) if raw_date else None

@@ -44,7 +44,10 @@ class SampleRunTest(unittest.TestCase):
 
         summary = (out / "summary.html").read_text(encoding="utf-8")
         self.assertIn(
-            "47 rows in the file: 23 stuck, 14 on track, 4 closed, 1 duplicate, 2 superseded, 3 no status date.",
+            "<p>47 rows in the file:</p><ul><li>Stuck: 23</li><li>On track: 14</li>"
+            "<li>Finished (for example Rejected): 4</li><li>Exact copy of another row: 1</li>"
+            "<li>Older row, replaced by a newer one: 2</li>"
+            "<li>No status date, so the wait cannot be worked out: 3</li></ul>",
             summary,
         )
 
@@ -55,6 +58,17 @@ class SampleRunTest(unittest.TestCase):
         self.assertTrue(result.stdout.rstrip().endswith(
             f"Open {out / 'summary.html'} in your browser, check it, then send each draft."
         ))
+
+    def test_internal_outcome_names_never_shown(self):
+        # Prompt 06 item 2: page, drafts and terminal use plain words only
+        for fixture in (SAMPLE, ROOT / "tests" / "fixtures" / "kitchen_sink.csv"):
+            out = self.tmp / fixture.stem
+            result = run_cli(str(fixture), "--as-of", "2026-11-30", "--out", str(out))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            shown = [result.stdout, *(p.read_text(encoding="utf-8") for p in out.iterdir())]
+            for text in shown:
+                for word in ("superseded", "closed", "disposition"):
+                    self.assertNotIn(word, text.lower(), fixture.name)
 
     def test_default_folder_is_out_and_the_as_of_date(self):
         result = run_cli(str(SAMPLE), "--as-of", "2026-11-30", cwd=self.tmp)

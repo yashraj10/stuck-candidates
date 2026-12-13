@@ -77,7 +77,7 @@ class DuplicateAndConflictTest(unittest.TestCase):
         self.assertEqual(stuck_lines(result), [5])
         [issue] = result.issues
         self.assertEqual((issue.line, issue.code), (47, "duplicate_row"))
-        self.assertIn("appears twice (lines 5 and 47); it was counted once", issue.message)
+        self.assertIn("appears twice (rows 5 and 47); it was counted once", issue.message)
 
     def test_same_date_written_differently_is_a_duplicate(self):
         a = row(2, "A", days_ago=10)
@@ -93,7 +93,7 @@ class DuplicateAndConflictTest(unittest.TestCase):
         self.assertEqual(result.dispositions, {6: "superseded", 48: "on_track"})
         [issue] = result.issues
         self.assertEqual((issue.line, issue.code), (6, "status_conflict"))
-        for text in ("Interview Scheduled", "17 Nov 2026", "New candidate", "28 Nov 2026", "line 48", "later one"):
+        for text in ("Interview Scheduled", "17 Nov 2026", "New candidate", "28 Nov 2026", "row 48", "later one"):
             self.assertIn(text, issue.message)
 
     def test_conflict_dated_beats_undated(self):
@@ -325,7 +325,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         out = result.stdout
         for text in (
-            "Checked as of 2026-11-30", "Stuck: 23", "On track: 14", "Closed (rejected): 4",
+            "Checked as of 2026-11-30", "Stuck: 23", "On track: 14", "Finished (for example Rejected): 4",
             "Dana Wu (13 stuck)", "Mike Torres (5 stuck)", "No hiring manager (5 stuck)",
             "Rows that appear twice (counted once) (1)",
             "Candidates with two statuses for the same job (the latest was used) (2)",

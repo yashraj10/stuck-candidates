@@ -12,8 +12,10 @@ from html import escape
 from pathlib import Path
 from typing import Optional
 
-from .models import DISPOSITIONS, Result, StuckItem
+from .config import text_key
+from .models import DISPOSITIONS, Result, StuckItem, outcome_label
 from .reader import Issue, Row
+from .rules import DEFAULT_ACTION
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 EML_POLICY = email.policy.default.clone(linesep="\r\n")  # .eml files use CRLF line endings
@@ -24,7 +26,7 @@ ISSUE_HEADINGS = {
     "encoding": "The file was not saved as UTF-8",
     "missing_column": "Columns missing from the file (left blank)",
     "unknown_column": "Columns the tool does not know (ignored)",
-    "unclosed_quote": "Rows with a quotation mark that is never closed",
+    "unclosed_quote": "Rows with an unmatched quotation mark",
     "blank_row": "Empty rows (skipped)",
     "no_identity": "Rows with no name or email (skipped)",
     "extra_fields": "Rows with more values than columns (extra values ignored)",
@@ -39,27 +41,9 @@ ISSUE_HEADINGS = {
     "unknown_status": "Statuses the tool does not know (general rule used)",
     "future_date": "Candidates whose status date is in the future (not checked)",
 }
-# Wording per disposition in the totals sentence.
-COUNT_LABELS = {
-    "stuck": "stuck",
-    "on_track": "on track",
-    "closed": "closed",
-    "duplicate": "duplicate",
-    "superseded": "superseded",
-    "no_date": "no status date",
-    "no_status": "no status",
-    "future_date": "dated in the future",
-}
-# Heading and one-sentence reason for each disposition that is on no list.
-LEFT_OUT = {
-    "closed": ("Closed", "the status means the application is finished (for example Rejected), so nobody needs chasing."),
-    "duplicate": ("Duplicate", "an exact copy of another row, so it was counted once."),
-    "superseded": ("Superseded", "an older row for the same person and job; the newer row was used."),
-    "no_date": ("No status date", "the status date is blank or unreadable, so the tool cannot tell how long they have waited."),
-    "no_status": ("No status", "the row has no status, so the tool cannot tell which stage they are at."),
-    "future_date": ("Dated in the future", "the status date is after the as-of date, so the days waiting cannot be counted."),
-}
 NO_DECISION = "no_decision"  # a row the rules gave no disposition; should not happen, but never hide it
+OPEN_UP_TO = 10   # a "Not on any list" group this long or shorter starts open
+LONG_GROUP = 20   # a "Data problems" group longer than this starts collapsed
 
 CSS = """
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
@@ -106,7 +90,8 @@ def write_outputs(
 
     summary = out / "summary.html"
     summary.write_text(
-        _summary(result, reader_issues, rows, drafts, source_name, datetime.now()), encoding="utf-8"
+        _summary(result, reader_issues, rows, drafts, source_name, datetime.now(), out, config),
+        encoding="utf-8",
     )
     return [summary, *eml_paths]
 
@@ -178,14 +163,19 @@ def _by_job(items: list[StuckItem]) -> list[tuple[str, list[StuckItem]]]:
 # ---------- summary page ----------
 
 def _summary(
-    result: Result, reader_issues: list[Issue], rows: list[Row], drafts: list, source_name: str, now: datetime
+    result: Result, reader_issues: list[Issue], rows: list[Row], drafts: list, source_name: str, now: datetime,
+    out_dir: Path, config: dict,
 ) -> str:
+    issues = [*reader_issues, *result.issues]
+    unassigned = result.by_manager.get("", [])
     parts = [
         f"<h1>Stuck candidates: {escape(source_name)}</h1>",
         f"<p>As of {_day(result.as_of)}. Generated {_day(now.date())} at {now:%H:%M}.</p>",
+        "<h2>What to do now</h2>",
+        _to_do_html(len(drafts), len(unassigned), len(issues), out_dir),
     ]
     counts = _disposition_counts(result, rows)
-    parts += ["<h2>Totals</h2>", f"<p>{escape(_totals_sentence(len(rows), counts))}</p>"]
+    parts += ["<h2>Totals</h2>", _totals_html(len(rows), counts)]
     if counts.get(NO_DECISION):
         parts.append(
             f'<p class="warn">{counts[NO_DECISION]} rows were given no decision by the tool. '
@@ -211,9 +201,9 @@ def _summary(
     else:
         parts.append("<p>No drafts were written: every stuck candidate has no hiring manager (see below).</p>")
 
-    parts.append("<h2>No hiring manager</h2>")
-    unassigned = result.by_manager.get("", [])
-    parts.append(_items_table(unassigned, show_job=True) if unassigned else "<p>None.</p>")
+    parts.append('<section id="no-manager"><h2>No hiring manager</h2>')
+    parts.append(_no_manager_html(result, rows))
+    parts.append(_items_table(unassigned, show_job=True) + "</section>" if unassigned else "</section>")
 
     if drafts:
         parts.append("<h2>Each hiring manager's list</h2>")
@@ -221,9 +211,27 @@ def _summary(
         for manager, _, _, items, _ in drafts:
             parts += [f"<h3>{escape(manager)} ({len(items)})</h3>", _items_table(items, show_job=True)]
 
-    parts += ["<h2>Data problems</h2>", _issues_html([*reader_issues, *result.issues])]
-    parts += ["<h2>Not on any list, and why</h2>", _left_out_html(counts)]
+    parts += ['<section id="data-problems"><h2>Data problems</h2>', _issues_html(issues), "</section>"]
+    parts += ["<h2>Not on any list, and why</h2>", _left_out_html(result, rows)]
+    parts.append(_rules_html(config))
     return _page(f"Stuck candidates: {source_name}", "\n".join(parts))
+
+
+def _to_do_html(n_drafts: int, n_unassigned: int, n_issues: int, out_dir: Path) -> str:
+    """Numbered steps from the real counts; a step whose count is zero is left out."""
+    steps = []
+    if n_drafts:
+        steps.append(
+            f"Send the {_count(n_drafts, 'email draft')}. They are in the folder "
+            f"{escape(str(out_dir))}, next to this page."
+        )
+    if n_unassigned:
+        steps.append(f'<a href="#no-manager">Give {_count(n_unassigned, "stuck candidate")} a hiring manager</a>.')
+    if n_issues:
+        steps.append(f'<a href="#data-problems">Look over {_count(n_issues, "data problem")}</a>.')
+    if not steps:
+        return "<p>Nothing to do: nobody is stuck and the file has no data problems.</p>"
+    return "<ol>" + "".join(f"<li>{step}</li>" for step in steps) + "</ol>"
 
 
 def _disposition_counts(result: Result, rows: list[Row]) -> dict[str, int]:
@@ -234,12 +242,42 @@ def _disposition_counts(result: Result, rows: list[Row]) -> dict[str, int]:
     return counts
 
 
-def _totals_sentence(n_rows: int, counts: dict[str, int]) -> str:
-    order = [*DISPOSITIONS, *sorted(d for d in counts if d not in DISPOSITIONS)]
-    shown = [
-        f"{counts[d]} {COUNT_LABELS.get(d, d.replace('_', ' '))}" for d in order if counts.get(d)
-    ]
-    return f"{n_rows} {'row' if n_rows == 1 else 'rows'} in the file" + (f": {', '.join(shown)}." if shown else ".")
+def _ordered(dispositions) -> list[str]:
+    """Known dispositions in the usual order, anything else after."""
+    return sorted(dispositions, key=lambda d: DISPOSITIONS.index(d) if d in DISPOSITIONS else len(DISPOSITIONS))
+
+
+def _totals_html(n_rows: int, counts: dict[str, int]) -> str:
+    shown = "".join(f"<li>{escape(outcome_label(d))}: {counts[d]}</li>" for d in _ordered(counts) if counts[d])
+    head = f"<p>{n_rows} {'row' if n_rows == 1 else 'rows'} in the file{':' if shown else '.'}</p>"
+    return head + (f"<ul>{shown}</ul>" if shown else "")
+
+
+def _no_manager_html(result: Result, rows: list[Row]) -> str:
+    """One line per job with candidates who have no hiring manager, then whether any are stuck."""
+    jobs: dict[str, list] = {}  # job key -> [title as first written, candidates, stuck]
+    for row in rows:
+        # copies and older rows of an application are not extra candidates
+        if not row.hiring_manager and result.dispositions.get(row.line) not in ("duplicate", "superseded"):
+            jobs.setdefault(text_key(row.job_title), [row.job_title or "No job title", 0, 0])[1] += 1
+    for item in result.by_manager.get("", []):
+        jobs.setdefault(text_key(item.row.job_title), [item.row.job_title or "No job title", 0, 0])[2] += 1
+    if not jobs:
+        return "<p>None.</p>"
+    lines = []
+    for title, n, n_stuck in sorted(jobs.values(), key=lambda job: -job[1]):
+        if n == 1:
+            stuck = "stuck" if n_stuck else "not stuck"
+        else:
+            stuck = f"{n_stuck} of them stuck" if n_stuck else "none of them stuck"
+        lines.append(
+            f"<li>{escape(_one_line(title))}: {_count(n, 'candidate')} {'has' if n == 1 else 'have'} "
+            f"no hiring manager ({stuck})</li>"
+        )
+    roll_up = f"<ul>{''.join(lines)}</ul>"
+    if not result.by_manager.get(""):
+        roll_up += "<p>None of them is stuck.</p>"
+    return roll_up
 
 
 def _issues_html(issues: list[Issue]) -> str:
@@ -251,28 +289,68 @@ def _issues_html(issues: list[Issue]) -> str:
     order = [c for c in ISSUE_HEADINGS if c in groups] + [c for c in groups if c not in ISSUE_HEADINGS]
     parts = []
     for code in order:
-        heading = ISSUE_HEADINGS.get(code, code.replace("_", " ").capitalize())
+        title = f"{ISSUE_HEADINGS.get(code, code.replace('_', ' ').capitalize())} ({len(groups[code])})"
         body = "".join(
             f"<tr><td>{'whole file' if i.line is None else i.line}</td><td>{escape(i.message)}</td></tr>"
             for i in groups[code]
         )
-        parts.append(
-            f"<h3>{escape(heading)} ({len(groups[code])})</h3>"
-            f"<table><tr><th>Line</th><th>Problem</th></tr>{body}</table>"
-        )
+        table = f"<table><tr><th>Spreadsheet row</th><th>Problem</th></tr>{body}</table>"
+        if len(groups[code]) > LONG_GROUP:
+            parts.append(_details(title, table, open_=False))
+        else:
+            parts.append(f"<h3>{escape(title)}</h3>{table}")
     return "\n".join(parts)
 
 
-def _left_out_html(counts: dict[str, int]) -> str:
-    lines = []
-    for disposition, n in counts.items():
-        if disposition in ("stuck", "on_track") or not n:
-            continue
-        label, why = LEFT_OUT.get(
-            disposition, (disposition.replace("_", " ").capitalize(), "the tool gave no reason; please report it.")
+def _left_out_html(result: Result, rows: list[Row]) -> str:
+    """Every row that is neither stuck nor on track, named, grouped by why it is on no list."""
+    groups: dict[str, list[Row]] = {}
+    for row in rows:
+        disposition = result.dispositions.get(row.line, NO_DECISION)
+        if disposition not in ("stuck", "on_track"):
+            groups.setdefault(disposition, []).append(row)
+    if not groups:
+        return "<p>Every row is either stuck or on track.</p>"
+    parts = []
+    for disposition in _ordered(groups):
+        group = groups[disposition]
+        body = "".join(
+            "<tr>" + "".join(f"<td>{escape(c)}</td>" for c in (
+                row.name or row.email, row.job_title or "No job title", row.status or "No status", str(row.line),
+            )) + "</tr>"
+            for row in group
         )
-        lines.append(f"<li>{escape(label)} ({n}): {escape(why)}</li>")
-    return f"<ul>{''.join(lines)}</ul>" if lines else "<p>Every row is either stuck or on track.</p>"
+        table = f"<table><tr><th>Candidate</th><th>Job</th><th>Status</th><th>Spreadsheet row</th></tr>{body}</table>"
+        parts.append(_details(f"{outcome_label(disposition)}: {len(group)}", table, open_=len(group) <= OPEN_UP_TO))
+    return "\n".join(parts)
+
+
+def _rules_html(config: dict) -> str:
+    """The stuck rules from the settings, so the office manager can see why someone is listed."""
+    stages = config.get("stages")
+    if not stages:  # only a hand-made settings dict in tests lacks stages; load_config requires them
+        return ""
+    rules = []
+    for stage in stages:
+        if stage.get("closed"):
+            rules.append((stage["status"], "Never: the application is finished", ""))
+            continue
+        when = f"{_count(stage['min_days'], 'day')} or more"
+        if stage.get("flag_without_date"):
+            when += ", or if the status date is missing"
+        rules.append((stage["status"], when, stage["action"]))
+    if "default_min_days" in config:
+        rules.append(("Any other status", f"{_count(config['default_min_days'], 'day')} or more", DEFAULT_ACTION))
+    body = "".join("<tr>" + "".join(f"<td>{escape(c)}</td>" for c in rule) + "</tr>" for rule in rules)
+    return (
+        "<h2>How 'stuck' is decided</h2>"
+        "<p>A candidate is stuck when they have been at the same status for at least the time below, "
+        "counted from the status date to the as-of date.</p>"
+        "<table><tr><th>Status</th><th>Stuck after waiting</th><th>Next step</th></tr>"
+        f"{body}</table>"
+        '<p class="muted">These rules come from the settings file (config/default.json unless another '
+        "was chosen); change them there.</p>"
+    )
 
 
 # ---------- shared pieces ----------
@@ -291,6 +369,11 @@ def _items_table(items: list[StuckItem], show_job: bool) -> str:
         body.append("<tr>" + "".join(f"<td>{escape(c)}</td>" for c in cells) + "</tr>")
     header = "".join(f"<th>{h}</th>" for h in head)
     return f"<table><tr>{header}</tr>{''.join(body)}</table>"
+
+
+def _details(summary: str, body: str, open_: bool) -> str:
+    """A section the reader can fold away; `summary` is plain text and stays visible."""
+    return f"<details{' open' if open_ else ''}><summary>{escape(summary)}</summary>{body}</details>"
 
 
 def _page(title: str, body: str) -> str:
@@ -333,6 +416,10 @@ def _one_line(text: str) -> str:
 
 def _key(name: str) -> str:
     return _one_line(name).casefold()
+
+
+def _count(n: int, noun: str) -> str:
+    return f"{n} {noun}{'' if n == 1 else 's'}"
 
 
 def _waiting(days: Optional[int]) -> str:

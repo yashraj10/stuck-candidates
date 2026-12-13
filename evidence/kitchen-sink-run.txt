@@ -6,56 +6,56 @@ Read tests/fixtures/kitchen_sink.csv
 Columns the tool does not know (ignored) (1)
   Column 'Recruiter Notes' is not one the tool knows, so it was ignored.
 
-Rows with a quotation mark that is never closed (1)
-  Line 29
+Rows with an unmatched quotation mark (1)
+  Row 29
 
 Empty rows (skipped) (1)
-  Line 13
+  Row 13
 
 Rows with no name or email (skipped) (1)
-  Line 12
+  Row 12
 
 Rows with more values than columns (extra values ignored) (1)
-  Line 27
+  Row 27
 
 Candidates with no status (1)
-  Line 11
+  Row 11
 
 Candidates with no hiring manager (2)
-  Lines 9, 24
+  Rows 9, 24
 
 Candidates with no status date (1)
-  Line 10
+  Row 10
 
 Candidates whose status date could not be read (1)
-  Line 7
+  Row 7
 
 Candidates whose assessment score is not a whole number (1)
-  Line 22
+  Row 22
 
 Rows that appear twice (counted once) (1)
-  Line 14
+  Row 14
 
 Candidates with two statuses for the same job (the latest was used) (1)
-  Line 15
+  Row 15
 
 Statuses the tool does not know (general rule used) (1)
   1 candidate has the status 'On Hold', which is not in the settings; checked with the general rule of more than 7 days.
 
 Candidates whose status date is in the future (not checked) (1)
-  Line 8
+  Row 8
 
 Checked as of 2026-11-30
 
 What happened to each row
   Stuck: 17
   On track: 4
-  Closed (rejected): 1
-  Duplicate rows (counted once): 1
-  Older statuses replaced by a newer one: 1
-  No status date, so cannot tell how long: 1
+  Finished (for example Rejected): 1
+  Exact copy of another row: 1
+  Older row, replaced by a newer one: 1
+  No status date, so the wait cannot be worked out: 1
   No status: 1
-  Status date in the future: 1
+  Status date is in the future: 1
 
 Dana Wu (10 stuck)
   Ivy Tran | Office Assistant | In 'On Hold' for more than a week | 29 days | Review and move forward or close out

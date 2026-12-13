@@ -83,7 +83,7 @@ def _drop_duplicates(rows: list[Row], dispositions: dict, issues: list) -> list[
             dispositions[row.line] = "duplicate"
             issues.append(Issue(
                 row.line, "duplicate_row",
-                f"{_who(row)}'s row for {_job(row)} appears twice (lines {first_line[key]} and {row.line}); "
+                f"{_who(row)}'s row for {_job(row)} appears twice (rows {first_line[key]} and {row.line}); "
                 "it was counted once.",
             ))
         else:
@@ -118,8 +118,8 @@ def _conflict_issue(old: Row, kept: Row) -> Issue:
     return Issue(
         old.line, "status_conflict",
         f"{_who(kept)} has two statuses for {_job(kept)}: '{old.status or 'no status'}' on "
-        f"{_day(old.status_date)} (line {old.line}) and '{kept.status or 'no status'}' on "
-        f"{_day(kept.status_date)} (line {kept.line}); {why}, '{kept.status or 'no status'}'.",
+        f"{_day(old.status_date)} (row {old.line}) and '{kept.status or 'no status'}' on "
+        f"{_day(kept.status_date)} (row {kept.line}); {why}, '{kept.status or 'no status'}'.",
     )
 
 

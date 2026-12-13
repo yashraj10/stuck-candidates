@@ -163,6 +163,15 @@ class MessyRowTest(unittest.TestCase):
         self.assertIn("lee.moe@example.com", messages[9])
         self.assertIn("'85%'", messages[10])
 
+    def test_messages_say_row_and_are_true_for_every_blank_manager(self):
+        # Prompt 06 items 4 and 6
+        messages = {i.line: i.message for i in self.issues}
+        self.assertEqual(messages[2], "Gus Hale has no hiring manager; if they are stuck they are listed under "
+                                      "'No hiring manager'.")
+        self.assertEqual(messages[5], "Row 5 has no name or email, so it was left out.")
+        self.assertEqual(messages[6], "Row 6 is empty, so it was skipped.")
+        self.assertFalse(any("line" in m.lower() for m in messages.values()))
+
 
 class EmptyFileTest(TempFileMixin, unittest.TestCase):
     def assert_empty(self, path):
@@ -260,13 +269,13 @@ class CliTest(TempFileMixin, unittest.TestCase):
 
     def test_long_groups_are_capped(self):
         result = self.run_cli("data/sample_export.csv")
-        self.assertIn("Lines 8, 10, 18, 21, 22, 28, 32, 35, 40, 45\n", result.stdout)
+        self.assertIn("Rows 8, 10, 18, 21, 22, 28, 32, 35, 40, 45\n", result.stdout)
         rows = "\n".join(
             ["Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score"]
             + [f"P{n},p{n}@example.com,Plumber,,New candidate,2026-11-20,70" for n in range(12)]
         )
         result = self.run_cli(str(self.write_bytes(rows.encode())))
-        self.assertIn("Lines 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 and 2 more", result.stdout)
+        self.assertIn("Rows 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 and 2 more", result.stdout)
 
 
 # --- Prompt 02: reader gaps found in review (F1-F5) ---
@@ -291,7 +300,7 @@ class UnclosedQuoteTest(TempFileMixin, unittest.TestCase):
         self.assertEqual(rows[1].status, "New candidate")
         self.assertEqual(rows[3].job_title, "Plumber, Senior")
         self.assertEqual(codes(issues), [(3, "unclosed_quote")])
-        self.assertIn("lines 3 to 5", issues[0].message)
+        self.assertIn("rows 3 to 5", issues[0].message)
 
     def test_unclosed_quote_on_last_row_runs_to_end_of_file(self):
         rows, issues = self.read_text(HEADER + person("Amy") + '"' + person("Ed"))
@@ -307,7 +316,7 @@ class UnclosedQuoteTest(TempFileMixin, unittest.TestCase):
         rows, issues = self.read_text(HEADER + person("Amy") + '"' + person("Ben") + person("Cy") + person("Ed"))
         self.assertEqual([(r.line, r.name) for r in rows], [(2, "Amy"), (3, "Ben"), (4, "Cy"), (5, "Ed")])
         self.assertEqual(codes(issues), [(3, "unclosed_quote")])
-        self.assertIn("lines 3 to 5", issues[0].message)
+        self.assertIn("rows 3 to 5", issues[0].message)
 
     def test_unclosed_quote_closed_by_a_stray_quote_later(self):
         # The span's last line has ONE quote (odd), so a last-line parity rule misses this.
@@ -334,7 +343,7 @@ class UnclosedQuoteTest(TempFileMixin, unittest.TestCase):
     def test_cli_has_heading_for_unclosed_quote(self):
         result = run_cli(str(FIXTURES / "unclosed_quote.csv"))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Rows with a quotation mark that is never closed (1)", result.stdout)
+        self.assertIn("Rows with an unmatched quotation mark (1)", result.stdout)
 
 
 class Utf16Test(TempFileMixin, unittest.TestCase):

@@ -26,3 +26,21 @@ class Result:
 
 
 DISPOSITIONS = ("stuck", "on_track", "closed", "duplicate", "superseded", "no_date", "no_status", "future_date")
+# Plain words for each disposition, shared by the summary page and the terminal summary.
+# The internal names ("closed", "superseded") are never shown to the user.
+OUTCOME_WORDS = {
+    "stuck": "stuck",
+    "on_track": "on track",
+    "closed": "finished (for example Rejected)",
+    "duplicate": "exact copy of another row",
+    "superseded": "older row, replaced by a newer one",
+    "no_date": "no status date, so the wait cannot be worked out",
+    "no_status": "no status",
+    "future_date": "status date is in the future",
+}
+
+
+def outcome_label(disposition: str) -> str:
+    """The plain words for a disposition, with a capital first letter, for use as a label."""
+    words = OUTCOME_WORDS.get(disposition, disposition.replace("_", " "))
+    return words[:1].upper() + words[1:]

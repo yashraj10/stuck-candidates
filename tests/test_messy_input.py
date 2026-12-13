@@ -43,7 +43,7 @@ class NoStatusDateTest(PipelineTestCase):
         self.assertEqual(run.result.dispositions, {2: "stuck", 3: "stuck", 4: "no_date", 5: "stuck"})
         draft = run.drafts["email-jo-park.eml"]
         self.assertEqual(draft.count("Waiting: date missing"), 2)
-        self.assertIn("No status date (1)", run.summary)
+        self.assertIn("<summary>No status date, so the wait cannot be worked out: 1</summary>", run.summary)
 
 
 class MixedDateFormatsTest(PipelineTestCase):

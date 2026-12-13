@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Optional
 
 from .config import ConfigError, load_config
-from .models import DISPOSITIONS, Result
+from .models import DISPOSITIONS, Result, outcome_label
 from .output import write_outputs
 from .reader import ExportError, Issue, Row, read_export
 from .rules import find_stuck
@@ -20,7 +20,7 @@ HEADINGS = {
     "encoding": "The file was not saved as UTF-8",
     "missing_column": "Columns missing from the file (left blank)",
     "unknown_column": "Columns the tool does not know (ignored)",
-    "unclosed_quote": "Rows with a quotation mark that is never closed",
+    "unclosed_quote": "Rows with an unmatched quotation mark",
     "blank_row": "Empty rows (skipped)",
     "no_identity": "Rows with no name or email (skipped)",
     "extra_fields": "Rows with more values than columns (extra values ignored)",
@@ -34,17 +34,6 @@ HEADINGS = {
     "ambiguous_job": "Job titles used by more than one hiring manager (treated as separate jobs)",
     "unknown_status": "Statuses the tool does not know (general rule used)",
     "future_date": "Candidates whose status date is in the future (not checked)",
-}
-# Plain-English label per disposition, in DISPOSITIONS order.
-DISPOSITION_LABELS = {
-    "stuck": "Stuck",
-    "on_track": "On track",
-    "closed": "Closed (rejected)",
-    "duplicate": "Duplicate rows (counted once)",
-    "superseded": "Older statuses replaced by a newer one",
-    "no_date": "No status date, so cannot tell how long",
-    "no_status": "No status",
-    "future_date": "Status date in the future",
 }
 SKIP_CODES = {"blank_row", "no_identity"}
 MAX_SHOWN = 10
@@ -120,7 +109,7 @@ def format_summary(path: Path, rows: list[Row], issues: list[Issue]) -> str:
         lines = [str(i.line) for i in group if i.line is not None]
         if lines:
             more = f" and {len(lines) - MAX_SHOWN} more" if len(lines) > MAX_SHOWN else ""
-            out.append(f"  {'Line' if len(lines) == 1 else 'Lines'} {', '.join(lines[:MAX_SHOWN])}{more}")
+            out.append(f"  {'Row' if len(lines) == 1 else 'Rows'} {', '.join(lines[:MAX_SHOWN])}{more}")
     return "\n".join(out)
 
 
@@ -141,7 +130,7 @@ def format_result(result: Result) -> str:
     """The as-of date, what happened to each row, then each manager's stuck list."""
     counts = Counter(result.dispositions.values())
     out = [f"Checked as of {result.as_of:%Y-%m-%d}", "", "What happened to each row"]
-    out += [f"  {DISPOSITION_LABELS[d]}: {counts[d]}" for d in DISPOSITIONS if counts[d]]
+    out += [f"  {outcome_label(d)}: {counts[d]}" for d in DISPOSITIONS if counts[d]]
     for manager, items in result.by_manager.items():
         out += ["", f"{manager or 'No hiring manager'} ({len(items)} stuck)"]
         for item in items:
