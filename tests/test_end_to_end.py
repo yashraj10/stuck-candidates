@@ -46,11 +46,9 @@ class SampleRunTest(unittest.TestCase):
         self.assertEqual(msg["To"].addresses[0].addr_spec, "mike.torres@example.com")
 
         summary = (out / "summary.html").read_text(encoding="utf-8")
-        self.assertIn(
-            '<p class="lede">47 rows in the file: 23 stuck, 14 on track, 4 finished, 6 copies, older rows or rows '
-            "with no date. Every row is on the stuck list or in one of these groups.</p>",
-            summary,
-        )
+        self.assertIn('<span class="tip" id="i-else">The file has 47 rows. Every row is on the stuck list or in one of '
+                      "these groups.</span>", summary)
+        self.assertIn('<a class="n" href="#stuck">Stuck<span class="ct">23</span></a>', summary)
         for heading, n in (("On track", 14), ("Finished", 4), ("Exact copy", 1), ("Older row replaced", 2),
                            ("No status date", 3)):
             self.assertIn(f'<h2 class="gh">{heading}<span class="n">{n}</span></h2>', summary)

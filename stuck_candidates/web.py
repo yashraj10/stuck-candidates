@@ -22,7 +22,7 @@ from .rules import find_stuck
 
 MAX_UPLOAD_BYTES = 4_000_000  # Vercel refuses request bodies over 4.5 MB, so stay under that
 MAX_PAGE_BYTES = 4_000_000    # a bigger results page is shortened: see _fit
-MAX_GROUP_ROWS = 200          # rows each Data problems or Everyone else group keeps when a page is too big
+MAX_GROUP_ROWS = 200          # rows each Data problems or Not stuck group keeps when a page is too big
 MAX_INLINE_DRAFT_BYTES = 1_000_000  # drafts bigger than this in all are left out of the page, before the list is cut
 MAX_RULES_BYTES = 8_000       # the X-Rules header, percent-encoded; the default rules take about 1,500
 MAX_KEPT_FILE_BYTES = 1_500_000  # the upload page keeps a file this size or smaller in the tab, for the Rules screen
@@ -60,8 +60,8 @@ WEB_CSS = """
 .go label{font-size:var(--s);display:inline-flex;gap:8px;align-items:center}
 .go input[type=date]{font:inherit;font-size:var(--s);height:40px;border:2px solid var(--line);border-radius:999px;
  padding:0 14px} #msg{margin:16px 0 0;min-height:1.5em;color:var(--ink)}
-.webbar{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;padding:16px 0}
-.webbar p{margin:0;color:var(--ink);font-size:var(--s)} .saved{margin:16px 0 0;color:var(--ink)}
+.notes{display:grid;gap:6px;margin:0 0 20px;padding:12px 18px;background:#fff7ec;border:1px solid #f3dcbc;
+ border-radius:12px;max-width:900px} .notes p{margin:0;color:#4a2f00;font-size:var(--s)} .saved{margin:16px 0 0;color:var(--ink)}
 """
 
 UPLOAD_SCRIPT = r"""
@@ -227,19 +227,16 @@ def _check(environ: dict, start_response: Callable, config_path: Optional[str]) 
     def render(limit: Optional[int], groups: Optional[int] = None) -> str:
         page = render_summary(result, reader_issues, rows, config, name, links, list_limit=limit, defaults=defaults,
                               web=True, group_limit=groups)
-        notices = ("<p><b>Rules applied.</b> The stuck list, the drafts and everyone else have been worked out again "
+        notices = ("<p><b>Rules applied.</b> The stuck list, the drafts and the Not stuck screen have been worked out again "
                    "with the rules on the Rules screen.</p>" if applied else "")
-        notices += ('<p>Each "Download draft" saves that email draft, for you to open in your mail program and send. '
-                   '"Write in Gmail" copies the email text and shows how to paste it into a new Gmail message.</p>'
-                   if links else "")
         if drafts_left_out:
             notices += ("<p><b>This file is too large for the web version to include email drafts; run the tool on "
                         "your computer to get them.</b></p>")
         if groups is not None:
             notices += (f"<p><b>This file is too big to show every row on one web page.</b> Each group on the Data "
-                        f"problems and Everyone else screens shows its first {groups}; the command-line tool shows "
+                        f"problems and Not stuck screens shows its first {groups}; the command-line tool shows "
                         "all of them.</p>")
-        if limit == 0:  # so many other rows (data problems, everyone else) that no stuck row fits
+        if limit == 0:  # so many other rows (data problems, not stuck) that no stuck row fits
             notices += (f"<p><b>This file is too big for the stuck list to fit on one web page.</b> The list is left "
                         f"out; every number still counts all {total}. To see the list, run the tool on your "
                         "computer.</p>")
@@ -247,14 +244,14 @@ def _check(environ: dict, start_response: Callable, config_path: Optional[str]) 
             notices += (f"<p><b>This file has too many stuck candidates for one web page.</b> The list shows the "
                         f"{limit} longest stuck of {total}, and leaves out {total - limit}. Every number counts all "
                         f"{total}. To see the whole list, run the tool on your computer.</p>")
-        bar = f'<div class="webbar"><a class="btn q" href="/">Check another file</a>{notices}</div>'
-        return page.replace(MAIN_OPEN, MAIN_OPEN + bar, 1).replace("</style>", WEB_CSS + "</style>", 1)
+        notes = f'<div class="notes" role="status">{notices}</div>' if notices else ""
+        return page.replace(MAIN_OPEN, MAIN_OPEN + notes, 1).replace("</style>", WEB_CSS + "</style>", 1)
 
     return _respond(start_response, 200, _fit(render, total))
 
 
 def _fit(render: Callable[..., str], total: int) -> str:
-    """The whole page; when it is too big, each Data problems and Everyone else group cut to its first
+    """The whole page; when it is too big, each Data problems and Not stuck group cut to its first
     MAX_GROUP_ROWS; when it is still too big, the page with as many of the longest-stuck rows as fit.
     (The drafts are left out before this, in _check.)"""
     page = render(None)

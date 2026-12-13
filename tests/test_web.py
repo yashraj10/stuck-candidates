@@ -22,7 +22,7 @@ from urllib.parse import quote
 from stuck_candidates import web
 from stuck_candidates.config import apply_rules, load_config, rules_of
 from stuck_candidates.reader import ExportError, read_export, read_export_bytes
-from tests.pipeline_check import list_rows, settings_file
+from tests.pipeline_check import list_rows, settings_file, visible
 from tests.test_large_file import generate
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -89,11 +89,13 @@ class UploadPageTest(unittest.TestCase):
         status, _, page = check(SAMPLE.read_bytes())
         self.assertEqual(status, 200)
         self.assertIn('<h1>Stuck candidates<span class="c">23</span></h1>', page)
-        self.assertIn('<a class="btn q" href="/">Check another file</a>', page)
-        # at the top of the screens, above the stuck list, so it shows on every screen
-        button = '<a class="btn q" href="/">Check another file</a>'  # the menu has the same words, as a link
-        self.assertLess(page.index("<main>"), page.index(button))
-        self.assertLess(page.index(button), page.index('<section class="view" id="stuck">'))
+        # prompt 12: "Check another file" is only in the left menu, which shows beside every screen; the strip at
+        # the top of the screens (that button and the paragraph about the two draft buttons) is gone
+        self.assertEqual(page.count("Check another file"), 1)
+        self.assertLess(page.index("Check another file"), page.index("<main>"))
+        self.assertNotIn('class="webbar"', page)
+        self.assertNotIn('class="notes"', page)  # no notice to show for the sample
+        self.assertEqual(visible(page).count("Nothing is sent for you."), 1)
         self.assertIn("Made from sample_export.csv", page)
         self.assertEqual(len(list_rows(page)), 23)
 
@@ -204,7 +206,7 @@ class UploadPageTest(unittest.TestCase):
         self.assertEqual(len(list_rows(page)), 23)  # the whole stuck list, nothing trimmed
         self.assertNotIn("too many stuck candidates for one web page", page)
         self.assertIn("<b>This file is too big to show every row on one web page.</b> Each group on the Data "
-                      "problems and Everyone else screens shows its first 200; the command-line tool shows all of "
+                      "problems and Not stuck screens shows its first 200; the command-line tool shows all of "
                       "them.", page)
         # counts stay true to the whole file
         problems = re.search(r'<h1>Data problems<span class="c">(\d+)</span></h1>', page)
@@ -320,7 +322,8 @@ class WebFixesTest(unittest.TestCase):
         self.assertEqual(page.count('<textarea class="gmtext"'), 2)
         self.assertNotIn("body=", page)
         self.assertIn('href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=dana.wu%40example.com&amp;su=', page)
-        self.assertIn('"Write in Gmail" copies the email text and shows how to paste it into a new Gmail message.', page)
+        self.assertIn("&quot;Write in Gmail&quot; copies the email text and shows how to paste it into a new Gmail "
+                      "message.", page)  # prompt 12: in the drafts' info icon
         self.assertNotIn("Draft not included", page)
         self.assertNotIn("include email drafts", page)
 
@@ -561,8 +564,8 @@ class RulesOnTheWebTest(unittest.TestCase):
     def test_results_page_menu_and_button_both_go_back_to_the_upload_page(self):
         page = check(SAMPLE.read_bytes())[2]
         nav = page.split('<nav class="nav"')[1].split("</nav>")[0]
-        self.assertIn('<a class="n back" href="/">Check another file</a><p class="foot">', nav)
-        self.assertIn('<a class="btn q" href="/">Check another file</a>', page)  # the button stays
+        self.assertIn('As of 30 Nov 2026</p><a class="btn back" href="/">Check another file</a>', nav)
+        self.assertEqual(page.count("Check another file"), 1)  # prompt 12: the button over the screens is gone
 
     def test_the_results_rules_screen_can_apply(self):
         page = check(SAMPLE.read_bytes())[2]

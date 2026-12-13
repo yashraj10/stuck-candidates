@@ -14,10 +14,10 @@ from urllib.parse import parse_qs, urlsplit
 from stuck_candidates.config import apply_rules, load_config, open_reason, rules_of
 from stuck_candidates.models import DISPOSITIONS, OUTCOME_WORDS, Result, StuckItem
 from stuck_candidates.cli import format_result
-from stuck_candidates.output import (ELSE_GROUPS, PAGE_SIZE, SUMMARY_CSS, SUMMARY_SCRIPT, drafts_for, render_summary,
+from stuck_candidates.output import (DRAFTS_INFO, ELSE_GROUPS, PAGE_SIZE, SUMMARY_CSS, SUMMARY_SCRIPT, drafts_for, render_summary,
                                      write_outputs)
 from stuck_candidates.reader import Issue, Row
-from tests.pipeline_check import fold, list_rows, rules_form, section, settings_file, visible
+from tests.pipeline_check import fold, info, list_rows, rules_form, section, settings_file, tip_text, visible
 
 AS_OF = date(2026, 11, 30)
 
@@ -240,11 +240,11 @@ class OutputTests(unittest.TestCase):
         result = make_result({}, extra_dispositions={2: "on_track"})
         paths, summary = self.run_outputs(result, rows=[row])
         self.assertEqual(paths, [self.out / "summary.html"])
-        self.assertIn('<section class="view" id="stuck"><h1>Nobody is stuck this week</h1><p class="lede">The one '
-                      "candidate in export.csv is not stuck as of 30 Nov 2026. No email drafts were written, because "
-                      "there is nothing to chase.</p>", summary)
-        self.assertIn('<p class="lede">1 row in the file: 0 stuck, 1 on track, 0 finished, 0 copies, older rows or '
-                      "rows with no date.", summary)
+        self.assertIn('<section class="view" id="stuck"><div class="title"><h1>Nobody is stuck this week</h1>', summary)
+        self.assertIn('<p class="lede">The one candidate in export.csv is not stuck as of 30 Nov 2026. No email drafts '
+                      "were written, because there is nothing to chase.</p>", summary)
+        self.assertEqual(tip_text(summary, "else"), "The file has 1 row. Every row is on the stuck list or in one of "
+                                                    "these groups.")
         self.assertNotIn('<table class="list"', summary)
 
     def test_empty_file_says_so_and_writes_no_drafts(self):
@@ -265,10 +265,13 @@ class OutputTests(unittest.TestCase):
         rows = rows_of(result, extra)
         _, summary = self.run_outputs(result, rows=rows)
         others = section(summary, "else")
-        self.assertIn('<h1>Everyone else<span class="c">7</span></h1>', others)
-        self.assertIn(f'<p class="lede">{len(rows)} rows in the file: 4 stuck, 2 on track, 1 finished, 3 copies, older '
-                      "rows or rows with no date, 1 dated in the future. Every row is on the stuck list or in one of "
-                      "these groups.</p>", others)
+        self.assertIn('<h1>Not stuck<span class="c">7</span></h1>', others)
+        # prompt 12: the long paragraph that counted every group (zeros included) and the coloured bar are gone;
+        # the row total and where every row is sit behind the title's info icon
+        self.assertEqual(tip_text(others, "else"), f"The file has {len(rows)} rows. Every row is on the stuck list or "
+                                                   "in one of these groups.")
+        self.assertNotIn("filebar", others)
+        self.assertNotIn("rows in the file", others)
         folds = dict(re.findall(r'<h2 class="gh">([^<]+)<span class="n">(\d+)</span></h2>', others))
         self.assertEqual(folds, {"On track": "2", "Finished": "1", "Exact copy": "1", "Older row replaced": "1",
                                  "No status date": "1", "Future date": "1"})
@@ -283,10 +286,11 @@ class OutputTests(unittest.TestCase):
     def test_row_without_disposition_is_counted_and_flagged(self):
         result = make_result({})
         _, summary = self.run_outputs(result, rows=[make_row(2, "Ann Bell", "Dana Wu")])
-        self.assertIn("1 row in the file: 0 stuck, 0 on track, 0 finished, 0 copies, older rows or rows with no "
-                      "date, 1 given no decision.", summary)
         self.assertIn('<p class="warn">1 rows were given no decision by the tool.', summary)
-        self.assertIn('<h2 class="gh">No decision<span class="n">1</span></h2>', summary)
+        # one group: a plain heading with its reason behind an info icon, no lone tab
+        self.assertIn('<h2 class="gh">No decision<span class="n">1</span>'
+                      + info("g0", "No decision", "")[0] + "</h2>", summary)
+        self.assertNotIn('id="etabs"', summary)
 
     def test_every_issue_shown_grouped_with_line(self):
         reader_issues = [Issue(None, "missing_column", "No score column.")] + [
@@ -352,11 +356,12 @@ class SummaryPageTests(OutputTests):
     def test_check_another_file_is_in_the_menu_of_the_web_page_only(self):
         web_page = self.page(self.two_managers(), web=True)
         nav = web_page.split('<nav class="nav"')[1].split("</nav>")[0]
-        self.assertIn('<a class="n" href="#rules">Rules</a><a class="n back" href="/">Check another file</a>'
-                      '<p class="foot"><b>Nothing has been sent.</b>', nav)
+        # prompt 12: a button under the file name and date, and the only place it appears
+        self.assertIn('As of 30 Nov 2026</p><a class="btn back" href="/">Check another file</a><a class="n" '
+                      'href="#stuck">', nav)
+        self.assertEqual(web_page.count("Check another file"), 1)
         written = self.page(self.two_managers())
         self.assertNotIn("Check another file", written)  # the written page has no upload page to go back to
-        self.assertIn('<a class="n" href="#rules">Rules</a><p class="foot">', written)
 
     # prompt 11 (was "the header comes first"): a left menu with live counts, then the four screens
     def test_left_menu_links_each_screen_with_its_count(self):
@@ -366,16 +371,19 @@ class SummaryPageTests(OutputTests):
         _, summary = self.run_outputs(result, rows=rows_of(result, extra), reader_issues=issues)
         self.assertIn(
             '<div class="app"><nav class="nav" aria-label="Screens"><p class="brand">Stuck candidates</p>'
-            '<p class="wk">Week of 30 Nov 2026<br>export.csv</p>'
-            '<a class="n" href="#stuck">Stuck candidates<span class="ct">4</span></a>'
+            # prompt 12: the file, then "As of" (the date checked for, not a week); no "Settings" label, and
+            # nothing after Rules
+            '<p class="wk">export.csv<br>As of 30 Nov 2026</p>'
+            '<a class="n" href="#stuck">Stuck<span class="ct">4</span></a>'
             '<a class="n" href="#problems">Data problems<span class="ct">3</span></a>'
-            '<a class="n" href="#else">Everyone else<span class="ct">1</span></a>'
-            '<p class="set">Settings</p><a class="n" href="#rules">Rules</a>'
-            '<p class="foot"><b>Nothing has been sent.</b> Drafts wait for you to check them.</p></nav><main>', summary)
+            '<a class="n" href="#else">Not stuck<span class="ct">1</span></a>'
+            '<a class="n" href="#rules">Rules</a></nav><main>', summary)
+        self.assertNotIn("Week of", summary)
+        self.assertNotIn("Nothing has been sent", summary)
         # each count is the screen's own
         self.assertIn('<h1>Stuck candidates<span class="c">4</span></h1>', section(summary, "stuck"))
         self.assertIn('<h1>Data problems<span class="c">3</span></h1>', section(summary, "problems"))
-        self.assertIn('<h1>Everyone else<span class="c">1</span></h1>', section(summary, "else"))
+        self.assertIn('<h1>Not stuck<span class="c">1</span></h1>', section(summary, "else"))
         self.assertIn("<h1>Rules</h1>", section(summary, "rules"))
         self.assertIn("<title>Stuck candidates, week of 30 Nov 2026</title>", summary)
         self.assertIn('<meta name="generator" content="stuck-candidates">', summary)
@@ -389,11 +397,12 @@ class SummaryPageTests(OutputTests):
         self.assertIn('<span class="v">0</span>with no hiring manager', page)
         self.assertNotIn('id="nomgrlede"', page)
 
-    def test_four_summary_numbers(self):
+    # prompt 12: three cards; the stuck count is in the title and the menu already
+    def test_three_summary_numbers(self):
         page = self.page(self.two_managers())
+        self.assertEqual(section(page, "stuck").count("<li><button"), 3)
         self.assertIn(
             '<ul class="sum" aria-label="Summary. Each number filters the list.">'
-            '<li><button type="button" data-q="all" aria-pressed="true"><span class="v">4</span>stuck</button></li>'
             '<li><button type="button" data-q="longest" aria-pressed="false"><span class="v">20<small> days</small>'
             '</span>longest wait</button></li>'
             '<li><button type="button" data-q="b3" data-label="Waiting 15 days or more" aria-pressed="false">'
@@ -495,17 +504,18 @@ class SummaryPageTests(OutputTests):
         config = {**load_config(None), **self.config}
         paths, summary = self.run_outputs(result, rows=rows, config=config)
         self.assertEqual(paths, [self.out / "summary.html"])
+        button, tip = info("stuck", "stuck candidates", 'A candidate is stuck after 3 or more days at Assessment '
+                           "Completed or Interview Requested, or 8 or more days in any other stage. "
+                           '<a href="#rules">See or change the rules</a>')
         self.assertIn(
-            '<section class="view" id="stuck"><h1>Nobody is stuck this week</h1><p class="lede">None of the 2 '
-            "candidates in export.csv is stuck as of 30 Nov 2026. No email drafts were written, because there is "
-            'nothing to chase.</p><p class="lede">A candidate is stuck after 3 or more days at Assessment Completed or '
-            'Interview Requested, or 8 or more days in any other stage. <a href="#rules">See or change the rules</a>'
-            '</p></section><section class="view" id="problems">', summary)
+            f'<section class="view" id="stuck"><div class="title"><h1>Nobody is stuck this week</h1>{button}</div>{tip}'
+            '<p class="lede">None of the 2 candidates in export.csv is stuck as of 30 Nov 2026. No email drafts were '
+            'written, because there is nothing to chase.</p></section><section class="view" id="problems">', summary)
         self.assertIn('<h1>Data problems<span class="c">0</span></h1><p class="lede">None found.</p>', summary)
         self.assertIn('<tr><td class="r">Row 2</td><td>Amy</td><td>Plumber</td><td>New candidate</td>'
                       "<td>29 days</td><td>Dana Wu</td></tr>", summary)
         self.assertIn('<h2 class="gh">Finished<span class="n">1</span></h2>', summary)
-        self.assertIn('<a class="n" href="#stuck">Stuck candidates<span class="ct">0</span></a>', summary)
+        self.assertIn('<a class="n" href="#stuck">Stuck<span class="ct">0</span></a>', summary)
         for absent in ('<table class="list"', '<ul class="sum"', '<div class="drafts">'):
             self.assertNotIn(absent, summary)
 
@@ -561,10 +571,10 @@ class SummaryPageTests(OutputTests):
             label = words[0].upper() + words[1:]
             if disposition != "stuck":  # the page: a short name and a one-sentence reason per group
                 name, reason = ELSE_GROUPS[disposition]
-                self.assertIn(f'<h2 class="gh">{name}<span class="n">1</span></h2><p class="lede">{html.escape(reason)}'
-                              "</p>", summary)
+                # prompt 12: the reason moved behind an info icon beside the group's tab
+                self.assertRegex(summary, f'<h2 class="gh">{name}<span class="n">1</span></h2>'
+                                          f'<span class="tip" id="i-g\\d">{re.escape(html.escape(reason))}</span>')
             self.assertIn(f"  {label}: 1", terminal)
-        self.assertIn("1 stuck", section(summary, "else"))
 
     def test_left_out_lists_name_each_candidate(self):
         rows = [
@@ -577,8 +587,8 @@ class SummaryPageTests(OutputTests):
         head = ("<thead><tr><th>Row</th><th>Candidate</th><th>Role</th><th>Stage</th><th>In that stage</th>"
                 "<th>Hiring manager</th></tr></thead>")
         self.assertIn('<div class="grp" data-g="0"><h2 class="gh">Finished<span class="n">1</span></h2>'
-                      '<p class="lede">Their stage is a finished stage in the rules (for example Rejected), so nobody '
-                      f'needs chasing.</p><table class="p">{head}<tbody><tr><td class="r">Row 2</td><td>Ann Bell</td>'
+                      '<span class="tip" id="i-g0">Their stage is a finished stage in the rules (for example Rejected), '
+                      f'so nobody needs chasing.</span><table class="p">{head}<tbody><tr><td class="r">Row 2</td><td>Ann Bell</td>'
                       "<td>Plumber</td><td>Rejected</td><td>29 days</td><td>Dana Wu</td></tr></tbody></table></div>",
                       others)
         self.assertIn('<tr><td class="r">Row 3</td><td>&lt;b&gt;Bo&lt;/b&gt; Chan</td><td>No job title</td>'
@@ -729,9 +739,9 @@ class SummaryPageTests(OutputTests):
         path.write_text(json.dumps(settings), encoding="utf-8")
         config = load_config(str(path))
         page = self.page(self.two_managers(), config=config)
-        self.assertIn('<p class="lede">A candidate is stuck after 1 or more days at Phone Screen, 4 or more days at '
-                      'Trial Shift or Offer Sent, or 10 or more days in any other stage. <a href="#rules">See or change '
-                      "the rules</a></p>", page)
+        self.assertEqual(tip_text(page, "stuck"), 'A candidate is stuck after 1 or more days at Phone Screen, 4 or more '
+                         'days at Trial Shift or Offer Sent, or 10 or more days in any other stage. <a href="#rules">See '
+                         "or change the rules</a>")
         rules = section(page, "rules")
         _, rows, other = rules_form(page)
         self.assertEqual([(r["status"], r["days"], r["no_date"], r["action"]) for r in rows if not r["finished"]],
@@ -778,15 +788,14 @@ class ScreensTests(OutputTests):
         # only the script's own class hides screens; it shows the one named after the # in the address
         self.assertIn(".js .view{display:none} .js .view.on{display:block}", SUMMARY_CSS)
         self.assertIn("var v=location.hash.slice(1);if(!views.some(function(s){return s.id===v}))v='stuck';", SUMMARY_SCRIPT)
-        self.assertIn("window.addEventListener('hashchange',show);", SUMMARY_SCRIPT)
+        self.assertIn("window.addEventListener('hashchange',function(){tipHide();show()});", SUMMARY_SCRIPT)
         # the filter bar is part of the stuck screen, so it cannot stay on screen over the others
         self.assertIn('<div class="ctl" id="ctl" hidden>', section(page, "stuck"))
 
     def test_sample_menu_counts(self):
         run = self.sample()
         self.assertEqual(len(run.issues), 18)
-        for key, label, n in (("stuck", "Stuck candidates", 23), ("problems", "Data problems", 18),
-                              ("else", "Everyone else", 24)):
+        for key, label, n in (("stuck", "Stuck", 23), ("problems", "Data problems", 18), ("else", "Not stuck", 24)):
             self.assertIn(f'<a class="n" href="#{key}">{label}<span class="ct">{n}</span></a>', run.summary)
 
     def test_score_column_after_days_with_a_labelled_dash_for_no_score(self):
@@ -843,7 +852,7 @@ class ScreensTests(OutputTests):
         row = dataclasses.replace(make_row(2, "Ann Bell", "Dana Wu"), status_date=date(2026, 12, 4))
         _, summary = self.run_outputs(make_result({}, extra_dispositions={2: "future_date"}), rows=[row])
         self.assertIn("<td>Offer Sent</td><td>Dated 4 Dec 2026</td><td>Dana Wu</td>", section(summary, "else"))
-        self.assertIn('<h2 class="gh">Future date<span class="n">1</span></h2>', summary)
+        self.assertIn('<h2 class="gh">Future date<span class="n">1</span>' + info("g0", "Future date", "")[0], summary)
 
     def test_a_file_where_nobody_has_a_score(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1018,3 +1027,98 @@ class GmailTests(OutputTests):
         self.assertEqual(page.count(">Write in Gmail</button>"), 2)
         self.assertEqual(page.count(">Open Gmail</a>"), 2)
         self.assertEqual(len(self.hidden_texts(page)), 2)
+
+
+class InfoIconTests(OutputTests):
+    """Prompt 12: each screen says a thing once; explanations sit behind small info icons."""
+
+    SAMPLE = Path(__file__).resolve().parent.parent / "data" / "sample_export.csv"
+
+    def sample(self):
+        from tests.pipeline_check import run_pipeline
+        return run_pipeline(self.SAMPLE, self.out).summary
+
+    def page(self, result, links=None):
+        return render_summary(result, [], rows_of(result), self.config, "export.csv", links or {})
+
+    def tips(self, page: str) -> dict[str, str]:
+        return dict(re.findall(r'<span class="tip" id="i-([^"]+)">(.*?)</span>(?=<|$)', page))
+
+    def test_each_icon_is_a_named_button_tied_to_its_text(self):
+        page = self.sample()
+        buttons = re.findall(r'<button type="button" class="info" aria-label="About ([^"]+)" '
+                             r'aria-describedby="i-([^"]+)" aria-expanded="false" hidden>i</button>', page)
+        self.assertEqual(len(buttons), page.count('class="info"'))
+        keys = [key for _, key in buttons]
+        self.assertEqual(len(keys), len(set(keys)))  # one text per icon, each id once
+        for key in keys:
+            self.assertEqual(page.count(f'id="i-{key}"'), 1)
+        self.assertEqual({about for about, _ in buttons} >= {"stuck candidates", "the drafts", "data problems",
+                                                             "rows that are not stuck"}, True)
+
+    def test_the_moved_sentences_are_in_their_icons_and_each_shows_once(self):
+        page = self.sample()
+        moved = {
+            "stuck": 'A candidate is stuck after 3 or more days at Assessment Completed or Interview Requested, or 8 or '
+                     'more days in any other stage. <a href="#rules">See or change the rules</a>',
+            "drafts": html.escape(DRAFTS_INFO),
+            "problems": "Things the tool found in the spreadsheet. It kept going and nobody was lost. Fix these in "
+                        "Discovered when you can.",
+            "else": "The file has 47 rows. Every row is on the stuck list or in one of these groups.",
+        }
+        tips = self.tips(page)
+        for key, text in moved.items():
+            self.assertEqual(tips[key], text)
+        for n, (name, reason) in enumerate(v for k, v in ELSE_GROUPS.items()
+                                           if k in ("on_track", "closed", "no_date", "superseded", "duplicate")):
+            self.assertIn(html.escape(reason), tips.values())
+        # every explanation is said once in what a person reads, and only inside its icon
+        words = visible(page)
+        outside = visible(re.sub(r'<span class="tip" id="i-[^"]+">.*?</span>(?=<|$)', " ", page))
+        for text in [*moved.values(), *(html.escape(r) for _, r in ELSE_GROUPS.values())]:
+            sentence = visible(text).split(". ")[0]
+            if sentence.strip():
+                self.assertLessEqual(words.count(html.unescape(sentence)), 1, sentence)
+                self.assertNotIn(html.unescape(sentence), html.unescape(outside), sentence)
+
+    def test_the_drafts_icon_says_what_each_button_does_and_that_nothing_is_sent(self):
+        page = self.page(self.two_managers(), links={"Dana Wu": "d.eml", "Mike Torres": "m.eml"})
+        button, tip = info("drafts", "the drafts", html.escape(DRAFTS_INFO))
+        self.assertIn(f'<div class="drafts"><span class="h">Drafts to send</span>{button}{tip}<span class="d">', page)
+        for words in ("Download draft", "Write in Gmail", "Nothing is sent for you. You send each one."):
+            self.assertIn(words, DRAFTS_INFO)
+        # no draft at all: nothing for the icon to explain
+        self.assertNotIn('id="i-drafts"', self.page(self.two_managers()))
+
+    def test_single_group_is_a_plain_heading_not_a_lone_tab(self):
+        row = make_row(2, "Ann Bell", "Dana Wu")
+        _, summary = self.run_outputs(make_result({}, extra_dispositions={2: "on_track"}), rows=[row])
+        others = section(summary, "else")
+        self.assertNotIn('class="tab"', others)
+        button, tip = info("g0", "On track", html.escape(ELSE_GROUPS["on_track"][1]))
+        self.assertIn(f'<div class="grp"><h2 class="gh">On track<span class="n">1</span>{button}</h2>{tip}<table', others)
+
+    def test_several_groups_have_tabs_with_the_icon_beside_each(self):
+        page = self.sample()
+        others = section(page, "else")
+        tabs = re.findall(r'<span class="tb"><button type="button" class="tab" data-g="(\d)" aria-pressed="false">'
+                          r'([^<]+)<span class="k">\d+</span></button><button type="button" class="info" '
+                          r'aria-label="About ([^"]+)" aria-describedby="i-g(\d)"', others)
+        self.assertEqual([(g, name) for g, name, _, _ in tabs], [("0", "On track"), ("1", "Finished"),
+                                                                  ("2", "No status date"), ("3", "Older row replaced"),
+                                                                  ("4", "Exact copy")])
+        self.assertTrue(all(g == key and name == about for g, name, about, key in tabs))
+        # the script moves each group's text beside the tabs, out of the groups it hides
+        self.assertIn("groups.forEach(function(g){var t=g.querySelector('.tip');if(t)tabs.appendChild(t)});",
+                      SUMMARY_SCRIPT)
+
+    def test_without_script_the_text_shows_and_with_it_the_icon_opens_a_popover(self):
+        self.assertIn(".tip{display:block;font-size:13px;", SUMMARY_CSS)  # no script: small type, nothing lost
+        self.assertIn(".js .tip{display:none} .js .tip.open{display:block;position:fixed;", SUMMARY_CSS)
+        for part in ("$('.info').forEach(function(b){", "b.hidden=false;", "'mouseenter'", "'focus'", "'mouseleave'",
+                     "'focusout'", "if(ev.key!=='Escape')return;", "tipHide();b.focus();", "tipHide();tipOpen="):
+            self.assertIn(part, SUMMARY_SCRIPT)
+
+    def test_three_cards_toggle_off_when_clicked_again(self):
+        self.assertIn("on=b.getAttribute('aria-pressed')==='true';\n reset();if(!on){", SUMMARY_SCRIPT)
+        self.assertNotIn('data-q="all"', self.page(self.two_managers()))

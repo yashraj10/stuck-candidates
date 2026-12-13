@@ -164,6 +164,17 @@ def settings_file(page: str) -> dict:
     return {**settings, "stages": stages, "default_min_days": other}
 
 
+def info(key: str, about: str, text: str) -> tuple[str, str]:
+    """An info icon as the page writes it: (its button, its text)."""
+    return (f'<button type="button" class="info" aria-label="About {about}" aria-describedby="i-{key}" '
+            f'aria-expanded="false" hidden>i</button>', f'<span class="tip" id="i-{key}">{text}</span>')
+
+
+def tip_text(page: str, key: str) -> str:
+    """The text of one info icon, as written in the page (HTML)."""
+    return page.split(f'<span class="tip" id="i-{key}">')[1].split("</span>")[0]
+
+
 def visible(page: str) -> str:
     """The words a person reads: the script, the tags and their attributes (such as the settings file the Rules
     screen saves, whose keys include "closed") left out."""

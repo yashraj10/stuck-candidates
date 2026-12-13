@@ -44,7 +44,7 @@ class NoStatusDateTest(PipelineTestCase):
         draft = run.drafts["email-jo-park.eml"]
         self.assertEqual(draft.count("Waiting: date missing"), 1)  # Ada Park: no date at all
         self.assertEqual(draft.count("Waiting: status date unreadable: soon"), 1)  # Bo Lind
-        self.assertIn('<h2 class="gh">No status date<span class="n">1</span></h2>', run.summary)
+        self.assertIn('<h2 class="gh">No status date<span class="n">1</span>', run.summary)
 
 
 class MixedDateFormatsTest(PipelineTestCase):

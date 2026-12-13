@@ -15,8 +15,8 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import quote
 
-from .config import open_reason, text_key
-from .models import DISPOSITIONS, SKIPPED_LABEL, Result, StuckItem, outcome_label
+from .config import open_reason, rules_of, text_key
+from .models import DISPOSITIONS, Result, StuckItem, outcome_label
 from .reader import SKIP_CODES, Issue, Row
 from .rules import DEFAULT_ACTION, _with_first_spellings, candidate_key
 
@@ -58,7 +58,7 @@ class OutputError(Exception):
 
 
 NO_DECISION = "no_decision"  # a row the rules gave no disposition; should not happen, but never hide it
-# "Everyone else": one group per outcome, in this order, each with a short name and a one-sentence reason.
+# "Not stuck": one group per outcome, in this order, each with a short name and a one-sentence reason.
 ELSE_GROUPS = {
     "on_track": ("On track", "They have moved recently enough under the rules in use."),
     "closed": ("Finished", "Their stage is a finished stage in the rules (for example Rejected), so nobody needs "
@@ -80,6 +80,9 @@ GMAIL_COPIED = "{name}'s list is copied. In Gmail, click in the message and pres
 GMAIL_FAILED = ("Copying did not work. The text below is selected: press Cmd+C (Ctrl+C on Windows) to copy it, then "
                 "open Gmail, click in the message and paste it.")
 GMAIL_NO_ADDRESS = " Gmail will not fill in the address: type it in the To line yourself."
+DRAFTS_INFO = ('"Download draft" saves that email draft, for you to open in your mail program and send. "Write in Gmail" '
+               "copies the email text and shows how to paste it into a new Gmail message. Nothing is sent for you. "
+               "You send each one.")
 PAGE_SIZE = 100  # list rows the script shows before "Show 100 more"; the same number is PAGE in SUMMARY_SCRIPT
 SETTINGS_FILE = "stuck-settings.json"  # the name the Rules screen saves a settings file under; also in SUMMARY_SCRIPT
 FALLBACK_MIN_DAYS = 8  # only hand-made settings in tests lack default_min_days; load_config requires it
@@ -254,7 +257,7 @@ def render_summary(
     keep a page small); every number on the page still counts the whole file. `config` is the settings the
     result was worked out with; `defaults` the settings before any rules from the Rules screen were laid over
     them (the same when None). `web` is True for the web version, where the Rules screen can apply rules.
-    `group_limit` shows only that many entries of each group on the Data problems and Everyone else screens, saying
+    `group_limit` shows only that many entries of each group on the Data problems and Not stuck screens, saying
     how many more there are (the web version uses it before trimming the list); the counts still count them all.
     """
     issues = [*reader_issues, *result.issues]
@@ -279,10 +282,10 @@ def render_summary(
         _problems_html(issues, result, rows, group_limit),
         _others_html(result, rows, counts, skipped, n_others, group_limit),
         _rules_html(config, config if defaults is None else defaults, web, len(items)),
-        f"<footer>Made from {escape(source_name)} by the stuck-candidates tool. "
-        "Nothing on this page has been sent to anyone.</footer>",
+        f"<footer>Made from {escape(source_name)} by the stuck-candidates tool.</footer>",
     ]
-    nav = _nav_html(week, source_name, len(items), len(issues), n_others, web)
+    changed = defaults is not None and defaults is not config and rules_of(config) != rules_of(defaults)
+    nav = _nav_html(week, source_name, len(items), len(issues), n_others, web, changed)
     return _summary_page(f"Stuck candidates, week of {week}", f'{nav}{MAIN_OPEN}{"".join(screens)}</main>')
 
 
@@ -327,40 +330,54 @@ def _either(names: list[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} or {names[-1]}"
 
 
-def _nav_html(week: str, source_name: str, n_stuck: int, n_issues: int, n_others: int, web: bool = False) -> str:
-    """The left menu: one link per screen with its count. Without the script the links jump down the page.
-    The web version adds "Check another file", back to its upload page (the written page has none)."""
-    links = (("stuck", "Stuck candidates", n_stuck), ("problems", "Data problems", n_issues),
-             ("else", "Everyone else", n_others))
+def _nav_html(day: str, source_name: str, n_stuck: int, n_issues: int, n_others: int, web: bool = False,
+              changed: bool = False) -> str:
+    """The left menu: the file and its as-of date, "Check another file" (web version only: the written page has no
+    upload page), then one link per screen with its count. Without the script the links jump down the page.
+    `changed` adds a "Changed" tag to Rules when the rules in use differ from the original ones."""
+    links = (("stuck", "Stuck", n_stuck), ("problems", "Data problems", n_issues), ("else", "Not stuck", n_others))
     return (
         f'<nav class="nav" aria-label="Screens"><p class="brand">Stuck candidates</p>'
-        f'<p class="wk">Week of {week}<br>{escape(source_name)}</p>'
+        f'<p class="wk">{escape(source_name)}<br>As of {day}</p>'
+        + ('<a class="btn back" href="/">Check another file</a>' if web else "")
         + "".join(f'<a class="n" href="#{key}">{label}<span class="ct">{n}</span></a>' for key, label, n in links)
-        + '<p class="set">Settings</p><a class="n" href="#rules">Rules</a>'
-        + ('<a class="n back" href="/">Check another file</a>' if web else "")
-        + '<p class="foot"><b>Nothing has been sent.</b> Drafts wait for you to check them.</p></nav>'
+        + '<a class="n" href="#rules">Rules' + ('<span class="chg">Changed</span>' if changed else "") + "</a></nav>"
     )
 
 
+def _info(key: str, about: str, text: str) -> tuple[str, str]:
+    """An info icon: (its button, put after a title or label; its text, put after the title). `text` is HTML,
+    already escaped. The script shows the text as a popover on hover, focus or tap; without the script the button
+    stays hidden and the text shows in small type, so nothing is lost."""
+    tip = f"i-{key}"
+    return (f'<button type="button" class="info" aria-label="About {escape(about)}" aria-describedby="{tip}" '
+            f'aria-expanded="false" hidden>i</button>', f'<span class="tip" id="{tip}">{text}</span>')
+
+
+def _title(heading: str, key: str, about: str, text: str) -> str:
+    """A screen's title (already HTML) with its info icon, then the icon's text."""
+    button, tip = _info(key, about, text)
+    return f'<div class="title"><h1>{heading}</h1>{button}</div>{tip}'
+
+
 def _stuck_head(n: int, config: dict) -> str:
-    return (f'<h1>Stuck candidates<span class="c">{n}</span></h1><p class="lede">{escape(_definition(config))} '
-            '<a href="#rules">See or change the rules</a></p>')
+    return _title(f'Stuck candidates<span class="c">{n}</span>', "stuck", "stuck candidates",
+                  f'{escape(_definition(config))} <a href="#rules">See or change the rules</a>')
 
 
 def _numbers_html(items: list[StuckItem], result: Result, config: dict) -> str:
-    """The four summary numbers; with the script on, each one filters the list."""
+    """Three summary numbers; with the script on, each one filters the list, and clicking it again clears that."""
     longest = max((i.days for i in items if i.days is not None), default=None)
     very_late = sum(1 for i in items if _band(i.days, config) == "b3")
     threshold = f"Waiting {2 * _general_limit(config) - 1} days or more"
     buttons = [
-        ("all", str(len(items)), "stuck", ""),
         ("longest", "None" if longest is None else f"{longest}<small> {'day' if longest == 1 else 'days'}</small>",
          "longest wait", ""),
         ("b3", str(very_late), threshold[:1].lower() + threshold[1:], f' data-label="{threshold}"'),
         ("nomgr", str(len(result.by_manager.get("", []))), "with no hiring manager", ""),
     ]
     return '<ul class="sum" aria-label="Summary. Each number filters the list.">' + "".join(
-        f'<li><button type="button" data-q="{q}"{extra} aria-pressed="{str(q == "all").lower()}">'
+        f'<li><button type="button" data-q="{q}"{extra} aria-pressed="false">'
         f'<span class="v">{value}</span>{label}</button></li>'
         for q, value, label, extra in buttons
     ) + "</ul>"
@@ -372,6 +389,8 @@ def _drafts_html(result: Result, config: dict, draft_links: dict[str, str]) -> s
     parts = ['<div class="drafts"><span class="h">Drafts to send</span>']
     taken: set[str] = set()
     managers = [m for m, items in result.by_manager.items() if m and items]
+    if any(draft_links.get(m) for m in managers):  # nothing to explain when every draft was left out
+        parts.extend(_info("drafts", "the drafts", escape(DRAFTS_INFO)))
     for n_manager, manager in enumerate(managers):
         items = result.by_manager[manager]
         n, people = len(items), len({candidate_key(i.row) for i in items})
@@ -530,22 +549,21 @@ def _nobody_html(rows: list[Row], source_name: str, week: str, config: dict) -> 
         )
     who = f"None of the {len(rows)} candidates in {name} is" if len(rows) > 1 else f"The one candidate in {name} is not"
     return (
-        f'<h1>Nobody is stuck this week</h1><p class="lede">{who} stuck as of {week}. '
-        "No email drafts were written, because there is nothing to chase.</p>"
-        f'<p class="lede">{escape(_definition(config))} <a href="#rules">See or change the rules</a></p>'
+        _title("Nobody is stuck this week", "stuck", "stuck candidates",
+               f'{escape(_definition(config))} <a href="#rules">See or change the rules</a>')
+        + f'<p class="lede">{who} stuck as of {week}. No email drafts were written, because there is nothing to '
+        "chase.</p>"
     )
 
 
 def _problems_html(issues: list[Issue], result: Result, rows: list[Row], limit: Optional[int] = None) -> str:
     """Every data problem, grouped, each with its spreadsheet row; then the no-manager roll-up per job.
     With `limit`, each group shows its first `limit` entries and says how many more there are."""
-    parts = [
-        f'<section class="view" id="problems"><h1>Data problems<span class="c">{len(issues)}</span></h1>'
-        '<p class="lede">',
-        "Things the tool found in the spreadsheet. It kept going and nobody was lost. Fix these in Discovered when "
-        "you can." if issues else "None found.",
-        "</p>",
-    ]
+    heading = f'Data problems<span class="c">{len(issues)}</span>'
+    parts = ['<section class="view" id="problems">' + (
+        _title(heading, "problems", "data problems", "Things the tool found in the spreadsheet. It kept going and "
+               "nobody was lost. Fix these in Discovered when you can.") if issues
+        else f'<h1>{heading}</h1><p class="lede">None found.</p>')]
     groups: dict[str, list[Issue]] = {}
     for issue in issues:
         groups.setdefault(issue.code, []).append(issue)
@@ -610,29 +628,15 @@ def _ordered(dispositions) -> list[str]:
 
 def _others_html(result: Result, rows: list[Row], counts: dict[str, int], skipped: int, n_others: int,
                  limit: Optional[int] = None) -> str:
-    """Every row in the file counted, then every row that is not stuck named in its group, one tab per group.
-    With `limit`, each group names its first `limit` rows and says how many more there are."""
-    stuck = counts.get("stuck", 0)
-    parts = [f'<section class="view" id="else"><h1>Everyone else<span class="c">{n_others}</span></h1>']
+    """Every row that is not stuck, named in its group: one tab per group when there are several, a plain heading
+    when there is one. With `limit`, each group names its first `limit` rows and says how many more there are."""
+    heading = f'Not stuck<span class="c">{n_others}</span>'
     total = len(rows) + skipped
     if not total:
-        return "".join(parts) + '<p class="lede">None: the file has no rows.</p></section>'
-    on_track, closed = counts.get("on_track", 0), counts.get("closed", 0)
-    copies = sum(counts.get(d, 0) for d in ("duplicate", "superseded", "no_date"))
-    extra = [(counts.get("no_status", 0), "with no status"), (counts.get("future_date", 0), "dated in the future"),
-             (counts.get(NO_DECISION, 0), "given no decision"), (skipped, SKIPPED_LABEL[:1].lower() + SKIPPED_LABEL[1:])]
-    lede = (f"{_count(total, 'row')} in the file: {stuck} stuck, {on_track} on track, {closed} finished, "
-            f"{copies} copies, older rows or rows with no date"
-            + "".join(f", {n} {words}" for n, words in extra if n)
-            + ". Every row is on the stuck list or in one of these groups"
-            + (", and skipped rows are under data problems." if skipped else "."))
-    share = [(stuck, "var(--b2)"), (on_track, "var(--teal)"), (closed, "#9aa9ab"),
-             (total - stuck - on_track - closed, "#d5dddd")]
-    parts.append(
-        f'<p class="lede">{lede}</p><div class="filebar" role="img" aria-label="Share of rows in each group">'
-        + "".join(f'<i style="width:{n / total * 100:.2f}%;background:{colour}"></i>' for n, colour in share)
-        + "</div>"
-    )
+        return f'<section class="view" id="else"><h1>{heading}</h1><p class="lede">None: the file has no rows.</p></section>'
+    about = (f"The file has {_count(total, 'row')}. Every row is on the stuck list or in one of these groups"
+             + (", and skipped rows are under Data problems." if skipped else "."))
+    parts = ['<section class="view" id="else">' + _title(heading, "else", "rows that are not stuck", escape(about))]
     if counts.get(NO_DECISION):
         parts.append(f'<p class="warn">{counts[NO_DECISION]} rows were given no decision by the tool. '
                      "This is a fault in the tool; please report it.</p>")
@@ -643,11 +647,16 @@ def _others_html(result: Result, rows: list[Row], counts: dict[str, int], skippe
             groups.setdefault(disposition, []).append(row)
     order = [d for d in ELSE_GROUPS if d in groups] + [d for d in groups if d not in ELSE_GROUPS]
     names = {d: ELSE_GROUPS.get(d, (outcome_label(d), ""))[0] for d in order}
-    # the script shows these tabs and one group at a time; without it every group shows
-    # (each group is known by its place in the order: the internal names are never shown, even in the markup)
-    parts.append('<div class="tabs" id="etabs" role="group" aria-label="Groups" hidden>' + "".join(
-        f'<button type="button" class="tab" data-g="{n}" aria-pressed="false">{escape(names[d])}'
-        f'<span class="k">{len(groups[d])}</span></button>' for n, d in enumerate(order)) + "</div>")
+    reasons = {d: ELSE_GROUPS.get(d, ("", ""))[1] for d in order}
+    icons = {d: _info(f"g{n}", names[d], escape(reasons[d])) if reasons[d] else ("", "") for n, d in enumerate(order)}
+    tabbed = len(order) > 1
+    if tabbed:
+        # the script shows these tabs and one group at a time; without it every group shows under its heading
+        # (each group is known by its place in the order: the internal names are never shown, even in the markup)
+        parts.append('<div class="tabs" id="etabs" role="group" aria-label="Groups" hidden>' + "".join(
+            f'<span class="tb"><button type="button" class="tab" data-g="{n}" aria-pressed="false">{escape(names[d])}'
+            f'<span class="k">{len(groups[d])}</span></button>{icons[d][0]}</span>' for n, d in enumerate(order))
+            + "</div>")
     head = ("<tr><th>Row</th><th>Candidate</th><th>Role</th><th>Stage</th><th>In that stage</th>"
             "<th>Hiring manager</th></tr>")
     for n, disposition in enumerate(order):
@@ -659,12 +668,11 @@ def _others_html(result: Result, rows: list[Row], counts: dict[str, int], skippe
             )) + "</tr>"
             for row in shown
         )
-        reason = ELSE_GROUPS.get(disposition, ("", ""))[1]
+        button, tip = icons[disposition]
         parts.append(_group(names[disposition], len(groups[disposition]),
-                            (f'<p class="lede">{escape(reason)}</p>' if reason else "")
-                            + f'<table class="p"><thead>{head}</thead><tbody>{body}</tbody></table>'
+                            tip + f'<table class="p"><thead>{head}</thead><tbody>{body}</tbody></table>'
                             + _more_html(len(groups[disposition]), len(shown)),
-                            f' data-g="{n}"'))
+                            f' data-g="{n}"' if tabbed else "", "" if tabbed else button))
     return "".join(parts) + "</section>"
 
 
@@ -677,7 +685,7 @@ def _more_html(total: int, shown: int) -> str:
 
 
 def _in_stage(row: Row, as_of: date) -> str:
-    """How long a row has been in its stage, for the "Everyone else" tables."""
+    """How long a row has been in its stage, for the "Not stuck" tables."""
     if not row.status_date:
         return "No date"
     days = (as_of - row.status_date).days
@@ -764,10 +772,11 @@ def _days_input(key, days: int, stage: str, disabled: bool) -> str:
             f'{" disabled" if disabled else ""}><span class="u">days</span><span class="err" id="ed{key}"></span>')
 
 
-def _group(heading: str, n: Optional[int], body: str, attrs: str = "") -> str:
-    """A group under its heading, with its count. `body` must not contain a <div>: tests find a group's end by it."""
+def _group(heading: str, n: Optional[int], body: str, attrs: str = "", info: str = "") -> str:
+    """A group under its heading, with its count and any info icon. `body` must not contain a <div>: tests find a
+    group's end by it."""
     count = "" if n is None else f'<span class="n">{n}</span>'
-    return f'<div class="grp"{attrs}><h2 class="gh">{escape(heading)}{count}</h2>{body}</div>'
+    return f'<div class="grp"{attrs}><h2 class="gh">{escape(heading)}{count}{info}</h2>{body}</div>'
 
 
 def _summary_page(title: str, body: str) -> str:
@@ -895,18 +904,24 @@ header{padding:40px 0 88px} .empty{padding:56px 0} header h1,.empty h1{color:#ff
 .nav a.n{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;color:#cfe9e4;text-decoration:none;font-weight:600}
 .nav a.n:hover{background:rgba(255,255,255,.08)} .nav a.n[aria-current=page]{background:#fff;color:var(--deep)}
 .nav .ct{font-size:13px;background:rgba(255,255,255,.14);border-radius:999px;padding:1px 9px;min-width:28px;text-align:center} .nav a.n[aria-current=page] .ct{background:var(--mint)}
-.nav .set{font-size:12px;color:#8fbdb5;padding:18px 12px 6px} .nav .foot{margin-top:auto;font-size:13px;color:#9cc9c1;padding:12px} .nav .foot b{color:#fff;display:block}
-.nav a.back{margin-top:auto;border:1px solid rgba(255,255,255,.25)} .nav a.back+.foot{margin-top:0}
+.nav .back{background:transparent;color:#fff;border-color:rgba(255,255,255,.35);text-align:center;margin:0 4px 16px} .nav .back:hover{background:rgba(255,255,255,.08)}
+.nav .chg{font-size:12px;font-weight:600;background:var(--cta);color:#3b2400;border-radius:999px;padding:1px 9px} .nav :focus-visible{outline-color:#fff}
+.title{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.info{font:italic 700 13px/1 Georgia,"Times New Roman",serif;width:22px;height:22px;padding:0;border-radius:50%;border:1.5px solid #8a999c;background:#fff;color:var(--soft);cursor:pointer;display:inline-grid;place-items:center;vertical-align:middle;margin-left:8px;flex:none}
+.title .info{margin-left:0} .info:hover,.info[aria-expanded=true]{border-color:var(--teal);color:var(--teal)}
+.tip{display:block;font-size:13px;font-weight:400;color:var(--soft);max-width:72ch;margin:4px 0 0;text-align:left;white-space:normal}
+.js .tip{display:none} .js .tip.open{display:block;position:fixed;z-index:50;margin:0;max-width:none;background:var(--ink);color:#fff;font-size:var(--s);line-height:1.45;border-radius:10px;padding:10px 14px;box-shadow:0 8px 24px rgba(29,43,46,.25)}
+.js .tip.open a{color:#a6eadb}
 main{padding:32px 40px 72px;min-width:0}
 .view{margin-bottom:64px} .js .view{display:none} .js .view.on{display:block}
 .panel,.drafts,.grp,table.list,.msg{background:#fff;border-radius:18px;box-shadow:0 2px 10px rgba(15,56,51,.07)}
 footer{font-size:var(--s);color:var(--soft)}
-.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:24px 0 0;padding:0;list-style:none}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:24px 0 0;padding:0;list-style:none}
 .sum button{font:inherit;text-align:left;width:100%;min-width:0;background:#fff;border-radius:18px;padding:16px 20px;border:2px solid transparent;cursor:pointer;color:var(--text);box-shadow:0 2px 10px rgba(15,56,51,.07);transition:border-color .15s}
 .sum button:hover{border-color:var(--teal2)} .sum button[aria-pressed=true]{border-color:var(--teal)}
 .sum .v{display:block;font-size:40px;font-weight:700;color:var(--teal);line-height:1.1} .sum .v small{font-size:17px;font-weight:600}
 .drafts{display:flex;gap:10px 28px;align-items:center;flex-wrap:wrap;padding:14px 20px;margin-top:16px}
-.drafts .h{font-weight:600;color:var(--ink)} .d{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .d .nm{color:var(--ink)} .d .ct{color:var(--soft);font-size:var(--s)}
+.drafts .h{font-weight:600;color:var(--ink)} .drafts .h+.info{margin-left:-20px} .drafts>.tip{flex:1 0 100%;margin:0} .d{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .d .nm{color:var(--ink)} .d .ct{color:var(--soft);font-size:var(--s)}
 .gmbox{flex:1 1 420px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--mint);border:1px solid var(--line);border-radius:12px;padding:10px 8px 10px 14px;font-size:var(--s);color:var(--ink)}
 .gmok,.gmfail{flex:1 1 240px} .gmtext{flex:1 0 100%;min-height:12em;font:inherit;font-size:var(--s);padding:8px;order:3}
 .gmx{font:inherit;font-size:20px;line-height:1;background:none;border:0;cursor:pointer;width:32px;height:32px;border-radius:50%;color:var(--soft)} .gmx:hover{background:#fff}
@@ -945,12 +960,11 @@ tbody.done>tr.m{opacity:.5} tbody.done .nm{text-decoration:line-through} .tag{di
 .msg{padding:40px 8px;text-align:center;color:var(--ink)} .msg p{margin:0 0 16px} #morebox{text-align:center;padding:16px}
 #nomgrlede ul{margin:8px 0 0}
 .grp{margin-top:16px;padding:0 0 8px;overflow:hidden} .gh{font-size:var(--m);color:var(--ink);margin:0;padding:16px 20px 8px} .gh .n{color:var(--soft);font-weight:400;margin-left:8px}
-.grp>.lede{margin:0;padding:0 20px 8px;font-size:var(--s)} .grp>ul{margin:0;padding:0 20px 8px 40px} .grp>p{margin:0;padding:0 20px 8px}
+.grp>.lede,.grp>.tip{margin:0;padding:0 20px 8px;font-size:var(--s)} .grp>ul{margin:0;padding:0 20px 8px 40px} .grp>p{margin:0;padding:0 20px 8px}
 table.p{border-collapse:collapse;width:100%;font-size:var(--s)} .p td,.p th{padding:8px 20px;text-align:left;vertical-align:top;border-top:1px solid #e8f0ef} .p th{color:var(--soft);font-weight:600} .p .r{white-space:nowrap;color:var(--soft);width:110px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 0} .tab{font:inherit;font-size:var(--s);font-weight:600;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 16px;cursor:pointer}
-.tab:hover{background:var(--wash)} .tab[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:#fff} .tab .k{font-weight:400;opacity:.8;margin-left:6px}
-.js #else .grp>.gh{display:none} .js #else .grp>.lede{padding-top:16px}
-.filebar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:12px 0 0;max-width:560px} .filebar i{display:block;height:100%}
+.tb{display:inline-flex;align-items:center} .tb .info{margin-left:6px} .tab:hover{background:var(--wash)} .tab[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:#fff} .tab .k{font-weight:400;opacity:.8;margin-left:6px}
+.js #else .grp[data-g]>.gh{display:none} .js #else .grp[data-g]{padding-top:8px}
 .panel{margin-top:20px;overflow:hidden}
 .rt td,.rt th{vertical-align:middle} .rt tbody th{color:var(--ink)} .rt .sub{display:block;font-weight:400}
 .rt input[type=number]{font:inherit;width:76px;height:40px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;color:var(--ink);text-align:right}
@@ -964,8 +978,8 @@ table.p{border-collapse:collapse;width:100%;font-size:var(--s)} .p td,.p th{padd
 .savebar{position:sticky;bottom:16px;margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 20px;background:#fff;border-radius:18px;box-shadow:0 8px 28px rgba(15,56,51,.18)}
 .savebar .txt{flex:1 1 260px;margin:0;color:var(--ink)}
 .note{background:#fff7ec;border:1px solid #f3dcbc;color:#7a4b00;border-radius:12px;padding:10px 16px;margin:16px 0 0;max-width:72ch;font-size:var(--s)} .note code{overflow-wrap:anywhere}
-@media (max-width:900px){.app{display:block}.nav{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px}.brand{width:100%;padding:0 8px 4px}.wk,.nav .set,.nav .foot{display:none}
- main{padding:20px 16px 56px}h1{font-size:26px}.sum{grid-template-columns:1fr 1fr}.sum .v{font-size:32px}
+@media (max-width:900px){.app{display:block}.nav{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px}.brand{width:100%;padding:0 8px 4px}.wk{display:none}.nav .back{order:9;margin:0 0 0 auto}
+ main{padding:20px 16px 56px}h1{font-size:26px}.sum{gap:8px}.sum button{padding:12px}.sum .v{font-size:26px}.sum .v small{font-size:14px}
  #ftoggle{display:inline-block}.js .ctl .f2{display:none}.js .ctl.openf .f2{display:inline-flex}.ctl{position:static}
  .list,.list tbody,.list tr,.list td{display:block;width:auto}.list thead{display:none}.list td{height:auto;padding:0 12px 0 44px}
  .list tr.m{position:relative;padding:12px 0}.list tbody.c>tr.m>td{border-top:0}.list tbody.c>tr.m{border-top:1px solid var(--line)}.list tbody.c:first-of-type>tr.m{border-top:0}
@@ -975,8 +989,9 @@ table.p{border-collapse:collapse;width:100%;font-size:var(--s)} .p td,.p th{padd
  .p thead{display:none}.p,.p tbody,.p tr,.p td{display:block;width:auto}.p tr{border-top:1px solid #e8f0ef;padding:8px 0}.p td{border:0;padding:2px 20px}.p .r{width:auto}
  .rt tbody th{display:block;padding:4px 20px}.rt td[data-l]{display:flex;gap:12px;align-items:center;padding:4px 20px}.rt td[data-l]::before{content:attr(data-l);color:var(--soft);flex:0 0 9em}.rt td:empty{display:none}.err{flex-basis:100%}
  .savebar{position:static}}
-@media print{body{background:#fff}.app{display:block}.nav,.ctl,.savebar,.drafts .btn,.more,.x,.cb,.c1,.c8,.ex,#morebox,.tabs{display:none!important}main{padding:0}
- .js .view{display:block!important}.js #else .grp[hidden]{display:block!important}.js #else .grp>.gh{display:block}
+@media print{body{background:#fff}.app{display:block}.nav,.ctl,.savebar,.drafts .btn,.more,.x,.cb,.c1,.c8,.ex,#morebox,.tabs,.info{display:none!important}main{padding:0}
+ .js .view{display:block!important}.js #else .grp[hidden]{display:block!important}.js #else .grp[data-g]>.gh{display:block}
+ .js .tip{display:block!important;position:static!important;background:none!important;color:var(--soft)!important;box-shadow:none!important;padding:0!important}
  tr.dt{display:table-row!important}tbody.c{break-inside:avoid}.hide{display:revert!important}h1,h2{break-after:avoid}
  .panel,.drafts,.grp,table.list,.sum button{box-shadow:none;border:1px solid #bbb}}
 '''
@@ -999,15 +1014,39 @@ $('.gm').forEach(function(btn){btn.hidden=false;var box=id(btn.getAttribute('ari
   if(done)show(true);else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(function(){show(true)},function(){show(false)});else show(false)});
  box.querySelector('.gmx').addEventListener('click',gmClose)});
 D.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&gmOpen){ev.preventDefault();gmClose()}});
+// Info icons: the text shows on hover, focus or tap, beside the icon; Escape, moving away or tapping elsewhere closes
+// it, and only one is open at a time. A tap keeps it open until tapped again. Without the script the text shows inline.
+var tipOpen=null,tipTimer;
+function tipHide(){clearTimeout(tipTimer);if(tipOpen){tipOpen.t.classList.remove('open');tipOpen.b.setAttribute('aria-expanded','false');tipOpen=null}}
+function tipShow(b,pin){var t=id(b.getAttribute('aria-describedby'));clearTimeout(tipTimer);
+ if(tipOpen&&tipOpen.b===b){if(pin)tipOpen.pin=true;return}tipHide();tipOpen={b:b,t:t,pin:!!pin};
+ t.classList.add('open');b.setAttribute('aria-expanded','true');
+ var r=b.getBoundingClientRect(),W=D.documentElement.clientWidth,H=D.documentElement.clientHeight,w=Math.min(340,W-16);
+ t.style.width=w+'px';t.style.left=Math.max(8,Math.min(r.left-12,W-w-8))+'px';t.style.top=(r.bottom+8)+'px';
+ if(r.bottom+8+t.offsetHeight>H-8&&r.top-8-t.offsetHeight>8)t.style.top=(r.top-8-t.offsetHeight)+'px'}
+function tipLater(){if(tipOpen&&!tipOpen.pin){clearTimeout(tipTimer);tipTimer=setTimeout(tipHide,250)}}
+function tipOff(ev){if(tipOpen&&!tipOpen.b.contains(ev.relatedTarget)&&!tipOpen.t.contains(ev.relatedTarget))tipHide()}
+$('.info').forEach(function(b){var t=id(b.getAttribute('aria-describedby'));b.hidden=false;
+ b.addEventListener('click',function(){if(tipOpen&&tipOpen.b===b&&tipOpen.pin)tipHide();else tipShow(b,true)});
+ b.addEventListener('mouseenter',function(){tipShow(b,false)});b.addEventListener('focus',function(){tipShow(b,false)});
+ b.addEventListener('mouseleave',tipLater);b.addEventListener('focusout',tipOff);
+ t.addEventListener('mouseenter',function(){clearTimeout(tipTimer)});t.addEventListener('mouseleave',tipLater);t.addEventListener('focusout',tipOff)});
+D.addEventListener('click',function(ev){if(tipOpen&&!tipOpen.b.contains(ev.target)&&!tipOpen.t.contains(ev.target))tipHide()});
+window.addEventListener('scroll',tipHide,true);window.addEventListener('resize',tipHide);
+D.addEventListener('keydown',function(ev){if(ev.key!=='Escape')return;
+ if(tipOpen){var b=tipOpen.b;tipHide();b.focus();ev.preventDefault();return}
+ $('.more[open]').forEach(function(d){d.open=false;d.querySelector('summary').focus()})});
 // Screens: one at a time, chosen by the address's # part, so the back button works. Without the script all show.
 D.documentElement.classList.add('js');
 var views=$('section.view'),links=$('.nav a.n');
 var show=function(){var v=location.hash.slice(1);if(!views.some(function(s){return s.id===v}))v='stuck';
  views.forEach(function(s){s.classList.toggle('on',s.id===v)});
  links.forEach(function(a){if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});window.scrollTo(0,0)};
-window.addEventListener('hashchange',show);show();
-// Everyone else: one tab per group, one group shown at a time.
+window.addEventListener('hashchange',function(){tipHide();show()});show();
+// Not stuck: one tab per group, one group shown at a time. Each group's info text moves beside its tab, out of the
+// groups that are hidden.
 var tabs=id('etabs');if(tabs){var groups=$('#else .grp[data-g]');tabs.hidden=false;
+ groups.forEach(function(g){var t=g.querySelector('.tip');if(t)tabs.appendChild(t)});
  var tab=function(g){groups.forEach(function(x){x.hidden=x.dataset.g!==g});$('.tab',tabs).forEach(function(b){b.setAttribute('aria-pressed',b.dataset.g===g)})};
  tabs.addEventListener('click',function(ev){var b=ev.target.closest('.tab');if(b)tab(b.dataset.g)});tab(groups[0].dataset.g)}
 // Rules: the page never works out who is stuck. It reads the rules she typed, asks the server to count with them
@@ -1092,7 +1131,7 @@ function render(){var a=sorted(),shown=0,total=0;
  id('nores').classList.toggle('hide',total>0);list.classList.toggle('hide',total===0);
  id('morebox').classList.toggle('hide',total<=shown);
  var nl=id('nomgrlede');if(nl)nl.classList.toggle('hide',fm.value!=='');
- $('.sum button').forEach(function(b){var k=b.dataset.q,on=k==='all'?!any:k==='nomgr'?fm.value==='':k===quick;b.setAttribute('aria-pressed',on)});
+ $('.sum button').forEach(function(b){var k=b.dataset.q,on=k==='nomgr'?fm.value==='':k===quick;b.setAttribute('aria-pressed',on)});
  bulk()}
 function selected(){return all.filter(function(b){return !b.classList.contains('hide')&&b.querySelector('.sel').checked})}
 function bulk(){var s=selected();id('bulk').classList.toggle('on',s.length>0);id('nsel').textContent=s.length+' selected';
@@ -1101,7 +1140,8 @@ function text(b){var g=function(s){return b.querySelector(s).textContent};return
 function copy(lines,btn){var t=lines.join('\n');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){var o=btn.textContent;btn.textContent='Copied';setTimeout(function(){btn.textContent=o},1400)},function(){})}
 function reset(){q.value='';fm.value='*';fs.value='*';fsc.value='*';hd.checked=false;quick='all';limit=PAGE}
 [q,fm,fs,fsc,so,hd].forEach(function(el){el.addEventListener(el===q?'input':'change',function(){limit=PAGE;if(el===fm&&quick==='nomgr')quick='all';render()})});
-$('.sum button').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.q;reset();if(k==='nomgr')fm.value='';else if(k!=='all')quick=k;so.value='days';render()})});
+$('.sum button').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.q,on=b.getAttribute('aria-pressed')==='true';
+ reset();if(!on){if(k==='nomgr')fm.value='';else quick=k}so.value='days';render()})});
 id('clr').onclick=function(){reset();render()};id('morebtn').onclick=function(){limit+=PAGE;render()};
 id('ftoggle').onclick=function(){var o=id('ctl').classList.toggle('openf');this.setAttribute('aria-expanded',o)};
 list.addEventListener('click',function(ev){var x=ev.target.closest('.x');if(!x)return;var b=x.closest('tbody');var o=b.classList.toggle('open');x.setAttribute('aria-expanded',o)});

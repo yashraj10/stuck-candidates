@@ -242,7 +242,7 @@ class S2RepeatedHeaderTest(PipelineTestCase):
         (repeat,) = issues_of(run, "repeated_header")
         self.assertEqual((repeat.line, repeat.message), (21, "Row 21 repeats the column headings, so it was skipped."))
         self.assertNotIn("unknown_status", run.codes)
-        self.assertIn('<p class="lede">48 rows in the file: ', run.summary)
+        self.assertIn('<span class="tip" id="i-else">The file has 48 rows. ', run.summary)
 
 
 class Finding7UnreadableDateTest(PipelineTestCase):
@@ -289,11 +289,15 @@ class Finding9TotalsFromEveryRowTest(TempDirMixin, PipelineTestCase):
 
     def test_kitchen_sink_says_30_rows(self):  # 29 when the review ran; prompt 09 added row 31
         run = self.run_fixture("kitchen_sink.csv")
-        lede = section(run.summary, "else").split('<p class="lede">')[1].split("</p>")[0]
-        self.assertTrue(lede.startswith("30 rows in the file: "), lede)
-        self.assertIn(", 2 skipped (empty, no name or email, or a repeat of the headings)", lede)
-        counts = lede.split(": ", 1)[1].split(". ")[0]
-        self.assertEqual(sum(int(n) for n in re.findall(r"(\d+) ", counts)), 30)
+        others = section(run.summary, "else")
+        about = others.split('<span class="tip" id="i-else">')[1].split("</span>")[0]
+        self.assertEqual(about, "The file has 30 rows. Every row is on the stuck list or in one of these groups, and "
+                                "skipped rows are under Data problems.")
+        # prompt 12: the page counts each group in its tab; with the stuck and the 2 skipped rows they make 30
+        stuck = int(re.search(r'href="#stuck">Stuck<span class="ct">(\d+)</span>', run.summary).group(1))
+        tabs = [int(n) for n in re.findall(r'class="tab" data-g="\d+" aria-pressed="false">[^<]*<span class="k">(\d+)',
+                                           others)]
+        self.assertEqual(stuck + sum(tabs) + 2, 30)
         result = run_cli(str(FIXTURES / "kitchen_sink.csv"), "--as-of", "2026-11-30", "--out", str(self.tmp_dir()))
         self.assertIn("  Rows in the file:     30\n", result.stdout)
         self.assertIn("  Skipped (empty, no name or email, or a repeat of the headings): 2\n", result.stdout)
