@@ -210,11 +210,14 @@ test_drafts_over_the_limit_are_left_out_and_the_list_is_kept_whole (test_web.Web
 test_drafts_under_the_limit_are_kept (test_web.WebFixesTest.test_drafts_under_the_limit_are_kept) ... ok
 test_file_name_comes_from_the_header_not_the_query (test_web.WebFixesTest.test_file_name_comes_from_the_header_not_the_query) ... ok
 test_list_is_trimmed_only_after_the_drafts_are_gone (test_web.WebFixesTest.test_list_is_trimmed_only_after_the_drafts_are_gone) ... ok
+test_post_to_the_root_paths_runs_the_check (test_web.WebFixesTest.test_post_to_the_root_paths_runs_the_check)
+The host may pass on the rewrite's destination instead of /check, so a POST there is a check too. ... ok
+test_root_paths_take_get_and_post_only (test_web.WebFixesTest.test_root_paths_take_get_and_post_only) ... ok
 test_ten_thousand_rows_leave_out_drafts_and_still_show_stuck_candidates (test_web.WebFixesTest.test_ten_thousand_rows_leave_out_drafts_and_still_show_stuck_candidates) ... ok
 test_upload_page_checks_the_size_before_sending (test_web.WebFixesTest.test_upload_page_checks_the_size_before_sending) ... ok
 test_upload_page_sends_the_name_in_a_header (test_web.WebFixesTest.test_upload_page_sends_the_name_in_a_header) ... ok
 
 ----------------------------------------------------------------------
-Ran 215 tests in 4.719s
+Ran 217 tests in 5.278s
 
 OK

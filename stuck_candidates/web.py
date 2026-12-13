@@ -38,7 +38,8 @@ HEADERS = [
 ]
 STATUS = {200: "200 OK", 400: "400 Bad Request", 404: "404 Not Found", 405: "405 Method Not Allowed",
           413: "413 Payload Too Large", 500: "500 Internal Server Error"}
-ROUTES = {"/": "GET", "/check": "POST"}
+# a POST to the root is a check too, in case the host passes on the rewrite's destination instead of /check
+ROUTES = {"/": ("GET", "POST"), "/check": ("POST",)}
 API_PREFIXES = ("/api/index", "/api")  # Vercel's rewrite may pass the function's own path instead of the original
 
 # Extra styling for the upload page and the web-only notices, on top of the summary page's.
@@ -86,15 +87,15 @@ id('try').onclick=function(){send(id('sample').value,'sample_export.csv','""" + 
 
 
 def app(environ: dict, start_response: Callable) -> list[bytes]:
-    """The WSGI entry point: GET / is the upload page, POST /check checks the uploaded CSV."""
+    """The WSGI entry point: GET / is the upload page; POST /check (or POST /) checks the uploaded CSV."""
     path, method = _route(environ.get("PATH_INFO") or "/"), environ.get("REQUEST_METHOD", "GET")
     if path is None:
         return _respond(start_response, 404, _message_page("Page not found", "There is nothing at this address."))
-    if method != ROUTES[path]:
+    if method not in ROUTES[path]:
         return _respond(start_response, 405, _message_page("Not allowed", "This address does not take that kind of "
-                                                           "request."), [("Allow", ROUTES[path])])
+                                                           "request."), [("Allow", ", ".join(ROUTES[path]))])
     try:
-        if path == "/":
+        if method == "GET":
             return _respond(start_response, 200, upload_page(date.today()))
         return _check(environ, start_response)
     except Exception:  # never show a traceback or anything from the file; nothing is logged either

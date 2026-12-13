@@ -1,6 +1,7 @@
 Web version evidence, 2026-12-12, Python 3.12.4, macOS
 Regenerated after the follow-up fixes: drafts left out before the list is trimmed, file name in the X-File-Name
-header, size check in the browser, and /api prefixes ignored when routing.
+header, size check in the browser, and /api prefixes ignored when routing. Updated again after the last fix:
+a POST to /, /api or /api/index runs the check, the same as a POST to /check.
 
 $ python3 -m unittest tests.test_web -v
   test_local_server_serves_the_page_and_logs_nothing (tests.test_web.RealServerTest.test_local_server_serves_the_page_and_logs_nothing) ... ok
@@ -22,13 +23,16 @@ $ python3 -m unittest tests.test_web -v
   test_drafts_under_the_limit_are_kept (tests.test_web.WebFixesTest.test_drafts_under_the_limit_are_kept) ... ok
   test_file_name_comes_from_the_header_not_the_query (tests.test_web.WebFixesTest.test_file_name_comes_from_the_header_not_the_query) ... ok
   test_list_is_trimmed_only_after_the_drafts_are_gone (tests.test_web.WebFixesTest.test_list_is_trimmed_only_after_the_drafts_are_gone) ... ok
+  test_post_to_the_root_paths_runs_the_check (tests.test_web.WebFixesTest.test_post_to_the_root_paths_runs_the_check)
+  The host may pass on the rewrite's destination instead of /check, so a POST there is a check too. ... ok
+  test_root_paths_take_get_and_post_only (tests.test_web.WebFixesTest.test_root_paths_take_get_and_post_only) ... ok
   test_ten_thousand_rows_leave_out_drafts_and_still_show_stuck_candidates (tests.test_web.WebFixesTest.test_ten_thousand_rows_leave_out_drafts_and_still_show_stuck_candidates) ... ok
   test_upload_page_checks_the_size_before_sending (tests.test_web.WebFixesTest.test_upload_page_checks_the_size_before_sending) ... ok
   test_upload_page_sends_the_name_in_a_header (tests.test_web.WebFixesTest.test_upload_page_sends_the_name_in_a_header) ... ok
-  
+
   ----------------------------------------------------------------------
-  Ran 22 tests in 1.368s
-  
+  Ran 24 tests in 2.395s
+
   OK
 
 Calls to the WSGI app directly (no network):
@@ -56,6 +60,21 @@ $ POST /api/index/check?as_of=2026-11-30  (header X-File-Name: big-10000.csv; bo
   "Draft not included": 8 hiring managers; data: links: 0
   notice: This file is too large for the web version to include email drafts; run the tool on your computer to get them.
   notice: This file has too many stuck candidates for one web page. The list shows the 2473 longest stuck of 7257, and leaves out 4784. Every number counts all 7257. To see the whole list, run the tool on your computer.
+
+Routing, whichever path the host passes on (same app, sample file for every POST):
+  GET    /                  200 OK                   upload page
+  GET    /api               200 OK                   upload page
+  GET    /api/index         200 OK                   upload page
+  POST   /                  200 OK                   results, 23 stuck listed, 2 drafts
+  POST   /api               200 OK                   results, 23 stuck listed, 2 drafts
+  POST   /api/index         200 OK                   results, 23 stuck listed, 2 drafts
+  POST   /check             200 OK                   results, 23 stuck listed, 2 drafts
+  POST   /api/check         200 OK                   results, 23 stuck listed, 2 drafts
+  POST   /api/index/check   200 OK                   results, 23 stuck listed, 2 drafts
+  PUT    /api/index         405 Method Not Allowed   Not allowed, Allow: GET, POST
+  GET    /check             405 Method Not Allowed   Not allowed, Allow: POST
+  GET    /nope              404 Not Found            Page not found
+  POST   /nope              404 Not Found            Page not found
 
 By hand with python3 stuck.py --serve (browser pane, 2026-12-12):
   The command printed:

@@ -126,8 +126,8 @@ class UploadPageTest(unittest.TestCase):
         self.assertEqual(call("GET", "/admin")[0], 404)
         status, headers, _ = call("GET", "/check")
         self.assertEqual((status, headers["Allow"]), (405, "POST"))
-        status, headers, _ = call("POST", "/")
-        self.assertEqual((status, headers["Allow"]), (405, "GET"))
+        status, headers, _ = call("PUT", "/")
+        self.assertEqual((status, headers["Allow"]), (405, "GET, POST"))
 
     def test_every_response_has_the_security_headers(self):
         responses = [call(), check(SAMPLE.read_bytes()), check(b"x" * (web.MAX_UPLOAD_BYTES + 1)),
@@ -288,8 +288,34 @@ class WebFixesTest(unittest.TestCase):
         for path in ("/nope", "/api/nope", "/api/index/nope", "/apix", "/checks"):
             with self.subTest(path):
                 self.assertEqual(call("GET", path)[0], 404)
-        self.assertEqual(call("POST", "/api/index")[0], 405)
         self.assertEqual(call("GET", "/api/index/check")[0], 405)
+
+    def test_post_to_the_root_paths_runs_the_check(self):
+        """The host may pass on the rewrite's destination instead of /check, so a POST there is a check too."""
+        def same(page):  # each draft has a random MIME boundary, so compare with the draft links blanked out
+            return re.sub(r'data:message/rfc822;base64,[^"]*', "DRAFT", page.replace("root post.csv", "sample_export.csv"))
+
+        expected = check(SAMPLE.read_bytes(), path="/check")
+        for path in ("/", "/api", "/api/", "/api/index", "/api/index/"):
+            with self.subTest(path):
+                status, headers, page = check(SAMPLE.read_bytes(), path=path, name="root post.csv")
+                self.assertEqual(status, 200)
+                self.assertEqual(len(list_rows(page)), 23)
+                self.assertEqual(page.count(">Open draft</a>"), 2)
+                self.assertIn("Made from root post.csv", page)
+                self.assertEqual(same(page), same(expected[2]))
+                self.assertEqual(status, expected[0])
+        self.assertEqual(check(b"x" * (web.MAX_UPLOAD_BYTES + 1), path="/api/index")[0], 413)
+        self.assertEqual(check(SAMPLE.read_bytes(), query="as_of=nope", path="/")[0], 400)
+
+    def test_root_paths_take_get_and_post_only(self):
+        for path in ("/", "/api", "/api/index"):
+            for method in ("PUT", "DELETE", "PATCH"):
+                with self.subTest(path=path, method=method):
+                    status, headers, _ = call(method, path)
+                    self.assertEqual((status, headers["Allow"]), (405, "GET, POST"))
+        status, headers, _ = call("POST", "/nope")
+        self.assertEqual(status, 404)
 
 
 class RealServerTest(unittest.TestCase):
