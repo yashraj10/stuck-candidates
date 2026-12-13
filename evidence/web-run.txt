@@ -1,0 +1,53 @@
+Web version evidence, 2026-12-12, Python 3.12.4, macOS
+
+$ python3 -m unittest tests.test_web -v
+  test_local_server_serves_the_page_and_logs_nothing (tests.test_web.RealServerTest.test_local_server_serves_the_page_and_logs_nothing) ... ok
+  test_a_page_too_big_keeps_the_longest_stuck_and_says_how_many_are_left_out (tests.test_web.UploadPageTest.test_a_page_too_big_keeps_the_longest_stuck_and_says_how_many_are_left_out) ... ok
+  test_an_error_inside_the_check_gives_500_without_details (tests.test_web.UploadPageTest.test_an_error_inside_the_check_gives_500_without_details) ... ok
+  test_bad_date_gets_400 (tests.test_web.UploadPageTest.test_bad_date_gets_400) ... ok
+  test_bytes_and_path_read_the_same (tests.test_web.UploadPageTest.test_bytes_and_path_read_the_same) ... ok
+  test_drafts_are_data_links_with_the_clis_content (tests.test_web.UploadPageTest.test_drafts_are_data_links_with_the_clis_content) ... ok
+  test_every_response_has_the_security_headers (tests.test_web.UploadPageTest.test_every_response_has_the_security_headers) ... ok
+  test_file_over_4_mb_gets_413 (tests.test_web.UploadPageTest.test_file_over_4_mb_gets_413) ... ok
+  test_file_with_no_status_column_gets_400_with_the_tools_message (tests.test_web.UploadPageTest.test_file_with_no_status_column_gets_400_with_the_tools_message) ... ok
+  test_get_shows_the_upload_page (tests.test_web.UploadPageTest.test_get_shows_the_upload_page) ... ok
+  test_sample_post_gives_the_summary_page (tests.test_web.UploadPageTest.test_sample_post_gives_the_summary_page) ... ok
+  test_script_in_the_file_name_is_escaped (tests.test_web.UploadPageTest.test_script_in_the_file_name_is_escaped) ... ok
+  test_unknown_path_404_and_wrong_method_405 (tests.test_web.UploadPageTest.test_unknown_path_404_and_wrong_method_405) ... ok
+  test_api_index_exposes_the_app_and_every_path_goes_to_it (tests.test_web.VercelEntryPointTest.test_api_index_exposes_the_app_and_every_path_goes_to_it) ... ok
+  
+  ----------------------------------------------------------------------
+  Ran 14 tests in 0.652s
+  
+  OK
+
+Sample POST, made by calling the WSGI app directly (no network):
+$ POST /check?as_of=2026-11-30&name=sample_export.csv  (body: data/sample_export.csv, 4,083 bytes)
+  status: 200 OK
+  size: 81,876 bytes
+  headers:
+    Content-Type: text/html; charset=utf-8
+    Content-Length: 81876
+    Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; form-action 'self'; base-uri 'none'
+    X-Content-Type-Options: nosniff
+    Referrer-Policy: no-referrer
+    X-Robots-Tag: noindex
+    Cache-Control: no-store
+  stuck count in the header: 23
+  list rows: 23
+  draft links: ['email-dana-wu.eml', 'email-mike-torres.eml']
+
+By hand with python3 stuck.py --serve (browser pane, 2026-12-12):
+  The command printed:
+    The upload page is at http://127.0.0.1:8000/
+    It runs on this computer only. Press Ctrl+C to stop it.
+  and nothing else while it served the requests below (request lines are not logged).
+  - GET / showed the upload page with the demo notice, the drop area, the date (today) and both buttons.
+  - "Try the sample file": the results page, "Stuck candidates 23", "Check another file" at the top,
+    two "Open draft" buttons (email-dana-wu.eml, email-mike-torres.eml). The number buttons filter.
+  - A file named  my "weird" <file>.csv  with the sample's contents, as of 2026-11-30: the same 23,
+    footer "Made from my "weird" <file>.csv", shown as text.
+  - A 5 MB file (5,242,880 bytes): "This file is too big for the web version. The web version takes files
+    up to 4 MB. ..." (status 413).
+  - "Check another file" went back to the upload page. The browser console showed no Content-Security-Policy
+    errors, only the expected 413 for the 5 MB upload.

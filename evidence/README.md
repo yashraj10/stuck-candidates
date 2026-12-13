@@ -12,6 +12,7 @@ Everything here was made on 2026-12-12 with `--as-of 2026-11-30`. All names and 
 | `kitchen-sink-run.txt` | What the command prints for a file with every problem at once (`tests/fixtures/kitchen_sink.csv`) |
 | `kitchen-sink-output/summary.html` | The summary page from that run |
 | `large-file.txt` | Commands and timings for 10,000 and 100,000 rows |
+| `web-run.txt` | The web version: `tests/test_web.py` output, the status, size and headers of the sample upload, and what `python3 stuck.py --serve` showed by hand |
 | `independent-review.md` | What an outside review found, and what was done about each finding |
 
 ## Each messy case in the brief

@@ -100,13 +100,31 @@ The tool only replaces its own files in that folder: the summary page and drafts
 
 Then:
 
-1. Open `summary.html` and read the "What to do now" box at the top.
+1. Open `summary.html`. The top shows how many candidates are stuck and the drafts to send; the list below has everyone stuck, longest wait first.
 2. Double-click each `email-<name>.eml` file. It opens in your mail program as a new email.
 3. Read it, change anything you want, and press Send. The tool never sends anything itself.
 
 If your mail program shows a draft as a received email instead, use Forward, or copy the text into a new email.
 
 If you run the tool twice on the same day, the second run replaces that day's summary page and drafts. To keep the first set, rename or move that folder before running again.
+
+## Use it in your browser
+
+You can also check a file from a page in your web browser, with nothing written to your computer. Run:
+
+```bash
+python3 stuck.py --serve
+```
+
+Your browser opens the upload page at http://127.0.0.1:8000/. Drop your CSV file on it (or choose it), pick the date to check as of, and press "Check the file". "Try the sample file" checks the sample export as of 30 November 2026.
+
+The results are the same summary page as above, with an "Open draft" button that saves each email draft for you to open and send. "Check another file" takes you back. The page runs on your computer only; press Ctrl+C in the Terminal to stop it. If port 8000 is busy, add `--port 8001`.
+
+- Files up to 4 MB only. For a bigger file, use the command above (`python3 stuck.py your-export.csv`), which has no size limit.
+- Nothing is stored. The file is checked in memory and forgotten when the page is sent back.
+- A file with a very long stuck list shows the longest-stuck candidates that fit, says how many were left out, and still counts everyone in the numbers at the top.
+
+**Hosted copy:** _to be filled in: the link to the hosted demo on Vercel goes here once it is deployed._ It is open to anyone with the link, so use made-up data only.
 
 ## What you get
 
@@ -136,13 +154,18 @@ Plumber
   Also applying for: Electrician (Interview Scheduled), HVAC Technician (Interview Requested)
 ```
 
-**One summary page for you** (`summary.html`). It starts with what to do now, then the totals. Next come the stuck candidates who have no hiring manager, and each manager's list. It ends with every problem found in the spreadsheet, then everyone who is not stuck (on track, finished, copies and so on), with the reason.
+**One summary page for you** (`summary.html`). At the top: how many candidates are stuck, the longest wait, how many have waited twice the usual limit, and how many have no hiring manager. Click a number to show only those candidates. Next comes "Drafts to send", with an "Open draft" button for each hiring manager.
+
+Below that is one list of every stuck candidate, the longest wait first, including those with no hiring manager ("Assign a hiring manager first"). Each row shows the stage, why they are stuck, the days waiting with a label ("Very late", "Late", "Due" or "No date") and the next step. The arrow at the end of a row opens the details: email, assessment score, status date, spreadsheet row and any other jobs. You can search, filter by hiring manager or stage, sort, and tick candidates as done. Ticks are kept in your browser only.
+
+The page ends with every problem found in the spreadsheet, everyone who is not stuck (on track, finished, copies and so on) with the reason, and the rules used.
 
 ## Why email drafts and a summary page
 
 - **Drafts match what you do today.** You already email each hiring manager. Now the email is written for you, and there is nothing new to learn.
 - **You stay in control.** The tool never sends anything. You read each draft and decide what goes out.
-- **The summary page is the one place to see everything.** That includes candidates with no hiring manager and problems in the spreadsheet, which no single email would show.
+- **The summary page is the one place to see everything.** One list, longest wait first, shows who needs chasing across all hiring managers, including candidates with no hiring manager, which no single email would show. It also lists every problem in the spreadsheet.
+- **It is one file.** It opens in any browser with nothing to install, and it works offline. Without JavaScript it still shows every candidate and every detail; JavaScript only adds the filters, sorting and ticks.
 
 ## What counts as stuck
 
@@ -169,8 +192,8 @@ Capital letters and extra spaces do not matter. "interview requested" and "Inter
 
 | What is in the spreadsheet | What the tool does | Where you see it |
 |---|---|---|
-| A blank hiring manager | Keeps the candidate. If stuck, they go on a "No hiring manager" list, not in any email. If another row for the same person and job names exactly one manager, they count as that manager's. | Summary page: "No hiring manager", and Data problems |
-| A blank or unreadable status date | Keeps the candidate. "Assessment Completed" and "Interview Requested" are still listed, marked "date missing", or "status date unreadable" with the date as written. Others are left out, with the reason. | Summary page: Data problems, and "Everyone else, and why" |
+| A blank hiring manager | Keeps the candidate. If stuck, they are in the summary page's list marked "Assign a hiring manager first", not in any email. If another row for the same person and job names exactly one manager, they count as that manager's. | Summary page: the list ("Assign a hiring manager first"), and Data problems |
+| A blank or unreadable status date | Keeps the candidate. "Assessment Completed" and "Interview Requested" are still listed, marked "date missing", or "status date unreadable" with the date as written. Others are left out, with the reason. | Summary page: Data problems, and "Everyone else" |
 | Dates written in different ways | Reads 2026-11-05, 05 Nov 2026, 11/05/2026, 5 November 2026 and Nov 5, 2026 as the same day. | Nothing to see; dates it cannot read are reported |
 | Day-first dates, such as 25/11/2026 | Dates with slashes are read month first (11/25/2026), as in the sample. If a date in the file can only be day first, and none can only be month first, every slash date in that file is read day first. If the file has both kinds, it stays month first and warns you. | Summary page: "Order of day and month in dates" |
 | An email that is not an address, such as "n/a" | Treats the email as blank, so people sharing it are not merged. | Summary page: "Emails that are not email addresses" |
@@ -265,7 +288,9 @@ When the tool cannot run, it prints one message and writes nothing.
 - **A row with a stray quotation mark and a line break inside a value can make one extra row.** That row is reported, so you can check it.
 - **"Interview Scheduled" is flagged after a week.** The export has no interview date, so the tool cannot tell whether the interview has happened yet.
 - **The tool does not send email.** You send each draft yourself.
-- **The tool does not remember last week's run.** Each run looks only at the file you give it.
+- **The tool does not remember last week's run.** Each run looks only at the file you give it, so there is no week-over-week comparison.
+- **"Done" ticks on the summary page are kept in your browser only.** Another computer or browser will not see them, and clearing the browser's data removes them.
+- **The web version is open to anyone who has the link, and is for made-up data only.** It has no sign-in. Files are checked in memory and not stored, but do not upload real candidate data to the hosted copy. Use the tool on your own computer for real exports.
 
 ## For developers
 
@@ -279,7 +304,8 @@ python3 -m unittest discover -s tests -v
 
 Folders:
 
-- `stuck_candidates/`: the code (reading the file, the rules, the drafts and summary page, and the command itself)
+- `stuck_candidates/`: the code (reading the file, the rules, the drafts and summary page, the upload page in `web.py`, and the command itself)
+- `api/index.py` and `vercel.json`: how Vercel serves the upload page
 - `config/default.json`: column names, date formats, stuck rules and email addresses
 - `tests/` and `tests/fixtures/`: tests and the messy sample files they use
 - `data/sample_export.csv`: the sample export

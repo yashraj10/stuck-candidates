@@ -4,7 +4,9 @@ from __future__ import annotations
 import base64
 import email
 import email.policy
+import importlib.util
 import io
+import json
 import re
 import tempfile
 import threading
@@ -173,6 +175,19 @@ class UploadPageTest(unittest.TestCase):
                     self.assertEqual(str(raised.exception), str(e))
                     continue
                 self.assertEqual(read_export_bytes(path.read_bytes(), config), expected)
+
+
+class VercelEntryPointTest(unittest.TestCase):
+    def test_api_index_exposes_the_app_and_every_path_goes_to_it(self):
+        spec = importlib.util.spec_from_file_location("vercel_entry", ROOT / "api" / "index.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.assertIs(module.app, web.app)
+        config = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
+        self.assertEqual(config["rewrites"], [{"source": "/(.*)", "destination": "/api/index"}])
+        # the function reads these at run time, so they must be in the project (Vercel bundles every file)
+        self.assertTrue(web.SAMPLE.is_file())
+        self.assertTrue((ROOT / "config" / "default.json").is_file())
 
 
 class RealServerTest(unittest.TestCase):
