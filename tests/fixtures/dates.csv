@@ -1,0 +1,11 @@
+Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score
+Iso Date,iso@example.com,Plumber,Jo Park,New candidate,2026-11-05,70
+Day Mon,daymon@example.com,Plumber,Jo Park,New candidate,05 Nov 2026,70
+Slash Long,slashlong@example.com,Plumber,Jo Park,New candidate,11/05/2026,70
+Day Month,daymonth@example.com,Plumber,Jo Park,New candidate,5 November 2026,70
+Mon Day,monday@example.com,Plumber,Jo Park,New candidate,"Nov 5, 2026",70
+Month Day,monthday@example.com,Plumber,Jo Park,New candidate,"November 5, 2026",70
+Slash Short,slashshort@example.com,Plumber,Jo Park,New candidate,11/05/26,70
+Bad One,bad1@example.com,Plumber,Jo Park,New candidate,13/45/2026,70
+Bad Two,bad2@example.com,Plumber,Jo Park,New candidate,soon,70
+Bad Three,bad3@example.com,Plumber,Jo Park,New candidate,2026-02-30,70

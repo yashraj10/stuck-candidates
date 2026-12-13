@@ -1,0 +1,11 @@
+Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score
+Gus Hale,gus.hale@example.com,Plumber,,New candidate,2026-11-20,70
+Hal Iver,hal.iver@example.com,Plumber,Jo Park,New candidate,,70
+Ida Jun,ida.jun@example.com,Plumber,Jo Park,,2026-11-20,70
+,,Plumber,Jo Park,New candidate,2026-11-20,70
+,,,,,,
+Jay Kerr,jay.kerr@example.com,Plumber,Jo Park,New candidate
+Kim Lau,kim.lau@example.com,Plumber,Jo Park,New candidate,2026-11-20,70,extra,more
+,lee.moe@example.com,Plumber,Jo Park,New candidate,2026-11-20,N/A
+Max Nye,,Plumber,Jo Park,New candidate,2026-11-20,85%
+Ned Orr,ned.orr@example.com,Plumber,Jo Park,New candidate,2026-11-20,85.0

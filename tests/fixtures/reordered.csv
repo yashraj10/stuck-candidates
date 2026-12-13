@@ -1,0 +1,6 @@
+Status,Assessment Score,Email,Hiring Manager,Status Date,Candidate Name,Job Title
+New candidate,80,Amy.Fox@example.com,Jo Park,2026-11-20,Amy Fox,Plumber
+Offer Sent,75,ben.ray@example.com,Jo Park,21 Nov 2026,  Ben Ray  ,Electrician
+Rejected,,cal.ng@example.com,Sue Ho,11/22/2026,Cal Ng,Office Assistant
+Interview Requested,90,dee.moss@example.com,Sue Ho,2026-11-23,Dee Moss,Plumber
+Assessment Completed,66,eve.lin@example.com,Jo Park,24 Nov 2026,Eve Lin,Electrician
