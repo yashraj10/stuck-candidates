@@ -163,11 +163,16 @@ def _plain_item(item: StuckItem) -> list[str]:
 
 
 def _by_job(items: list[StuckItem]) -> list[tuple[str, list[StuckItem]]]:
-    """Group by job title in order of first appearance, keeping the order inside each group."""
+    """Group by job title, keeping the order inside each group.
+
+    Groups go by their longest-waiting candidate, so the worst case is at the top;
+    a group whose candidates all have no date goes last. Ties keep first appearance.
+    """
     groups: dict[str, list[StuckItem]] = {}
     for item in items:
         groups.setdefault(_one_line(item.row.job_title) or "No job title", []).append(item)
-    return list(groups.items())
+    known = {job: [i.days for i in group if i.days is not None] for job, group in groups.items()}
+    return sorted(groups.items(), key=lambda g: (not known[g[0]], -max(known[g[0]], default=0)))
 
 
 # ---------- summary page ----------
@@ -199,6 +204,8 @@ def _summary(
             "<table><tr><th>Hiring manager</th><th>Email address</th><th>Candidates</th><th>File</th></tr>"
             f"{body}</table>"
         )
+    elif not rows:
+        parts.append("<p>No drafts were written: the file had no candidates.</p>")
     elif not any(result.by_manager.values()):
         parts.append("<p>No drafts were written: nobody is stuck.</p>")
     else:

@@ -220,11 +220,17 @@ class ConfigTest(TempFileMixin, unittest.TestCase):
             load_config(str(self.write_bytes(b'{"columns": []}')))
 
 
+def run_cli(*args):
+    """Run stuck.py from the project folder, writing its files to a throwaway folder."""
+    with tempfile.TemporaryDirectory() as out:
+        return subprocess.run(
+            [sys.executable, str(ROOT / "stuck.py"), *args, "--out", out], capture_output=True, text=True, cwd=ROOT
+        )
+
+
 class CliTest(TempFileMixin, unittest.TestCase):
     def run_cli(self, *args):
-        return subprocess.run(
-            [sys.executable, str(ROOT / "stuck.py"), *args], capture_output=True, text=True, cwd=ROOT
-        )
+        return run_cli(*args)
 
     def assert_could_not_run(self, result):
         self.assertEqual(result.returncode, 2)
@@ -326,8 +332,7 @@ class UnclosedQuoteTest(TempFileMixin, unittest.TestCase):
         self.assertEqual(issues, [])
 
     def test_cli_has_heading_for_unclosed_quote(self):
-        result = subprocess.run([sys.executable, str(ROOT / "stuck.py"), str(FIXTURES / "unclosed_quote.csv")],
-                                capture_output=True, text=True, cwd=ROOT)
+        result = run_cli(str(FIXTURES / "unclosed_quote.csv"))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Rows with a quotation mark that is never closed (1)", result.stdout)
 

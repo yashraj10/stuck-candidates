@@ -300,12 +300,25 @@ class StageConfigTest(unittest.TestCase):
         with self.assertRaisesRegex(ConfigError, "'offer  sent' stage: it is listed more than once"):
             self.load_with(stages=good + [{"status": "offer  sent", "closed": True}])
 
+    def test_email_settings_shape(self):
+        self.assertEqual(load_config(None)["manager_emails"]["Dana Wu"], "dana.wu@example.com")
+        cases = {
+            "office not text": {"office_manager_email": 5},
+            "managers a list": {"manager_emails": ["dana.wu@example.com"]},
+            "address not text": {"manager_emails": {"Dana Wu": None}},
+        }
+        for label, change in cases.items():
+            with self.subTest(label), self.assertRaises(ConfigError):
+                self.load_with(**change)
+
 
 class CliTest(unittest.TestCase):
     def run_cli(self, *args):
-        return subprocess.run(
-            [sys.executable, str(ROOT / "stuck.py"), *args], capture_output=True, text=True, cwd=ROOT
-        )
+        with tempfile.TemporaryDirectory() as out:
+            return subprocess.run(
+                [sys.executable, str(ROOT / "stuck.py"), *args, "--out", out],
+                capture_output=True, text=True, cwd=ROOT,
+            )
 
     def test_sample_as_of(self):
         result = self.run_cli("data/sample_export.csv", "--as-of", "2026-11-30")

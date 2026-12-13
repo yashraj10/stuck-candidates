@@ -1,4 +1,4 @@
-"""Command line: python3 stuck.py <export.csv> [--config PATH] [--as-of YYYY-MM-DD]."""
+"""Command line: python3 stuck.py <export.csv> [--config PATH] [--as-of YYYY-MM-DD] [--out DIR]."""
 from __future__ import annotations
 
 import argparse
@@ -10,6 +10,7 @@ from typing import Optional
 
 from .config import ConfigError, load_config
 from .models import DISPOSITIONS, Result
+from .output import write_outputs
 from .reader import ExportError, Issue, Row, read_export
 from .rules import find_stuck
 
@@ -56,6 +57,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("export", help="the CSV file exported from Discovered")
     parser.add_argument("--config", help="settings file to use instead of config/default.json")
     parser.add_argument("--as-of", help="check as if today were this date, written YYYY-MM-DD (default: today)")
+    parser.add_argument("--out", help="folder to write the drafts and summary page to (default: out/<as-of date>)")
     args = parser.parse_args(argv)
 
     as_of = date.today()
@@ -79,9 +81,16 @@ def main(argv: Optional[list[str]] = None) -> int:
         return _fail(f"Could not open the file {path}, so nothing was checked.")
 
     result = find_stuck(rows, config, as_of)
+    out_dir = Path(args.out) if args.out else Path("out") / as_of.isoformat()
+    try:
+        written = write_outputs(result, issues, rows, out_dir, config, path.name)
+    except OSError:
+        return _fail(f"Could not save the results in the folder {out_dir}; check that it is a folder you can save to.")
     print(format_summary(path, rows, issues + result.issues))
     print()
     print(format_result(result))
+    print()
+    print(format_written(out_dir, written))
     return 0
 
 
@@ -112,6 +121,19 @@ def format_summary(path: Path, rows: list[Row], issues: list[Issue]) -> str:
         if lines:
             more = f" and {len(lines) - MAX_SHOWN} more" if len(lines) > MAX_SHOWN else ""
             out.append(f"  {'Line' if len(lines) == 1 else 'Lines'} {', '.join(lines[:MAX_SHOWN])}{more}")
+    return "\n".join(out)
+
+
+def format_written(out_dir: Path, written: list[Path]) -> str:
+    """Where the files went and what to do next. `written` is the summary page, then the drafts."""
+    summary, drafts = written[0], written[1:]
+    out = [f"Files written to {out_dir}", f"  Summary page: {summary}"]
+    out += [f"  Email draft:  {draft}" for draft in drafts]
+    if drafts:
+        out += ["", f"Open {summary} in your browser, check it, then send each draft."]
+    else:
+        out += ["  No email drafts: no hiring manager has a stuck candidate.", "",
+                f"Open {summary} in your browser and check it."]
     return "\n".join(out)
 
 

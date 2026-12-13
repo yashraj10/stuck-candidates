@@ -113,6 +113,20 @@ class OutputTests(unittest.TestCase):
         order = [plain.index(t) for t in ("Plumber", "First Person", "Third Person", "Driver", "Second Person")]
         self.assertEqual(order, sorted(order))
 
+    def test_job_groups_ordered_by_longest_wait_undated_last(self):
+        result = make_result({"Dana Wu": [
+            make_item(make_row(2, "Undated Person", "Dana Wu", job="Welder"), days=None),
+            make_item(make_row(3, "Short Wait", "Dana Wu", job="Plumber"), days=5),
+            make_item(make_row(4, "Long Wait", "Dana Wu", job="Driver"), days=30),
+            make_item(make_row(5, "Plumber Undated", "Dana Wu", job="Plumber"), days=None),
+        ]})
+        self.run_outputs(result)
+        _, plain, html = parse(self.out / "email-dana-wu.eml")
+        for part, marker in ((plain, "\n{}\r\n---"), (html, "<h3>{}</h3>")):
+            order = [part.index(marker.format(job)) for job in ("Driver", "Plumber", "Welder")]
+            self.assertEqual(order, sorted(order))
+        self.assertLess(plain.index("Short Wait"), plain.index("Plumber Undated"))
+
     # 3
     def test_manager_without_address_gets_draft_without_to_and_summary_warns(self):
         result = make_result({"Pat Kim": [make_item(make_row(2, "Ann Bell", "Pat Kim"))]})
@@ -209,6 +223,13 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(paths, [self.out / "summary.html"])
         self.assertIn("nobody is stuck", summary)
         self.assertIn("1 row in the file: 1 on track.", summary)
+
+    def test_empty_file_says_so_and_writes_no_drafts(self):
+        issue = Issue(None, "empty_file", "The file has no candidate rows, so there is nothing to check.")
+        paths, summary = self.run_outputs(make_result({}), rows=[], reader_issues=[issue])
+        self.assertEqual(paths, [self.out / "summary.html"])
+        self.assertIn("the file had no candidates", summary)
+        self.assertIn(issue.message, summary)
 
     # 10
     def test_totals_add_up_to_row_count(self):

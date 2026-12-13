@@ -28,6 +28,7 @@ def load_config(path: Optional[str] = None) -> dict:
         raise ConfigError(f"Could not read the settings file {config_path}.") from None
     _check_shape(config, config_path)
     _check_stages(config, config_path)
+    _check_emails(config, config_path)
     return config
 
 
@@ -52,6 +53,20 @@ def _check_shape(config: object, config_path: Path) -> None:
         raise ConfigError(
             f"The settings file {config_path} needs a 'columns' section (lists of column names) "
             "and a 'date_formats' list."
+        )
+
+
+def _check_emails(config: dict, config_path: Path) -> None:
+    """Both settings may be left out; when present they must be text. Bad addresses are reported in the summary."""
+    if not isinstance(config.get("office_manager_email", ""), str):
+        raise ConfigError(
+            f"The settings file {config_path} needs 'office_manager_email' to be an email address in quotes, or \"\"."
+        )
+    emails = config.get("manager_emails", {})
+    if not isinstance(emails, dict) or not all(isinstance(v, str) for v in emails.values()):
+        raise ConfigError(
+            f"The settings file {config_path} needs 'manager_emails' to list each hiring manager's name "
+            'with their email address, like {"Dana Wu": "dana.wu@example.com"}.'
         )
 
 

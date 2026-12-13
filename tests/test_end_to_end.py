@@ -1,0 +1,88 @@
+"""The whole command, run as the office manager would run it."""
+from __future__ import annotations
+
+import email
+import email.policy
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SAMPLE = ROOT / "data" / "sample_export.csv"
+
+
+def run_cli(*args, cwd=ROOT):
+    return subprocess.run([sys.executable, str(ROOT / "stuck.py"), *args], capture_output=True, text=True, cwd=cwd)
+
+
+def plain_body(path: Path) -> tuple[email.message.EmailMessage, str]:
+    msg = email.message_from_bytes(path.read_bytes(), policy=email.policy.default)
+    return msg, msg.get_body(("plain",)).get_content()
+
+
+class SampleRunTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+
+    def test_sample_writes_summary_and_two_drafts(self):
+        out = self.tmp / "results"
+        result = run_cli(str(SAMPLE), "--as-of", "2026-11-30", "--out", str(out))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            sorted(p.name for p in out.iterdir()), ["email-dana-wu.eml", "email-mike-torres.eml", "summary.html"]
+        )
+
+        msg, plain = plain_body(out / "email-dana-wu.eml")
+        self.assertEqual(msg["To"].addresses[0].addr_spec, "dana.wu@example.com")
+        self.assertEqual(sum(1 for line in plain.splitlines() if line.startswith("- ")), 13)
+        msg, _ = plain_body(out / "email-mike-torres.eml")
+        self.assertEqual(msg["To"].addresses[0].addr_spec, "mike.torres@example.com")
+
+        summary = (out / "summary.html").read_text(encoding="utf-8")
+        self.assertIn(
+            "47 rows in the file: 23 stuck, 14 on track, 4 closed, 1 duplicate, 2 superseded, 3 no status date.",
+            summary,
+        )
+
+        self.assertIn(f"Files written to {out}", result.stdout)
+        self.assertIn(f"Summary page: {out / 'summary.html'}", result.stdout)
+        self.assertIn(f"Email draft:  {out / 'email-dana-wu.eml'}", result.stdout)
+        self.assertIn(f"Email draft:  {out / 'email-mike-torres.eml'}", result.stdout)
+        self.assertTrue(result.stdout.rstrip().endswith(
+            f"Open {out / 'summary.html'} in your browser, check it, then send each draft."
+        ))
+
+    def test_default_folder_is_out_and_the_as_of_date(self):
+        result = run_cli(str(SAMPLE), "--as-of", "2026-11-30", cwd=self.tmp)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.tmp / "out" / "2026-11-30" / "summary.html").exists())
+        self.assertIn("Open out/2026-11-30/summary.html in your browser", result.stdout)
+
+    def test_empty_file_writes_summary_and_no_drafts(self):
+        export = self.tmp / "empty.csv"
+        export.write_bytes(b"")
+        out = self.tmp / "results"
+        result = run_cli(str(export), "--as-of", "2026-11-30", "--out", str(out))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([p.name for p in out.iterdir()], ["summary.html"])
+        summary = (out / "summary.html").read_text(encoding="utf-8")
+        self.assertIn("The file has no candidate rows", summary)
+        self.assertIn("the file had no candidates", summary)
+        self.assertIn("No email drafts", result.stdout)
+
+    def test_folder_that_cannot_be_written_is_one_plain_sentence(self):
+        blocker = self.tmp / "not-a-folder"
+        blocker.write_text("x")
+        result = run_cli(str(SAMPLE), "--as-of", "2026-11-30", "--out", str(blocker))
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn("Traceback", result.stdout + result.stderr)
+        self.assertEqual(len(result.stderr.strip().splitlines()), 1)
+        self.assertIn(str(blocker), result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
