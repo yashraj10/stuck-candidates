@@ -166,8 +166,8 @@ class MessyRowTest(unittest.TestCase):
     def test_messages_say_row_and_are_true_for_every_blank_manager(self):
         # Prompt 06 items 4 and 6
         messages = {i.line: i.message for i in self.issues}
-        self.assertEqual(messages[2], "Gus Hale has no hiring manager; if they are stuck they are listed under "
-                                      "'No hiring manager'.")
+        self.assertEqual(messages[2], "Gus Hale has no hiring manager on row 2; the summary page shows where "
+                                      "they were listed.")
         self.assertEqual(messages[5], "Row 5 has no name or email, so it was left out.")
         self.assertEqual(messages[6], "Row 6 is empty, so it was skipped.")
         self.assertFalse(any("line" in m.lower() for m in messages.values()))

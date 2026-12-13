@@ -308,7 +308,7 @@ def _clean_row(
     if not manager:
         issues.append(Issue(
             line, "blank_manager",
-            f"{who} has no hiring manager; if they are stuck they are listed under 'No hiring manager'.",
+            f"{who} has no hiring manager on row {line}; the summary page shows where they were listed.",
         ))
     raw_date = value("status_date")
     status_date = _parse_date(raw_date, formats) if raw_date else None

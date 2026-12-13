@@ -135,6 +135,7 @@ test_month_first_files_have_no_warning (test_review_findings.Finding5DayFirstDat
 test_hired_and_withdrawn_are_finished (test_review_findings.Finding6ClosedStatusesTest.test_hired_and_withdrawn_are_finished) ... ok
 test_offer_answers_are_finished (test_review_findings.Finding6ClosedStatusesTest.test_offer_answers_are_finished) ... ok
 test_unreadable_date_is_quoted (test_review_findings.Finding7UnreadableDateTest.test_unreadable_date_is_quoted) ... ok
+test_drafts_table_counts_applications (test_review_findings.Finding8PeopleAndApplicationsTest.test_drafts_table_counts_applications) ... ok
 test_mike_torres_has_five_applications_from_four_people (test_review_findings.Finding8PeopleAndApplicationsTest.test_mike_torres_has_five_applications_from_four_people) ... ok
 test_kitchen_sink_says_30_rows (test_review_findings.Finding9TotalsFromEveryRowTest.test_kitchen_sink_says_30_rows) ... ok
 test_a_rerun_replaces_its_own_drafts_and_summary (test_review_findings.S1OwnFilesOnlyTest.test_a_rerun_replaces_its_own_drafts_and_summary) ... ok
@@ -176,6 +177,6 @@ test_reason_and_action_come_from_config (test_rules.ThresholdTest.test_reason_an
 test_default_rule_and_one_issue_per_status (test_rules.UnknownStatusTest.test_default_rule_and_one_issue_per_status) ... ok
 
 ----------------------------------------------------------------------
-Ran 176 tests in 2.415s
+Ran 177 tests in 2.511s
 
 OK

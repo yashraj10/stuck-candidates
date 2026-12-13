@@ -218,7 +218,7 @@ def _summary(
             for manager, address, problem, items, file_name in drafts
         )
         parts.append(
-            "<table><tr><th>Hiring manager</th><th>Email address</th><th>Candidates</th><th>File</th></tr>"
+            "<table><tr><th>Hiring manager</th><th>Email address</th><th>Applications</th><th>File</th></tr>"
             f"{body}</table>"
         )
     elif not rows:

@@ -161,6 +161,10 @@ class Finding3ManagerAddedLaterTest(TempDirMixin, PipelineTestCase):
         self.assertIn("taken from", issues_of(run, "status_conflict")[0].message)
         no_manager = run.summary.split("<h2>No hiring manager</h2>")[1].split("<h2>")[0]
         self.assertIn("<p>None.</p>", no_manager)
+        # the reader cannot know the manager is filled in later, so its message must be true either way
+        (blank,) = issues_of(run, "blank_manager")
+        self.assertEqual(blank.message, "Ben Ray has no hiring manager on row 3; the summary page shows where "
+                                        "they were listed.")
 
     def test_two_named_managers_keep_the_blank_row_apart(self):
         path = self.write_csv(HEADER + "Ben Ray,ben.ray@example.com,Plumber,,New candidate,2026-11-02,\n"
@@ -268,6 +272,14 @@ class Finding8PeopleAndApplicationsTest(TempDirMixin, unittest.TestCase):
         msg, plain = plain_body(out / "email-dana-wu.eml")
         self.assertEqual(msg["Subject"], "Stuck candidates: 13 need your attention (as of 30 Nov 2026)")
         self.assertIn("13 of your candidates have been waiting", plain)
+
+    def test_drafts_table_counts_applications(self):
+        out = self.tmp_dir()
+        run_cli(str(SAMPLE), "--as-of", "2026-11-30", "--out", str(out))
+        page = (out / "summary.html").read_text(encoding="utf-8")
+        table = page.split("<h2>Email drafts written</h2>")[1].split("</table>")[0]
+        self.assertIn("<th>Hiring manager</th><th>Email address</th><th>Applications</th><th>File</th>", table)
+        self.assertIn("<td>Mike Torres</td><td>mike.torres@example.com</td><td>5</td>", table)
 
 
 class Finding9TotalsFromEveryRowTest(TempDirMixin, PipelineTestCase):

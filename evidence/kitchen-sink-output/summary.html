@@ -11,13 +11,13 @@ th { background: #f0f0f0; }
 </style></head>
 <body>
 <h1>Stuck candidates: kitchen_sink.csv</h1>
-<p>As of 30 Nov 2026. Generated 12 Dec 2026 at 19:07.</p>
+<p>As of 30 Nov 2026. Generated 12 Dec 2026 at 19:13.</p>
 <h2>What to do now</h2>
 <ol><li>Send the 2 email drafts. They are in the folder out/kitchen-sink, next to this page.</li><li><a href="#no-manager">Give 2 stuck candidates a hiring manager</a>.</li><li><a href="#data-problems">Look over 15 data problems</a>.</li></ol>
 <h2>Totals</h2>
 <p>30 rows in the file:</p><ul><li>Stuck: 18</li><li>On track: 4</li><li>Finished (for example Rejected): 1</li><li>Exact copy of another row: 1</li><li>Older row, replaced by a newer one: 1</li><li>No status date, so the wait cannot be worked out: 1</li><li>No status: 1</li><li>Status date is in the future: 1</li><li>Skipped (empty, no name or email, or a repeat of the headings): 2</li></ul>
 <h2>Email drafts written</h2>
-<table><tr><th>Hiring manager</th><th>Email address</th><th>Candidates</th><th>File</th></tr><tr><td>Dana Wu</td><td>dana.wu@example.com</td><td>11</td><td>email-dana-wu.eml</td></tr><tr><td>Mike Torres</td><td>mike.torres@example.com</td><td>5</td><td>email-mike-torres.eml</td></tr></table>
+<table><tr><th>Hiring manager</th><th>Email address</th><th>Applications</th><th>File</th></tr><tr><td>Dana Wu</td><td>dana.wu@example.com</td><td>11</td><td>email-dana-wu.eml</td></tr><tr><td>Mike Torres</td><td>mike.torres@example.com</td><td>5</td><td>email-mike-torres.eml</td></tr></table>
 <section id="no-manager"><h2>No hiring manager</h2>
 <ul><li>Electrician: 2 candidates have no hiring manager (2 of them stuck)</li></ul>
 <table><tr><th>Job</th><th>Candidate</th><th>Email</th><th>Why</th><th>Waiting</th><th>Next step</th><th>Score</th><th>Also applying for</th></tr><tr><td>Electrician</td><td>Eve Lin</td><td>eve.lin@example.com</td><td>New candidate, not reviewed for more than a week</td><td>15 days</td><td>Review the application and send the assessment</td><td>66</td><td></td></tr><tr><td>Electrician</td><td>Ola Diaz</td><td>ola.diaz@example.com</td><td>Finished the assessment but nobody has called</td><td>11 days</td><td>Call the candidate</td><td>71</td><td></td></tr></table></section>
@@ -34,7 +34,7 @@ th { background: #f0f0f0; }
 <h3>Rows with no name or email (skipped) (1)</h3><table><tr><th>Spreadsheet row</th><th>Problem</th></tr><tr><td>12</td><td>Row 12 has no name or email, so it was left out.</td></tr></table>
 <h3>Rows with more values than columns (extra values ignored) (1)</h3><table><tr><th>Spreadsheet row</th><th>Problem</th></tr><tr><td>27</td><td>Rae Bell&#x27;s row has more values than the file has columns, so the extra values were ignored.</td></tr></table>
 <h3>Candidates with no status (1)</h3><table><tr><th>Spreadsheet row</th><th>Problem</th></tr><tr><td>11</td><td>Gus Hale has no status; they were kept, but the tool cannot tell which stage they are at.</td></tr></table>
-<h3>Candidates with no hiring manager (2)</h3><table><tr><th>Spreadsheet row</th><th>Problem</th></tr><tr><td>9</td><td>Eve Lin has no hiring manager; if they are stuck they are listed under &#x27;No hiring manager&#x27;.</td></tr><tr><td>24</td><td>Ola Diaz has no hiring manager; if they are stuck they are listed under &#x27;No hiring manager&#x27;.</td></tr></table>
+<h3>Candidates with no hiring manager (2)</h3><table><tr><th>Spreadsheet row</th><th>Problem</th></tr><tr><td>9</td><td>Eve Lin has no hiring manager on row 9; the summary page shows where they were listed.</td></tr><tr><td>24</td><td>Ola Diaz has no hiring manager on row 24; the summary page shows where they were listed.</td></tr></table>
 <h3>Candidates with no status date (1)</h3><table><tr><th>Spreadsheet row</th><th>Problem</th></tr><tr><td>10</td><td>Fay Ho has no status date; they were kept, with the date marked as missing.</td></tr></table>
 <h3>Candidates whose status date could not be read (1)</h3><table><tr><th>Spreadsheet row</th><th>Problem</th></tr><tr><td>7</td><td>Cal Ng&#x27;s status date &#x27;31/31/2026&#x27; could not be read; they were kept, with the date marked as missing.</td></tr></table>
 <h3>Candidates whose assessment score is not a whole number (1)</h3><table><tr><th>Spreadsheet row</th><th>Problem</th></tr><tr><td>22</td><td>Max Nye&#x27;s assessment score &#x27;85%&#x27; is not a whole number, so it was left blank.</td></tr></table>
