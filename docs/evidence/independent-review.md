@@ -2,13 +2,13 @@
 
 ## What the review was
 
-When the tool was finished, a fresh session was asked to check it as an outsider. That session had not seen the build. It read only the README, the definition of done, this `evidence/` folder, the code and the tests. It was told to change nothing. It followed the README on a fresh copy of the repository, then tried to break the tool with messy files, odd settings and deliberate bugs. It wrote down every problem with a file that shows it.
+When the tool was finished, a fresh session was asked to check it as an outsider. That session had not seen the build. It read only the README, the definition of done, this `evidence/` folder (now `docs/evidence/`), the code and the tests. It was told to change nothing. It followed the README on a fresh copy of the repository, then tried to break the tool with messy files, odd settings and deliberate bugs. It wrote down every problem with a file that shows it.
 
 The README path worked first time. The sample ran in under a second and matched the README, and all 148 tests passed in under 2 seconds. The review then found 19 problems: 3 that the planner suspected, and 16 more.
 
 ## What it found, and what we did
 
-Each problem was fixed in the same way. The review's file was copied into `tests/fixtures/`, a test was written, the test was run to confirm it failed on the old code, and then the code was fixed. The tests are in `tests/test_review_findings.py`, one test class per finding.
+Each problem was fixed in the same way. The review's file was copied into `backend/tests/fixtures/`, a test was written, the test was run to confirm it failed on the old code, and then the code was fixed. The tests are in `tests/test_review_findings.py`, one test class per finding.
 
 The commits are:
 
@@ -65,7 +65,7 @@ The review broke six things on purpose, one at a time, and ran the test said to 
 
 | Deliberate bug | Before the fixes | After the fixes |
 |---|---|---|
-| M3: a 10-second delay added to the rules | Not caught: `tests.test_large_file` passed in 10.6 seconds | Caught: `test_ten_thousand_rows_accounted_for_in_time` fails |
+| M3: a 10-second delay added to the rules | Not caught: `tests.test_large_file` (now `tests.integration.test_large_file`) passed in 10.6 seconds | Caught: `test_ten_thousand_rows_accounted_for_in_time` fails |
 | M5: every draft silently drops its "No job title" group | Not caught: all 148 tests passed | Caught: 5 tests fail, among them `KitchenSinkTest` and `Finding9TotalsFromEveryRowTest` |
 
 The other four (M1, M2, M4, M6) are still caught.

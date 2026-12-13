@@ -219,7 +219,7 @@ The reason shown for each stage (such as "New candidate, not yet reviewed") name
 
 ## What counts as stuck
 
-A candidate is stuck when they have stayed at one status for too long. These rules come from the settings file, `config/default.json`, and can be changed on the summary page's Rules screen (see "Changing the rules on the page").
+A candidate is stuck when they have stayed at one status for too long. These rules come from the settings file, `backend/config/default.json`, and can be changed on the summary page's Rules screen (see "Changing the rules on the page").
 
 | Status | Stuck after | If the status date is missing | Suggested next step |
 |---|---|---|---|
@@ -264,7 +264,7 @@ The promise: every row is on a list, left out for a stated reason, or reported a
 
 ## Changing the settings
 
-All the rules live in `config/default.json`, a plain text file. Open it in any text editor, such as Notepad or TextEdit.
+All the rules live in `backend/config/default.json`, a plain text file. Open it in any text editor, such as Notepad or TextEdit.
 
 The file uses a format called JSON. Keep every quotation mark, comma and bracket in place. If you break one, the tool says so and stops (see "If something goes wrong").
 
@@ -311,13 +311,13 @@ The first line above is already in the file; add only the second. Every line in 
 "date_formats": ["%Y-%m-%d", "%d %b %Y", "%m/%d/%Y", "%d %B %Y", "%b %d, %Y", "%B %d, %Y", "%m/%d/%y", "%d.%m.%Y"],
 ```
 
-**One settings file per company.** Copy `config/default.json` to a new name, change the copy, then point the tool at it:
+**One settings file per company.** Copy `backend/config/default.json` to a new name, change the copy, then point the tool at it:
 
 ```bash
-python3 stuck.py path/to/export.csv --config config/acme.json
+python3 stuck.py path/to/export.csv --config backend/config/acme.json
 ```
 
-The web version takes it too: `python3 stuck.py --serve --config config/acme.json`.
+The web version takes it too: `python3 stuck.py --serve --config backend/config/acme.json`.
 
 ## If something goes wrong
 
@@ -355,19 +355,12 @@ When the tool cannot run, it prints one message and writes nothing.
 Run the tests (standard library only, Python 3.9+):
 
 ```bash
-python3 -m unittest discover -s tests -v
+python3 -m unittest discover -s backend/tests -t backend
 ```
 
-`evidence/` holds the test output, the sample run, a run on a file with every problem at once, and large-file timings. Its `README.md` maps each messy case to the test that proves it.
+`make test` does the same; `make sample` runs the sample export and `make serve` opens the web version. GitHub Actions runs the tests on Python 3.9 and 3.12 for every push and pull request.
 
-Folders:
-
-- `stuck_candidates/`: the code (reading the file, the rules, the drafts and summary page, the upload page in `web.py`, and the command itself)
-- `api/index.py` and `vercel.json`: how Vercel serves the upload page
-- `config/default.json`: column names, date formats, stuck rules and email addresses
-- `tests/` and `tests/fixtures/`: tests and the messy sample files they use
-- `data/sample_export.csv`: the sample export
-- `out/`: results (not kept in git); `tools/`: a script that makes large test files
+`docs/evidence/` holds the test output, the sample run, a run on a file with every problem at once, and large-file timings. Its `README.md` maps each messy case to the test that proves it.
 
 Two design rules:
 
@@ -377,3 +370,13 @@ Two design rules:
 ## Definition of done and questions for the customer
 
 See [DEFINITION_OF_DONE.md](DEFINITION_OF_DONE.md).
+
+## Project layout
+
+- `stuck.py`: the command. `api/index.py` and `vercel.json`: how Vercel serves the web version.
+- `backend/stuck_candidates/`: the code. `core/` reads the file and applies the rules, `render/` makes the summary page, drafts and list pages, `web/` is the web version.
+- `backend/config/default.json`: column names, date formats, stuck rules and email addresses.
+- `backend/tests/`: tests, with `fixtures/` holding the messy sample files they use. `backend/tools/`: a script that makes large test files.
+- `frontend/`: the pages' templates, styles and scripts, placed inside each page when it is made, so every page stays one file.
+- `data/sample_export.csv`: the sample export. `docs/`: `ARCHITECTURE.md` (how the parts fit) and `evidence/`.
+- `out/`: results (not kept in git).

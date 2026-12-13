@@ -50,7 +50,7 @@ class _Refused(Exception):
 
 
 def make_app(config_path: Optional[str] = None) -> Callable:
-    """A WSGI app that checks uploads with the settings file at `config_path` (config/default.json if None)."""
+    """A WSGI app that checks uploads with the settings file at `config_path` (backend/config/default.json if None)."""
     def app(environ: dict, start_response: Callable) -> list[bytes]:
         """GET / is the upload page; POST /check (or POST /) checks the uploaded CSV; POST /count only counts."""
         path, method = _route(environ.get("PATH_INFO") or "/"), environ.get("REQUEST_METHOD", "GET")

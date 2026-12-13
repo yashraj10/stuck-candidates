@@ -20,52 +20,52 @@ Updated for prompt 12b: each manager's list is one table, longest wait first acr
 to print or attach ("Download as a page" in the manager's "..." menu). Formatted copies and page links are left
 out together with the drafts when a page is too big.
 
-$ python3 -m unittest tests.test_web -v
-  test_local_server_serves_the_page_and_logs_nothing (tests.test_web.RealServerTest.test_local_server_serves_the_page_and_logs_nothing) ... ok
-  test_a_stage_changed_to_two_days_keeps_a_true_reason (tests.test_web.RulesOnTheWebTest.test_a_stage_changed_to_two_days_keeps_a_true_reason) ... ok
-  test_applied_notice_says_how_the_count_changed (tests.test_web.RulesOnTheWebTest.test_applied_notice_says_how_the_count_changed) ... ok
-  test_bad_rules_get_400_with_the_checkers_message (tests.test_web.RulesOnTheWebTest.test_bad_rules_get_400_with_the_checkers_message) ... ok
-  test_count_gives_the_pages_numbers_and_nothing_else (tests.test_web.RulesOnTheWebTest.test_count_gives_the_pages_numbers_and_nothing_else) ... ok
-  test_count_has_the_security_headers_and_the_checks_limits_and_paths (tests.test_web.RulesOnTheWebTest.test_count_has_the_security_headers_and_the_checks_limits_and_paths) ... ok
-  test_new_candidate_at_two_days_makes_25_stuck (tests.test_web.RulesOnTheWebTest.test_new_candidate_at_two_days_makes_25_stuck) ... ok
-  test_no_rules_means_the_settings_rules (tests.test_web.RulesOnTheWebTest.test_no_rules_means_the_settings_rules) ... ok
-  test_results_page_menu_and_button_both_go_back_to_the_upload_page (tests.test_web.RulesOnTheWebTest.test_results_page_menu_and_button_both_go_back_to_the_upload_page) ... ok
-  test_rules_over_8000_bytes_get_400 (tests.test_web.RulesOnTheWebTest.test_rules_over_8000_bytes_get_400) ... ok
-  test_rules_sent_match_a_settings_file_with_the_same_rules (tests.test_web.RulesOnTheWebTest.test_rules_sent_match_a_settings_file_with_the_same_rules) ... ok
-  test_rules_tag_in_the_menu_only_when_the_rules_in_use_differ (tests.test_web.RulesOnTheWebTest.test_rules_tag_in_the_menu_only_when_the_rules_in_use_differ) ... ok
-  test_the_results_rules_screen_can_apply (tests.test_web.RulesOnTheWebTest.test_the_results_rules_screen_can_apply) ... ok
-  test_upload_page_sends_saved_rules_and_keeps_small_files_for_the_rules_screen (tests.test_web.RulesOnTheWebTest.test_upload_page_sends_saved_rules_and_keeps_small_files_for_the_rules_screen) ... ok
-  test_a_file_with_tens_of_thousands_of_problems_keeps_its_stuck_list (tests.test_web.UploadPageTest.test_a_file_with_tens_of_thousands_of_problems_keeps_its_stuck_list)
+$ python3 -m unittest discover -s backend/tests -t backend -p test_web.py -v
+  test_local_server_serves_the_page_and_logs_nothing (tests.integration.test_web.RealServerTest.test_local_server_serves_the_page_and_logs_nothing) ... ok
+  test_a_stage_changed_to_two_days_keeps_a_true_reason (tests.integration.test_web.RulesOnTheWebTest.test_a_stage_changed_to_two_days_keeps_a_true_reason) ... ok
+  test_applied_notice_says_how_the_count_changed (tests.integration.test_web.RulesOnTheWebTest.test_applied_notice_says_how_the_count_changed) ... ok
+  test_bad_rules_get_400_with_the_checkers_message (tests.integration.test_web.RulesOnTheWebTest.test_bad_rules_get_400_with_the_checkers_message) ... ok
+  test_count_gives_the_pages_numbers_and_nothing_else (tests.integration.test_web.RulesOnTheWebTest.test_count_gives_the_pages_numbers_and_nothing_else) ... ok
+  test_count_has_the_security_headers_and_the_checks_limits_and_paths (tests.integration.test_web.RulesOnTheWebTest.test_count_has_the_security_headers_and_the_checks_limits_and_paths) ... ok
+  test_new_candidate_at_two_days_makes_25_stuck (tests.integration.test_web.RulesOnTheWebTest.test_new_candidate_at_two_days_makes_25_stuck) ... ok
+  test_no_rules_means_the_settings_rules (tests.integration.test_web.RulesOnTheWebTest.test_no_rules_means_the_settings_rules) ... ok
+  test_results_page_menu_and_button_both_go_back_to_the_upload_page (tests.integration.test_web.RulesOnTheWebTest.test_results_page_menu_and_button_both_go_back_to_the_upload_page) ... ok
+  test_rules_over_8000_bytes_get_400 (tests.integration.test_web.RulesOnTheWebTest.test_rules_over_8000_bytes_get_400) ... ok
+  test_rules_sent_match_a_settings_file_with_the_same_rules (tests.integration.test_web.RulesOnTheWebTest.test_rules_sent_match_a_settings_file_with_the_same_rules) ... ok
+  test_rules_tag_in_the_menu_only_when_the_rules_in_use_differ (tests.integration.test_web.RulesOnTheWebTest.test_rules_tag_in_the_menu_only_when_the_rules_in_use_differ) ... ok
+  test_the_results_rules_screen_can_apply (tests.integration.test_web.RulesOnTheWebTest.test_the_results_rules_screen_can_apply) ... ok
+  test_upload_page_sends_saved_rules_and_keeps_small_files_for_the_rules_screen (tests.integration.test_web.RulesOnTheWebTest.test_upload_page_sends_saved_rules_and_keeps_small_files_for_the_rules_screen) ... ok
+  test_a_file_with_tens_of_thousands_of_problems_keeps_its_stuck_list (tests.integration.test_web.UploadPageTest.test_a_file_with_tens_of_thousands_of_problems_keeps_its_stuck_list)
   Over the size limit: drafts go first, then each Data problems group is cut to its first 200 entries, ... ok
-  test_a_page_too_big_keeps_the_longest_stuck_and_says_how_many_are_left_out (tests.test_web.UploadPageTest.test_a_page_too_big_keeps_the_longest_stuck_and_says_how_many_are_left_out) ... ok
-  test_an_error_inside_the_check_gives_500_without_details (tests.test_web.UploadPageTest.test_an_error_inside_the_check_gives_500_without_details) ... ok
-  test_bad_date_gets_400 (tests.test_web.UploadPageTest.test_bad_date_gets_400) ... ok
-  test_bytes_and_path_read_the_same (tests.test_web.UploadPageTest.test_bytes_and_path_read_the_same) ... ok
-  test_drafts_are_data_links_with_the_clis_content (tests.test_web.UploadPageTest.test_drafts_are_data_links_with_the_clis_content) ... ok
-  test_every_response_has_the_security_headers (tests.test_web.UploadPageTest.test_every_response_has_the_security_headers) ... ok
-  test_file_over_4_mb_gets_413 (tests.test_web.UploadPageTest.test_file_over_4_mb_gets_413) ... ok
-  test_file_with_no_status_column_gets_400_with_the_tools_message (tests.test_web.UploadPageTest.test_file_with_no_status_column_gets_400_with_the_tools_message) ... ok
-  test_get_shows_the_upload_page (tests.test_web.UploadPageTest.test_get_shows_the_upload_page) ... ok
-  test_no_date_gets_400 (tests.test_web.UploadPageTest.test_no_date_gets_400) ... ok
-  test_sample_post_gives_the_summary_page (tests.test_web.UploadPageTest.test_sample_post_gives_the_summary_page) ... ok
-  test_script_in_the_file_name_is_escaped (tests.test_web.UploadPageTest.test_script_in_the_file_name_is_escaped) ... ok
-  test_the_written_page_keeps_every_problem (tests.test_web.UploadPageTest.test_the_written_page_keeps_every_problem) ... ok
-  test_unknown_path_404_and_wrong_method_405 (tests.test_web.UploadPageTest.test_unknown_path_404_and_wrong_method_405) ... ok
-  test_api_index_exposes_the_app_and_every_path_goes_to_it (tests.test_web.VercelEntryPointTest.test_api_index_exposes_the_app_and_every_path_goes_to_it) ... ok
-  test_api_prefixes_are_stripped_before_routing (tests.test_web.WebFixesTest.test_api_prefixes_are_stripped_before_routing) ... ok
-  test_drafts_over_the_limit_are_left_out_and_the_list_is_kept_whole (tests.test_web.WebFixesTest.test_drafts_over_the_limit_are_left_out_and_the_list_is_kept_whole) ... ok
-  test_drafts_under_the_limit_are_kept (tests.test_web.WebFixesTest.test_drafts_under_the_limit_are_kept) ... ok
-  test_each_included_manager_has_one_html_copy_and_one_page_link (tests.test_web.WebFixesTest.test_each_included_manager_has_one_html_copy_and_one_page_link) ... ok
-  test_file_name_comes_from_the_header_not_the_query (tests.test_web.WebFixesTest.test_file_name_comes_from_the_header_not_the_query) ... ok
-  test_html_copies_and_page_links_go_with_the_drafts (tests.test_web.WebFixesTest.test_html_copies_and_page_links_go_with_the_drafts) ... ok
-  test_list_is_trimmed_only_after_the_drafts_are_gone (tests.test_web.WebFixesTest.test_list_is_trimmed_only_after_the_drafts_are_gone) ... ok
-  test_post_to_the_root_paths_runs_the_check (tests.test_web.WebFixesTest.test_post_to_the_root_paths_runs_the_check)
+  test_a_page_too_big_keeps_the_longest_stuck_and_says_how_many_are_left_out (tests.integration.test_web.UploadPageTest.test_a_page_too_big_keeps_the_longest_stuck_and_says_how_many_are_left_out) ... ok
+  test_an_error_inside_the_check_gives_500_without_details (tests.integration.test_web.UploadPageTest.test_an_error_inside_the_check_gives_500_without_details) ... ok
+  test_bad_date_gets_400 (tests.integration.test_web.UploadPageTest.test_bad_date_gets_400) ... ok
+  test_bytes_and_path_read_the_same (tests.integration.test_web.UploadPageTest.test_bytes_and_path_read_the_same) ... ok
+  test_drafts_are_data_links_with_the_clis_content (tests.integration.test_web.UploadPageTest.test_drafts_are_data_links_with_the_clis_content) ... ok
+  test_every_response_has_the_security_headers (tests.integration.test_web.UploadPageTest.test_every_response_has_the_security_headers) ... ok
+  test_file_over_4_mb_gets_413 (tests.integration.test_web.UploadPageTest.test_file_over_4_mb_gets_413) ... ok
+  test_file_with_no_status_column_gets_400_with_the_tools_message (tests.integration.test_web.UploadPageTest.test_file_with_no_status_column_gets_400_with_the_tools_message) ... ok
+  test_get_shows_the_upload_page (tests.integration.test_web.UploadPageTest.test_get_shows_the_upload_page) ... ok
+  test_no_date_gets_400 (tests.integration.test_web.UploadPageTest.test_no_date_gets_400) ... ok
+  test_sample_post_gives_the_summary_page (tests.integration.test_web.UploadPageTest.test_sample_post_gives_the_summary_page) ... ok
+  test_script_in_the_file_name_is_escaped (tests.integration.test_web.UploadPageTest.test_script_in_the_file_name_is_escaped) ... ok
+  test_the_written_page_keeps_every_problem (tests.integration.test_web.UploadPageTest.test_the_written_page_keeps_every_problem) ... ok
+  test_unknown_path_404_and_wrong_method_405 (tests.integration.test_web.UploadPageTest.test_unknown_path_404_and_wrong_method_405) ... ok
+  test_api_index_exposes_the_app_and_every_path_goes_to_it (tests.integration.test_web.VercelEntryPointTest.test_api_index_exposes_the_app_and_every_path_goes_to_it) ... ok
+  test_api_prefixes_are_stripped_before_routing (tests.integration.test_web.WebFixesTest.test_api_prefixes_are_stripped_before_routing) ... ok
+  test_drafts_over_the_limit_are_left_out_and_the_list_is_kept_whole (tests.integration.test_web.WebFixesTest.test_drafts_over_the_limit_are_left_out_and_the_list_is_kept_whole) ... ok
+  test_drafts_under_the_limit_are_kept (tests.integration.test_web.WebFixesTest.test_drafts_under_the_limit_are_kept) ... ok
+  test_each_included_manager_has_one_html_copy_and_one_page_link (tests.integration.test_web.WebFixesTest.test_each_included_manager_has_one_html_copy_and_one_page_link) ... ok
+  test_file_name_comes_from_the_header_not_the_query (tests.integration.test_web.WebFixesTest.test_file_name_comes_from_the_header_not_the_query) ... ok
+  test_html_copies_and_page_links_go_with_the_drafts (tests.integration.test_web.WebFixesTest.test_html_copies_and_page_links_go_with_the_drafts) ... ok
+  test_list_is_trimmed_only_after_the_drafts_are_gone (tests.integration.test_web.WebFixesTest.test_list_is_trimmed_only_after_the_drafts_are_gone) ... ok
+  test_post_to_the_root_paths_runs_the_check (tests.integration.test_web.WebFixesTest.test_post_to_the_root_paths_runs_the_check)
   The host may pass on the rewrite's destination instead of /check, so a POST there is a check too. ... ok
-  test_root_paths_take_get_and_post_only (tests.test_web.WebFixesTest.test_root_paths_take_get_and_post_only) ... ok
-  test_ten_thousand_rows_leave_out_drafts_and_still_show_stuck_candidates (tests.test_web.WebFixesTest.test_ten_thousand_rows_leave_out_drafts_and_still_show_stuck_candidates) ... ok
-  test_twelve_thousand_rows_stay_under_the_limit_without_copies_or_pages (tests.test_web.WebFixesTest.test_twelve_thousand_rows_stay_under_the_limit_without_copies_or_pages) ... ok
-  test_upload_page_checks_the_size_before_sending (tests.test_web.WebFixesTest.test_upload_page_checks_the_size_before_sending) ... ok
-  test_upload_page_sends_the_name_in_a_header (tests.test_web.WebFixesTest.test_upload_page_sends_the_name_in_a_header) ... ok
+  test_root_paths_take_get_and_post_only (tests.integration.test_web.WebFixesTest.test_root_paths_take_get_and_post_only) ... ok
+  test_ten_thousand_rows_leave_out_drafts_and_still_show_stuck_candidates (tests.integration.test_web.WebFixesTest.test_ten_thousand_rows_leave_out_drafts_and_still_show_stuck_candidates) ... ok
+  test_twelve_thousand_rows_stay_under_the_limit_without_copies_or_pages (tests.integration.test_web.WebFixesTest.test_twelve_thousand_rows_stay_under_the_limit_without_copies_or_pages) ... ok
+  test_upload_page_checks_the_size_before_sending (tests.integration.test_web.WebFixesTest.test_upload_page_checks_the_size_before_sending) ... ok
+  test_upload_page_sends_the_name_in_a_header (tests.integration.test_web.WebFixesTest.test_upload_page_sends_the_name_in_a_header) ... ok
   
   ----------------------------------------------------------------------
   Ran 43 tests in 3.871s
@@ -122,7 +122,7 @@ $ POST /check with X-Rules over 8,000 bytes (a next step 8,000 characters long)
   Rules screen, or go back to the original rules.
 
 $ POST /api/index/check?as_of=2026-11-30  (header X-File-Name: big-10000.csv; body: the 10,000-row test file
-  made by tools/make_big_export.py --rows 10000 --seed 1, 856,706 bytes)
+  made by backend/tools/make_big_export.py --rows 10000 --seed 1, 856,706 bytes)
   status: 200 OK
   size: 3,999,872 bytes (limit 4,000,000)
   stuck count in the header: 7257
@@ -136,7 +136,7 @@ $ POST /api/index/check?as_of=2026-11-30  (header X-File-Name: big-10000.csv; bo
   (2,766 rows fit, five fewer than before prompt 12, as the info icons add a little to each page. The problem and
   Not stuck groups are cut to 200 rows each before the list is trimmed. Before that fix, 2,304.)
 
-$ POST /check?as_of=2026-11-30  (header X-File-Name: big-12000.csv; body: tools/make_big_export.py --rows 12000
+$ POST /check?as_of=2026-11-30  (header X-File-Name: big-12000.csv; body: backend/tools/make_big_export.py --rows 12000
   --seed 1, 1,030,403 bytes; the test test_twelve_thousand_rows_stay_under_the_limit_without_copies_or_pages)
   status: 200 OK
   size: 3,630,782 bytes (limit 4,000,000)

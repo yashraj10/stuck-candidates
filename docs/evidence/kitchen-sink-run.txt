@@ -1,4 +1,4 @@
-Read tests/fixtures/kitchen_sink.csv
+Read backend/tests/fixtures/kitchen_sink.csv
   Rows in the file:     30
   Candidate rows read:  28
   Rows skipped:         2

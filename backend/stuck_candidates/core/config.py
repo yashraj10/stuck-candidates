@@ -16,7 +16,7 @@ class ConfigError(Exception):
 
 
 def load_config(path: Optional[str] = None) -> dict:
-    """Read the given settings file, or config/default.json when no path is given."""
+    """Read the given settings file, or backend/config/default.json when no path is given."""
     config_path = Path(path) if path else DEFAULT_CONFIG
     try:
         with open(config_path, encoding="utf-8-sig") as f:  # Notepad may save a byte order mark

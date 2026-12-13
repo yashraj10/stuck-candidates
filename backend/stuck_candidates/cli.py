@@ -28,7 +28,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         prog="stuck.py", description="Check a Discovered applicant export for stuck candidates."
     )
     parser.add_argument("export", nargs="?", help="the CSV file exported from Discovered")
-    parser.add_argument("--config", help="settings file to use instead of config/default.json")
+    parser.add_argument("--config", help="settings file to use instead of backend/config/default.json")
     parser.add_argument("--as-of", help="check as if today were this date, written YYYY-MM-DD (default: today)")
     parser.add_argument("--out", help="folder to write the drafts and summary page to (default: out/<as-of date>)")
     parser.add_argument("--serve", action="store_true", help="open the upload page in your browser instead")
