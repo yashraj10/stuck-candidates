@@ -230,7 +230,7 @@ def _check(environ: dict, start_response: Callable, config_path: Optional[str]) 
         notices = ("<p><b>Rules applied.</b> The stuck list, the drafts and everyone else have been worked out again "
                    "with the rules on the Rules screen.</p>" if applied else "")
         notices += ('<p>Each "Download draft" saves that email draft, for you to open in your mail program and send. '
-                   '"Write in Gmail" copies the email text and opens a new Gmail message for you to paste it into.</p>'
+                   '"Write in Gmail" copies the email text and shows how to paste it into a new Gmail message.</p>'
                    if links else "")
         if drafts_left_out:
             notices += ("<p><b>This file is too large for the web version to include email drafts; run the tool on "

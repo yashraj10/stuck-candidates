@@ -287,6 +287,7 @@ class WebFixesTest(unittest.TestCase):
         self.assertNotIn(">Download draft</a>", page)
         self.assertNotIn("Write in Gmail", page)
         self.assertNotIn('<textarea class="gmtext"', page)
+        self.assertNotIn('class="gmbox"', page)  # no paste box without a draft
         self.assertEqual(page.count('<span class="ct">Draft not included</span>'), len(managers))
         self.assertIn("This file is too large for the web version to include email drafts; run the tool on your "
                       "computer to get them.", page)
@@ -304,6 +305,7 @@ class WebFixesTest(unittest.TestCase):
         self.assertEqual(page.count('<span class="ct">Draft not included</span>'), 2)
         self.assertNotIn("Write in Gmail", page)
         self.assertNotIn('<textarea class="gmtext"', page)
+        self.assertNotIn('class="gmbox"', page)  # no paste box without a draft
         self.assertNotIn("data:message/rfc822", page)
         self.assertIn("too large for the web version to include email drafts", page)
         self.assertEqual(len(list_rows(page)), 23)
@@ -312,10 +314,12 @@ class WebFixesTest(unittest.TestCase):
     def test_drafts_under_the_limit_are_kept(self):
         _, _, page = check(SAMPLE.read_bytes())
         self.assertEqual(page.count(">Download draft</a>"), 2)
-        self.assertEqual(page.count(">Write in Gmail</a>"), 2)
+        self.assertEqual(page.count(">Write in Gmail</button>"), 2)
+        self.assertEqual(page.count(">Open Gmail</a>"), 2)
         self.assertEqual(page.count('<textarea class="gmtext"'), 2)
+        self.assertNotIn("body=", page)
         self.assertIn('href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=dana.wu%40example.com&amp;su=', page)
-        self.assertIn('"Write in Gmail" copies the email text', page)
+        self.assertIn('"Write in Gmail" copies the email text and shows how to paste it into a new Gmail message.', page)
         self.assertNotIn("Draft not included", page)
         self.assertNotIn("include email drafts", page)
 

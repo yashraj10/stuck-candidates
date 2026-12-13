@@ -472,7 +472,8 @@ class SummaryPageTests(OutputTests):
         self.assertIn('<span class="nm">Mike Torres</span><span class="ct">1</span>'
                       '<span class="ct">Draft not included</span><details class="more">', page)
         self.assertEqual(page.count(">Download draft</a>"), 1)
-        self.assertEqual(page.count(">Write in Gmail</a>"), 1)  # neither button without the draft
+        self.assertEqual(page.count(">Write in Gmail</button>"), 1)  # neither button without the draft
+        self.assertEqual(page.count('class="gmbox"'), 1)
         self.assertEqual(page.count('<textarea class="gmtext"'), 1)
 
     def test_only_unassigned_stuck_says_no_drafts(self):
@@ -857,8 +858,8 @@ if __name__ == "__main__":
 
 
 class GmailTests(OutputTests):
-    """Follow-up to prompt 10: "Write in Gmail" beside each draft. The link carries the address, subject and a paste hint; the email
-    text sits escaped in a hidden box per manager, which the script copies (or shows) when the link is clicked."""
+    """"Write in Gmail" beside each draft. The button copies the email text (kept escaped in a hidden text box), then
+    shows a small box saying how to paste it, with an "Open Gmail" link carrying only the address and subject."""
 
     def page(self, result, config=None, links=None):
         config = config if config is not None else self.config
@@ -870,9 +871,9 @@ class GmailTests(OutputTests):
         """{manager: (href, attributes)} for each Write in Gmail link, read the way a browser reads them."""
         collector = AttributeCollector()
         collector.feed(page)
-        links = [attrs for tag, attrs in collector.tags if tag == "a" and "gm" in attrs.get("class", "").split()]
+        links = [attrs for tag, attrs in collector.tags if tag == "a" and "gmopen" in attrs.get("class", "").split()]
         blocks = re.findall(r'<span class="d"><span class="nm">([^<]*)</span>(.*?)</details></span>', page, re.S)
-        managers = [html.unescape(m) for m, block in blocks if ">Write in Gmail</a>" in block]
+        managers = [html.unescape(m) for m, block in blocks if ">Write in Gmail</button>" in block]
         self.assertEqual(len(links), len(managers))
         return {m: (a["href"], a) for m, a in zip(managers, links)}
 
@@ -886,7 +887,19 @@ class GmailTests(OutputTests):
             out[manager] = (msg["Subject"], msg.get_body(("plain",)).get_content().replace("\r\n", "\n"))
         return out
 
-    def test_link_has_the_address_subject_and_paste_hint_only(self):
+    def boxes(self, page):
+        """{manager: (copied message, failed message)} as a browser reads the box beside each "Write in Gmail"."""
+        blocks = re.findall(r'<span class="d"><span class="nm">([^<]*)</span>(.*?)</details></span>', page, re.S)
+        out = {}
+        for manager, block in blocks:
+            ok = re.search(r'<span class="gmok" id="[^"]+">([^<]*)</span>', block)
+            bad = re.search(r'<span class="gmfail" id="[^"]+" hidden>([^<]*)</span>', block)
+            if ok:
+                out[html.unescape(manager)] = (html.unescape(ok.group(1)), html.unescape(bad.group(1)))
+        return out
+
+    # follow-up to prompt 11: the instruction comes first; Gmail opens only from the box, with an empty message
+    def test_link_has_the_address_and_subject_only(self):
         result = self.two_managers()
         links, drafts = self.gmail_links(self.page(result)), self.drafts(result)
         self.assertEqual(set(links), {"Dana Wu", "Mike Torres"})
@@ -896,14 +909,42 @@ class GmailTests(OutputTests):
                 parts = urlsplit(href)
                 self.assertEqual((parts.scheme, parts.netloc, parts.path), ("https", "mail.google.com", "/mail/"))
                 self.assertEqual(parse_qs(parts.query), {
-                    "view": ["cm"], "fs": ["1"], "to": [address], "su": [drafts[manager][0]],
-                    "body": ["Paste the copied list here (Cmd+V on Mac, Ctrl+V on Windows), then delete this line."]})
-                self.assertTrue(href.endswith("&body=Paste%20the%20copied%20list%20here%20%28Cmd%2BV%20on%20Mac%2C%20"
-                                              "Ctrl%2BV%20on%20Windows%29%2C%20then%20delete%20this%20line."))
+                    "view": ["cm"], "fs": ["1"], "to": [address], "su": [drafts[manager][0]]})
+                self.assertNotIn("body", href)  # the message opens empty, ready for the paste
                 for leak in ("Kai", "Ann", "Lopez", "Bell", "Office"):  # nothing about a candidate in the link
                     self.assertNotIn(leak, href)
                 self.assertEqual((attrs["target"], attrs["rel"]), ("_blank", "noopener noreferrer"))
-                self.assertIn("hidden", attrs)  # shown by the script only: without it the click copies nothing
+
+    def test_each_manager_has_a_box_with_the_paste_instruction_and_open_gmail(self):
+        page = self.page(self.two_managers())
+        self.assertEqual(self.boxes(page), {
+            manager: (f"{manager}'s list is copied. In Gmail, click in the message and press Cmd+V (Ctrl+V on "
+                      "Windows).",
+                      "Copying did not work. The text below is selected: press Cmd+C (Ctrl+C on Windows) to copy "
+                      "it, then open Gmail, click in the message and paste it.")
+            for manager in ("Dana Wu", "Mike Torres")})
+        blocks = re.findall(r'<span class="d">.*?</details></span>', page, re.S)
+        for n, block in enumerate(blocks):
+            with self.subTest(n):
+                # the button opens the box (no link: nothing opens until she has read how to paste)
+                self.assertIn(f'<button type="button" class="btn q gm" aria-expanded="false" aria-controls="gm{n}" '
+                              'hidden>Write in Gmail</button>', block)
+                # the box: hidden until the click, a non-modal dialog named by its message, so it is announced
+                self.assertIn(f'<span class="gmbox" id="gm{n}" role="dialog" aria-labelledby="gm{n}ok" hidden>', block)
+                self.assertRegex(block, r'<a class="btn t gmopen" href="https://mail\.google\.com/mail/\?view=cm'
+                                        r'&amp;fs=1&amp;to=[^"]+&amp;su=[^"]+" target="_blank" '
+                                        r'rel="noopener noreferrer">Open Gmail</a>'
+                                        r'<button type="button" class="gmx" aria-label="Close">')
+                self.assertEqual(block.count("<textarea"), 1)
+
+    def test_script_copies_in_the_click_and_shows_one_box_at_a_time(self):
+        gm = SUMMARY_SCRIPT.split("$('.gm')")[1].split("// Screens")[0]
+        self.assertNotIn("window.open", SUMMARY_SCRIPT)  # Gmail opens only from the box's link
+        self.assertIn("execCommand('copy')", gm)  # copied at once, inside the click
+        self.assertIn("if(gmOpen)gmHide(gmOpen);", gm)  # only one box open
+        self.assertIn("ev.key==='Escape'&&gmOpen", SUMMARY_SCRIPT)  # Escape closes it ...
+        self.assertIn("b.btn.focus()", SUMMARY_SCRIPT)  # ... and focus goes back to the button
+        self.assertIn("t.focus();t.select()", gm)  # copying failed: the text shows, selected
 
     def test_hidden_text_is_the_plain_body_of_the_draft(self):
         result = self.two_managers()
@@ -943,7 +984,9 @@ class GmailTests(OutputTests):
         links = self.gmail_links(page)
         for manager in ("Dana Wu", "Mike Torres"):
             query = parse_qs(urlsplit(links[manager][0]).query)
-            self.assertEqual(set(query), {"view", "fs", "su", "body"})
+            self.assertEqual(set(query), {"view", "fs", "su"})
+            self.assertTrue(self.boxes(page)[manager][0].endswith(
+                " Gmail will not fill in the address: type it in the To line yourself."))
         self.assertIn("No email address on file; add one to the settings file", page)
         self.assertIn("The email address on file (not an address &lt;&lt;) is not valid", page)
 
@@ -954,23 +997,15 @@ class GmailTests(OutputTests):
         for block in blocks:
             self.assertEqual(block.count("btn cta"), 1)
             self.assertRegex(block, r'<a class="btn cta" href="[^"]+">Download draft</a>'
-                                    r'<a class="btn q gm" href="https://mail\.google\.com/[^"]+" target="_blank" '
-                                    r'rel="noopener noreferrer" hidden>Write in Gmail</a>'
-                                    r'<span class="gmmsg ct" role="status"></span><textarea class="gmtext"')
+                                    r'<button type="button" class="btn q gm" [^>]*hidden>Write in Gmail</button>'
+                                    r'<span class="gmbox" [^>]*hidden>')
 
     def test_hidden_stays_hidden_without_script(self):
         self.assertIn("[hidden]{display:none!important}", SUMMARY_CSS)  # .btn sets display, which beats [hidden]
 
-    def test_script_copies_then_tells_her_or_shows_the_text(self):
-        self.assertIn("$('.gm').forEach(function(a){a.hidden=false;", SUMMARY_SCRIPT)
-        self.assertIn("Email text copied. Paste it into the message.", SUMMARY_SCRIPT)
-        self.assertIn("t.hidden=false;t.focus();t.select()", SUMMARY_SCRIPT)
-        # the Gmail part runs before the list part, which stops early on a page with no list
-        self.assertLess(SUMMARY_SCRIPT.index("$('.gm')"), SUMMARY_SCRIPT.index("if(!list)return"))
-        self.assertNotIn("preventDefault", SUMMARY_SCRIPT.split("$('.gm')")[1].split("});});")[0])
-
     def test_written_page_has_both_buttons_for_each_draft(self):
         paths, page = self.run_outputs(self.two_managers())
         self.assertEqual(page.count(">Download draft</a>"), 2)
-        self.assertEqual(page.count(">Write in Gmail</a>"), 2)
+        self.assertEqual(page.count(">Write in Gmail</button>"), 2)
+        self.assertEqual(page.count(">Open Gmail</a>"), 2)
         self.assertEqual(len(self.hidden_texts(page)), 2)

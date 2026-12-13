@@ -75,7 +75,10 @@ ELSE_GROUPS = {
 }
 SEVERITY = {"b3": "Very late", "b2": "Late", "b1": "Due", "none": "No date"}  # always shown as words, not colour alone
 GMAIL_COMPOSE = "https://mail.google.com/mail/"  # Gmail's new-message page; ?view=cm&fs=1 opens it full size
-PASTE_HINT = "Paste the copied list here (Cmd+V on Mac, Ctrl+V on Windows), then delete this line."
+GMAIL_COPIED = "{name}'s list is copied. In Gmail, click in the message and press Cmd+V (Ctrl+V on Windows)."
+GMAIL_FAILED = ("Copying did not work. The text below is selected: press Cmd+C (Ctrl+C on Windows) to copy it, then "
+                "open Gmail, click in the message and paste it.")
+GMAIL_NO_ADDRESS = " Gmail will not fill in the address: type it in the To line yourself."
 PAGE_SIZE = 100  # list rows the script shows before "Show 100 more"; the same number is PAGE in SUMMARY_SCRIPT
 SETTINGS_FILE = "stuck-settings.json"  # the name the Rules screen saves a settings file under; also in SUMMARY_SCRIPT
 FALLBACK_MIN_DAYS = 8  # only hand-made settings in tests lack default_min_days; load_config requires it
@@ -201,14 +204,13 @@ def _plain_body(name: str, opening: str, closing: str, items: list[StuckItem]) -
 
 
 def _gmail_link(manager: str, items: list[StuckItem], as_of: date, config: dict) -> str:
-    """A link that opens a new Gmail message with the address and subject filled in, and a body that only says
-    where to paste. It never carries the email text or anything about a candidate: links end up in browser history
-    and server logs."""
+    """A link that opens a new Gmail message with the address and subject filled in and an empty body, ready for the
+    paste. It never carries the email text or anything about a candidate: links end up in browser history and server
+    logs."""
     raw_address = _manager_addresses(config).get(_key(manager), "")
     to = _address(manager, raw_address) if raw_address else None
     query = "view=cm&fs=1" + (f"&to={quote(to.addr_spec, safe='')}" if to else "")
-    return (f"{GMAIL_COMPOSE}?{query}&su={quote(_wording(manager, items, as_of)[0], safe='')}"
-            f"&body={quote(PASTE_HINT, safe='')}")
+    return f"{GMAIL_COMPOSE}?{query}&su={quote(_wording(manager, items, as_of)[0], safe='')}"
 
 
 def _plain_item(item: StuckItem) -> list[str]:
@@ -367,7 +369,7 @@ def _drafts_html(result: Result, config: dict, draft_links: dict[str, str]) -> s
     parts = ['<div class="drafts"><span class="h">Drafts to send</span>']
     taken: set[str] = set()
     managers = [m for m, items in result.by_manager.items() if m and items]
-    for manager in managers:
+    for n_manager, manager in enumerate(managers):
         items = result.by_manager[manager]
         n, people = len(items), len({candidate_key(i.row) for i in items})
         count = str(n) if people == n else f"{n} applications from {_count(people, 'candidate')}"
@@ -379,7 +381,7 @@ def _drafts_html(result: Result, config: dict, draft_links: dict[str, str]) -> s
         parts.append(
             f'<span class="d"><span class="nm">{name}</span><span class="ct">{escape(count)}</span>'
             + (f'<span class="warn">{escape(problem)}</span>' if problem else "")
-            + (_draft_buttons(manager, items, result.as_of, config, href, save_as) if href
+            + (_draft_buttons(manager, items, result.as_of, config, href, save_as, f"gm{n_manager}") if href
                else '<span class="ct">Draft not included</span>')
             + f'<details class="more"><summary aria-label="More for {name}">&#8943;</summary><div class="menu">'
             f'<button type="button" class="copym" data-m="{name}">Copy {name}\'s list as text</button>'
@@ -390,15 +392,24 @@ def _drafts_html(result: Result, config: dict, draft_links: dict[str, str]) -> s
     return "".join(parts) + "</div>"
 
 
-def _draft_buttons(manager: str, items: list[StuckItem], as_of: date, config: dict, href: str, save_as: str) -> str:
-    """"Download draft" (the one orange button), then "Write in Gmail", hidden until the script shows it."""
+def _draft_buttons(manager: str, items: list[StuckItem], as_of: date, config: dict, href: str, save_as: str,
+                   box: str) -> str:
+    """"Download draft" (the one orange button), then "Write in Gmail", hidden until the script shows it. Its click
+    copies the email text (kept in a hidden text box) and opens the box `box`: how to paste it, and "Open Gmail"."""
     subject, name, opening, closing = _wording(manager, items, as_of)
+    link = _gmail_link(manager, items, as_of, config)
+    copied = GMAIL_COPIED.format(name=manager) + ("" if "&to=" in link else GMAIL_NO_ADDRESS)
+    failed = GMAIL_FAILED + ("" if "&to=" in link else GMAIL_NO_ADDRESS)
     return (
         f'<a class="btn cta" href="{escape(href)}"{save_as}>Download draft</a>'
-        f'<a class="btn q gm" href="{escape(_gmail_link(manager, items, as_of, config))}" target="_blank" '
-        'rel="noopener noreferrer" hidden>Write in Gmail</a><span class="gmmsg ct" role="status"></span>'
+        f'<button type="button" class="btn q gm" aria-expanded="false" aria-controls="{box}" hidden>Write in Gmail'
+        f'</button><span class="gmbox" id="{box}" role="dialog" aria-labelledby="{box}ok" hidden>'
+        f'<span class="gmok" id="{box}ok">{escape(copied)}</span>'
+        f'<span class="gmfail" id="{box}fail" hidden>{escape(failed)}</span>'
         f'<textarea class="gmtext" readonly hidden aria-label="Email text for {escape(manager)}">'
         f'{escape(_plain_body(name, opening, closing, items).rstrip(chr(10)))}</textarea>'
+        f'<a class="btn t gmopen" href="{escape(link)}" target="_blank" rel="noopener noreferrer">Open Gmail</a>'
+        '<button type="button" class="gmx" aria-label="Close">&times;</button></span>'
     )
 
 
@@ -892,7 +903,9 @@ footer{font-size:var(--s);color:var(--soft)}
 .sum .v{display:block;font-size:40px;font-weight:700;color:var(--teal);line-height:1.1} .sum .v small{font-size:17px;font-weight:600}
 .drafts{display:flex;gap:10px 28px;align-items:center;flex-wrap:wrap;padding:14px 20px;margin-top:16px}
 .drafts .h{font-weight:600;color:var(--ink)} .d{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .d .nm{color:var(--ink)} .d .ct{color:var(--soft);font-size:var(--s)}
-.gmtext{flex:1 0 100%;min-height:12em;font:inherit;font-size:var(--s);padding:8px}
+.gmbox{flex:1 1 420px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--mint);border:1px solid var(--line);border-radius:12px;padding:10px 8px 10px 14px;font-size:var(--s);color:var(--ink)}
+.gmok,.gmfail{flex:1 1 240px} .gmtext{flex:1 0 100%;min-height:12em;font:inherit;font-size:var(--s);padding:8px;order:3}
+.gmx{font:inherit;font-size:20px;line-height:1;background:none;border:0;cursor:pointer;width:32px;height:32px;border-radius:50%;color:var(--soft)} .gmx:hover{background:#fff}
 .more{position:relative} .more summary{list-style:none;cursor:pointer;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--soft)} .more summary::-webkit-details-marker{display:none}
 .more summary:hover{background:var(--wash)} .more[open] .menu{position:absolute;right:0;top:36px;z-index:9;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(29,43,46,.16);padding:8px;min-width:190px}
 .menu button{font:inherit;font-size:var(--s);background:none;border:0;padding:8px;width:100%;text-align:left;cursor:pointer;border-radius:4px;color:var(--ink)} .menu button:hover{background:var(--wash)}
@@ -966,15 +979,22 @@ table.p{border-collapse:collapse;width:100%;font-size:var(--s)} .p td,.p th{padd
 
 SUMMARY_SCRIPT = r'''
 (function(){var D=document,$=function(s,r){return [].slice.call((r||D).querySelectorAll(s))},id=function(i){return D.getElementById(i)};
-// The Gmail button: copy the email text, then let the link open Gmail in a new tab. The copy is made at once,
-// inside the click, because opening the tab takes the focus from this page and a later copy could be refused.
-$('.gm').forEach(function(a){a.hidden=false;a.addEventListener('click',function(){
- var d=a.closest('.d'),t=d.querySelector('.gmtext'),m=d.querySelector('.gmmsg'),ok=false;
- function copied(){t.hidden=true;m.textContent='Email text copied. Paste it into the message.'}
- function failed(){m.textContent='Copying did not work. Select the text below, copy it and paste it into the message.';t.hidden=false;t.focus();t.select()}
- var c=D.createElement('textarea');c.value=t.value;c.setAttribute('readonly','');c.style.position='fixed';c.style.opacity='0';
- D.body.appendChild(c);c.select();try{ok=D.execCommand('copy')}catch(e){}D.body.removeChild(c);
- if(ok)copied();else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(copied,failed);else failed()});});
+// The Gmail button: copy the email text at once, inside the click (a later copy could be refused), then show the
+// box beside the button with how to paste it and the "Open Gmail" link. One box at a time; Escape or the close
+// control shuts it and puts the focus back on the button.
+var gmOpen=null;
+function gmHide(b){b.box.hidden=true;b.btn.setAttribute('aria-expanded','false');if(gmOpen===b)gmOpen=null}
+function gmClose(){var b=gmOpen;if(b){gmHide(b);b.btn.focus()}}
+$('.gm').forEach(function(btn){btn.hidden=false;var box=id(btn.getAttribute('aria-controls')),me={btn:btn,box:box},
+ t=box.querySelector('.gmtext'),ok=box.querySelector('.gmok'),bad=box.querySelector('.gmfail'),go=box.querySelector('.gmopen');
+ function show(copied){ok.hidden=!copied;bad.hidden=copied;t.hidden=copied;box.setAttribute('aria-labelledby',(copied?ok:bad).id);
+  box.hidden=false;btn.setAttribute('aria-expanded','true');if(copied)go.focus();else{t.focus();t.select()}}
+ btn.addEventListener('click',function(){if(gmOpen)gmHide(gmOpen);gmOpen=me;var c=D.createElement('textarea'),done=false;
+  c.value=t.value;c.setAttribute('readonly','');c.style.position='fixed';c.style.opacity='0';
+  D.body.appendChild(c);c.select();try{done=D.execCommand('copy')}catch(e){}D.body.removeChild(c);
+  if(done)show(true);else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(function(){show(true)},function(){show(false)});else show(false)});
+ box.querySelector('.gmx').addEventListener('click',gmClose)});
+D.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&gmOpen){ev.preventDefault();gmClose()}});
 // Screens: one at a time, chosen by the address's # part, so the back button works. Without the script all show.
 D.documentElement.classList.add('js');
 var views=$('section.view'),links=$('.nav a.n');
