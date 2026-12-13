@@ -11,10 +11,15 @@ problems and Everyone else group to 200 rows before it trims the stuck list.
 Updated again after four more changes: "Write in Gmail" copies the text and shows how to paste it before Gmail
 opens (the Gmail link has no body), names and titles that look like code or a formula are flagged, and the web
 results page has "Check another file" in its left menu.
+Updated for prompt 12: each screen says each thing once and explanations sit behind small "i" icons; the third
+screen is now called "Not stuck"; "Check another file" sits in the menu under the file name (the button over the
+screens and "Nothing has been sent." are gone); and the Rules screen responds as you type, with a bar that shows
+only when something changed and an applied notice that says how the stuck count moved.
 
 $ python3 -m unittest tests.test_web -v
   test_local_server_serves_the_page_and_logs_nothing (tests.test_web.RealServerTest.test_local_server_serves_the_page_and_logs_nothing) ... ok
   test_a_stage_changed_to_two_days_keeps_a_true_reason (tests.test_web.RulesOnTheWebTest.test_a_stage_changed_to_two_days_keeps_a_true_reason) ... ok
+  test_applied_notice_says_how_the_count_changed (tests.test_web.RulesOnTheWebTest.test_applied_notice_says_how_the_count_changed) ... ok
   test_bad_rules_get_400_with_the_checkers_message (tests.test_web.RulesOnTheWebTest.test_bad_rules_get_400_with_the_checkers_message) ... ok
   test_count_gives_the_pages_numbers_and_nothing_else (tests.test_web.RulesOnTheWebTest.test_count_gives_the_pages_numbers_and_nothing_else) ... ok
   test_count_has_the_security_headers_and_the_checks_limits_and_paths (tests.test_web.RulesOnTheWebTest.test_count_has_the_security_headers_and_the_checks_limits_and_paths) ... ok
@@ -23,6 +28,7 @@ $ python3 -m unittest tests.test_web -v
   test_results_page_menu_and_button_both_go_back_to_the_upload_page (tests.test_web.RulesOnTheWebTest.test_results_page_menu_and_button_both_go_back_to_the_upload_page) ... ok
   test_rules_over_8000_bytes_get_400 (tests.test_web.RulesOnTheWebTest.test_rules_over_8000_bytes_get_400) ... ok
   test_rules_sent_match_a_settings_file_with_the_same_rules (tests.test_web.RulesOnTheWebTest.test_rules_sent_match_a_settings_file_with_the_same_rules) ... ok
+  test_rules_tag_in_the_menu_only_when_the_rules_in_use_differ (tests.test_web.RulesOnTheWebTest.test_rules_tag_in_the_menu_only_when_the_rules_in_use_differ) ... ok
   test_the_results_rules_screen_can_apply (tests.test_web.RulesOnTheWebTest.test_the_results_rules_screen_can_apply) ... ok
   test_upload_page_sends_saved_rules_and_keeps_small_files_for_the_rules_screen (tests.test_web.RulesOnTheWebTest.test_upload_page_sends_saved_rules_and_keeps_small_files_for_the_rules_screen) ... ok
   test_a_file_with_tens_of_thousands_of_problems_keeps_its_stuck_list (tests.test_web.UploadPageTest.test_a_file_with_tens_of_thousands_of_problems_keeps_its_stuck_list)
@@ -55,17 +61,17 @@ $ python3 -m unittest tests.test_web -v
   test_upload_page_sends_the_name_in_a_header (tests.test_web.WebFixesTest.test_upload_page_sends_the_name_in_a_header) ... ok
   
   ----------------------------------------------------------------------
-  Ran 38 tests
+  Ran 40 tests in 2.721s
   
   OK
 
 Calls to the WSGI app directly (no network):
 $ POST /check?as_of=2026-11-30  (header X-File-Name: sample_export.csv; body: data/sample_export.csv, 4,083 bytes)
   status: 200 OK
-  size: 116,927 bytes
+  size: 123,457 bytes
   headers:
     Content-Type: text/html; charset=utf-8
-    Content-Length: 116927
+    Content-Length: 123457
     Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; form-action 'self'; base-uri 'none'
     X-Content-Type-Options: nosniff
     Referrer-Policy: no-referrer
@@ -81,15 +87,16 @@ $ POST /check?as_of=2026-11-30  (header X-File-Name: sample_export.csv; body: da
   box messages: "Dana Wu's list is copied. In Gmail, click in the message and press Cmd+V (Ctrl+V on Windows)."
                 "Mike Torres's list is copied. In Gmail, click in the message and press Cmd+V (Ctrl+V on Windows)."
   hidden email-text boxes: 2
-  left menu: "Check another file" (href="/") above "Nothing has been sent."; the button at the top is kept
+  left menu: the file name and "As of 30 Nov 2026", "Check another file" (href="/"), then Stuck 23, Data
+  problems 18, Not stuck 24 and Rules (no "Changed" tag: the rules in use are the settings' own)
 
-$ POST /check?as_of=2026-11-30&applied=1  (same file; header X-Rules: the default rules with "New candidate"
+$ POST /check?as_of=2026-11-30&applied=1&before=23  (same file; header X-Rules: the default rules with "New candidate"
   stuck after 2 days, as the Rules screen sends them, JSON percent-encoded, 1,790 bytes)
   status: 200 OK
-  size: 121,206 bytes
+  size: 127,748 bytes
   stuck count in the header: 25 (23 with the default rules), list rows: 25
-  notice: Rules applied. The stuck list, the drafts and everyone else have been worked out again with the rules
-  on the Rules screen.
+  notice: Rules applied. 25 candidates are stuck now, 2 more than before.
+  left menu: Rules carries the "Changed" tag
 
 $ POST /count?as_of=2026-11-30  (same file and X-Rules header)
   status: 200 OK
@@ -107,25 +114,25 @@ $ POST /check with X-Rules over 8,000 bytes (a next step 8,000 characters long)
 $ POST /api/index/check?as_of=2026-11-30  (header X-File-Name: big-10000.csv; body: the 10,000-row test file
   made by tools/make_big_export.py --rows 10000 --seed 1, 856,706 bytes)
   status: 200 OK
-  size: 3,999,616 bytes (limit 4,000,000)
+  size: 3,999,402 bytes (limit 4,000,000)
   stuck count in the header: 7257
-  list rows shown: 2771
+  list rows shown: 2766
   "Draft not included": 8 hiring managers; data: links: 0; "Write in Gmail" buttons: 0; paste boxes: 0
   notice: This file is too large for the web version to include email drafts; run the tool on your computer to get them.
-  notice: This file is too big to show every row on one web page. Each group on the Data problems and Everyone else
+  notice: This file is too big to show every row on one web page. Each group on the Data problems and Not stuck
   screens shows its first 200; the command-line tool shows all of them.
-  notice: This file has too many stuck candidates for one web page. The list shows the 2771 longest stuck of 7257, and leaves out 4486. Every number counts all 7257. To see the whole list, run the tool on your computer.
-  (2,771 rows fit, one fewer than before the paste box was added: the problem and Everyone else groups are cut to 200 rows each before the list is trimmed.
-  Before that fix, 2,304.)
+  notice: This file has too many stuck candidates for one web page. The list shows the 2766 longest stuck of 7257, and leaves out 4491. Every number counts all 7257. To see the whole list, run the tool on your computer.
+  (2,766 rows fit, five fewer than before prompt 12, as the info icons add a little to each page. The problem and
+  Not stuck groups are cut to 200 rows each before the list is trimmed. Before that fix, 2,304.)
 
 $ POST /check?as_of=2026-11-30  (header X-File-Name: many-problems.csv; body: the sample's 46 data rows repeated
   700 times, 2,801,482 bytes; the test test_a_file_with_tens_of_thousands_of_problems_keeps_its_stuck_list)
   status: 200 OK
-  size: 218,763 bytes (before this fix: 10,542,825 bytes, over the limit, with an empty stuck list)
+  size: 227,324 bytes (before this fix: 10,542,825 bytes, over the limit, with an empty stuck list)
   stuck count in the header: 23, list rows: 23 (nothing trimmed)
   Data problems: 43,356 counted; each group shows 200 and says how many more ("... more not shown here. The
   command-line tool shows all of them: run python3 stuck.py with this file on your computer.")
-  Everyone else: Exact copy 32,854 counted, 200 named, the rest counted in the same line.
+  Not stuck: Exact copy 32,854 counted, 200 named, the rest counted in the same line.
   /count on the same file: {"stuck": 7257, "on_track": 804, "finished": 1381}
 
 Routing, whichever path the host passes on (same app, sample file for every POST):
@@ -152,7 +159,38 @@ target="_blank" (opening a page by link is not something this policy controls), 
 page, and no request goes to Gmail from the page itself. The browser console showed no policy errors during
 the checks below.
 
-By hand for the four follow-up changes (browser pane, 2026-12-12):
+By hand for prompt 12 (browser pane, 2026-12-12; python3 stuck.py --serve, and the written summary.html of the
+sample served from a local folder; 1400 x 900 and 390 x 800):
+  - Web, "Try the sample file": the menu shows the file, "As of 30 Nov 2026", "Check another file", Stuck 23, Data
+    problems 18, Not stuck 24 and Rules; three numbers, not four. Pointing at the "i" by "Stuck candidates" opened
+    the definition with its link to the rules, and moving away closed it. Tab to it opened it; Tab again moved into
+    the link (still open); the next Tab closed it. Escape on the drafts "i" closed it and kept the focus there.
+  - The "11 waiting 15 days or more" number filtered the list to 11 of 23; a second click showed all 23 again.
+  - Not stuck: each tab has an "i" beside it; "About Exact copy" read "The row repeats another row exactly, so it
+    was counted once." A click pinned it open; a click elsewhere closed it.
+  - Rules, nothing changed: no bar and no "These are the rules in use." Typing 2 in New candidate's days, with the
+    focus still in the box: the row showed "Changed", the bar appeared reading "1 rule changed. 25 would be stuck,
+    2 more than now.", and Apply rules was enabled.
+  - Switching "Offer Sent" to finished: its row greyed and showed "Changed"; the bar read "2 rules changed. 22
+    would be stuck, 1 fewer than now."
+  - Typing 0 in Send Assessment's days: "Enter whole days, 1 to 365" beside the box at once, the bar read "3 rules
+    changed. Fix the entries marked in red first.", and Apply and Download settings file were disabled.
+  - Scrolled to the end with the bar showing: the last row ("Any other stage") ended 16 px above the bar at
+    1400 x 900 and at 390 x 800.
+  - Discard changes: every value back, no "Changed" marks, the bar hidden, nothing saved in the browser.
+  - New candidate at 2, Apply rules: the Stuck screen with "Rules applied. 25 candidates are stuck now, 2 more than
+    before." at the top, Stuck candidates 25, and "Changed" by Rules in the menu.
+  - Keyboard only on the Rules screen: Tab to the "i" (its text opened), Tab to the "..." menu (outlined); Enter
+    opened it, Escape closed it with the focus kept on it; Enter, Tab, Tab reached "Back to the original rules",
+    and Enter put back 8 days and closed the menu (bar: "1 rule changed. 23 would be stuck, 2 fewer than now.").
+    Applying it: "Rules applied. 23 candidates are stuck now, 2 fewer than before.", no "Changed" tag, and the
+    saved rules removed from the browser.
+  - Phone width: the bar stays at the bottom of the window while you scroll, and the cards scroll clear of it.
+  - Written page: typing 2 showed "Changed" and the bar "1 rule changed." with Discard changes and Download
+    settings file, and no count.
+  - No console errors on either page.
+
+By hand for the four follow-up changes (browser pane, 2026-12-12; the menu has changed since, see prompt 12 above):
   - Written summary.html of the sample, served from a local folder, 1400 px wide. A real click on Dana Wu's
     "Write in Gmail": the box opened beside the button reading "Dana Wu's list is copied. In Gmail, click in
     the message and press Cmd+V (Ctrl+V on Windows).", with "Open Gmail" (focused) and a close button. The

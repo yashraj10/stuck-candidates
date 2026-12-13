@@ -52,6 +52,33 @@ test_summary_lists_unassigned_and_each_manager (test_output.GmailTests.test_summ
 test_totals_add_up_to_row_count (test_output.GmailTests.test_totals_add_up_to_row_count) ... ok
 test_two_managers_and_unassigned_give_two_drafts_and_summary (test_output.GmailTests.test_two_managers_and_unassigned_give_two_drafts_and_summary) ... ok
 test_written_page_has_both_buttons_for_each_draft (test_output.GmailTests.test_written_page_has_both_buttons_for_each_draft) ... ok
+test_also_applying_and_score_only_when_present (test_output.InfoIconTests.test_also_applying_and_score_only_when_present) ... ok
+test_drafts_parse_back_with_headers_and_every_candidate (test_output.InfoIconTests.test_drafts_parse_back_with_headers_and_every_candidate) ... ok
+test_each_icon_is_a_named_button_tied_to_its_text (test_output.InfoIconTests.test_each_icon_is_a_named_button_tied_to_its_text) ... ok
+test_email_groups_by_job_and_keeps_order (test_output.InfoIconTests.test_email_groups_by_job_and_keeps_order) ... ok
+test_empty_file_says_so_and_writes_no_drafts (test_output.InfoIconTests.test_empty_file_says_so_and_writes_no_drafts) ... ok
+test_escaping_and_header_injection (test_output.InfoIconTests.test_escaping_and_header_injection) ... ok
+test_every_issue_shown_grouped_with_line (test_output.InfoIconTests.test_every_issue_shown_grouped_with_line) ... ok
+test_invalid_address_in_config_does_not_crash (test_output.InfoIconTests.test_invalid_address_in_config_does_not_crash) ... ok
+test_job_groups_ordered_by_longest_wait_undated_last (test_output.InfoIconTests.test_job_groups_ordered_by_longest_wait_undated_last) ... ok
+test_manager_without_address_gets_draft_without_to_and_summary_warns (test_output.InfoIconTests.test_manager_without_address_gets_draft_without_to_and_summary_warns) ... ok
+test_missing_days_and_single_day (test_output.InfoIconTests.test_missing_days_and_single_day) ... ok
+test_nobody_stuck (test_output.InfoIconTests.test_nobody_stuck) ... ok
+test_non_ascii_manager_gets_ascii_slug (test_output.InfoIconTests.test_non_ascii_manager_gets_ascii_slug) ... ok
+test_non_ascii_name_round_trips (test_output.InfoIconTests.test_non_ascii_name_round_trips) ... ok
+test_row_without_disposition_is_counted_and_flagged (test_output.InfoIconTests.test_row_without_disposition_is_counted_and_flagged) ... ok
+test_script_in_source_name_and_issue_is_escaped (test_output.InfoIconTests.test_script_in_source_name_and_issue_is_escaped) ... ok
+test_several_groups_have_tabs_with_the_icon_beside_each (test_output.InfoIconTests.test_several_groups_have_tabs_with_the_icon_beside_each) ... ok
+test_single_group_is_a_plain_heading_not_a_lone_tab (test_output.InfoIconTests.test_single_group_is_a_plain_heading_not_a_lone_tab) ... ok
+test_slug_collision_gives_two_files (test_output.InfoIconTests.test_slug_collision_gives_two_files) ... ok
+test_stale_drafts_removed_other_files_kept (test_output.InfoIconTests.test_stale_drafts_removed_other_files_kept) ... ok
+test_summary_lists_unassigned_and_each_manager (test_output.InfoIconTests.test_summary_lists_unassigned_and_each_manager) ... ok
+test_the_drafts_icon_says_what_each_button_does_and_that_nothing_is_sent (test_output.InfoIconTests.test_the_drafts_icon_says_what_each_button_does_and_that_nothing_is_sent) ... ok
+test_the_moved_sentences_are_in_their_icons_and_each_shows_once (test_output.InfoIconTests.test_the_moved_sentences_are_in_their_icons_and_each_shows_once) ... ok
+test_three_cards_toggle_off_when_clicked_again (test_output.InfoIconTests.test_three_cards_toggle_off_when_clicked_again) ... ok
+test_totals_add_up_to_row_count (test_output.InfoIconTests.test_totals_add_up_to_row_count) ... ok
+test_two_managers_and_unassigned_give_two_drafts_and_summary (test_output.InfoIconTests.test_two_managers_and_unassigned_give_two_drafts_and_summary) ... ok
+test_without_script_the_text_shows_and_with_it_the_icon_opens_a_popover (test_output.InfoIconTests.test_without_script_the_text_shows_and_with_it_the_icon_opens_a_popover) ... ok
 test_also_applying_and_score_only_when_present (test_output.OutputTests.test_also_applying_and_score_only_when_present) ... ok
 test_drafts_parse_back_with_headers_and_every_candidate (test_output.OutputTests.test_drafts_parse_back_with_headers_and_every_candidate) ... ok
 test_email_groups_by_job_and_keeps_order (test_output.OutputTests.test_email_groups_by_job_and_keeps_order) ... ok
@@ -72,6 +99,31 @@ test_stale_drafts_removed_other_files_kept (test_output.OutputTests.test_stale_d
 test_summary_lists_unassigned_and_each_manager (test_output.OutputTests.test_summary_lists_unassigned_and_each_manager) ... ok
 test_totals_add_up_to_row_count (test_output.OutputTests.test_totals_add_up_to_row_count) ... ok
 test_two_managers_and_unassigned_give_two_drafts_and_summary (test_output.OutputTests.test_two_managers_and_unassigned_give_two_drafts_and_summary) ... ok
+test_also_applying_and_score_only_when_present (test_output.RulesEditingTests.test_also_applying_and_score_only_when_present) ... ok
+test_drafts_parse_back_with_headers_and_every_candidate (test_output.RulesEditingTests.test_drafts_parse_back_with_headers_and_every_candidate) ... ok
+test_each_row_has_a_hidden_changed_mark (test_output.RulesEditingTests.test_each_row_has_a_hidden_changed_mark) ... ok
+test_email_groups_by_job_and_keeps_order (test_output.RulesEditingTests.test_email_groups_by_job_and_keeps_order) ... ok
+test_empty_file_says_so_and_writes_no_drafts (test_output.RulesEditingTests.test_empty_file_says_so_and_writes_no_drafts) ... ok
+test_escaping_and_header_injection (test_output.RulesEditingTests.test_escaping_and_header_injection) ... ok
+test_every_issue_shown_grouped_with_line (test_output.RulesEditingTests.test_every_issue_shown_grouped_with_line) ... ok
+test_invalid_address_in_config_does_not_crash (test_output.RulesEditingTests.test_invalid_address_in_config_does_not_crash) ... ok
+test_job_groups_ordered_by_longest_wait_undated_last (test_output.RulesEditingTests.test_job_groups_ordered_by_longest_wait_undated_last) ... ok
+test_manager_without_address_gets_draft_without_to_and_summary_warns (test_output.RulesEditingTests.test_manager_without_address_gets_draft_without_to_and_summary_warns) ... ok
+test_missing_days_and_single_day (test_output.RulesEditingTests.test_missing_days_and_single_day) ... ok
+test_no_sentence_about_the_rules_in_use_and_the_bar_starts_hidden (test_output.RulesEditingTests.test_no_sentence_about_the_rules_in_use_and_the_bar_starts_hidden) ... ok
+test_nobody_stuck (test_output.RulesEditingTests.test_nobody_stuck) ... ok
+test_non_ascii_manager_gets_ascii_slug (test_output.RulesEditingTests.test_non_ascii_manager_gets_ascii_slug) ... ok
+test_non_ascii_name_round_trips (test_output.RulesEditingTests.test_non_ascii_name_round_trips) ... ok
+test_row_without_disposition_is_counted_and_flagged (test_output.RulesEditingTests.test_row_without_disposition_is_counted_and_flagged) ... ok
+test_script_in_source_name_and_issue_is_escaped (test_output.RulesEditingTests.test_script_in_source_name_and_issue_is_escaped) ... ok
+test_slug_collision_gives_two_files (test_output.RulesEditingTests.test_slug_collision_gives_two_files) ... ok
+test_stale_drafts_removed_other_files_kept (test_output.RulesEditingTests.test_stale_drafts_removed_other_files_kept) ... ok
+test_summary_lists_unassigned_and_each_manager (test_output.RulesEditingTests.test_summary_lists_unassigned_and_each_manager) ... ok
+test_the_bar_sticks_below_the_table_on_every_width (test_output.RulesEditingTests.test_the_bar_sticks_below_the_table_on_every_width) ... ok
+test_the_script_reacts_to_typing_and_does_not_wait_for_the_count (test_output.RulesEditingTests.test_the_script_reacts_to_typing_and_does_not_wait_for_the_count) ... ok
+test_the_title_has_an_info_icon_and_a_menu_with_the_two_actions (test_output.RulesEditingTests.test_the_title_has_an_info_icon_and_a_menu_with_the_two_actions) ... ok
+test_totals_add_up_to_row_count (test_output.RulesEditingTests.test_totals_add_up_to_row_count) ... ok
+test_two_managers_and_unassigned_give_two_drafts_and_summary (test_output.RulesEditingTests.test_two_managers_and_unassigned_give_two_drafts_and_summary) ... ok
 test_a_file_where_nobody_has_a_score (test_output.ScreensTests.test_a_file_where_nobody_has_a_score) ... ok
 test_a_future_date_shows_the_date_not_negative_days (test_output.ScreensTests.test_a_future_date_shows_the_date_not_negative_days) ... ok
 test_also_applying_and_score_only_when_present (test_output.ScreensTests.test_also_applying_and_score_only_when_present) ... ok
@@ -110,7 +162,6 @@ test_escaping_and_header_injection (test_output.SummaryPageTests.test_escaping_a
 test_every_candidate_has_a_details_row_in_the_page (test_output.SummaryPageTests.test_every_candidate_has_a_details_row_in_the_page) ... ok
 test_every_issue_shown_grouped_with_line (test_output.SummaryPageTests.test_every_issue_shown_grouped_with_line) ... ok
 test_every_outcome_has_plain_words_on_page_and_in_terminal (test_output.SummaryPageTests.test_every_outcome_has_plain_words_on_page_and_in_terminal) ... ok
-test_four_summary_numbers (test_output.SummaryPageTests.test_four_summary_numbers) ... ok
 test_invalid_address_in_config_does_not_crash (test_output.SummaryPageTests.test_invalid_address_in_config_does_not_crash) ... ok
 test_job_groups_ordered_by_longest_wait_undated_last (test_output.SummaryPageTests.test_job_groups_ordered_by_longest_wait_undated_last) ... ok
 test_left_menu_links_each_screen_with_its_count (test_output.SummaryPageTests.test_left_menu_links_each_screen_with_its_count) ... ok
@@ -145,6 +196,7 @@ test_severity_bands_follow_the_general_limit (test_output.SummaryPageTests.test_
 test_slug_collision_gives_two_files (test_output.SummaryPageTests.test_slug_collision_gives_two_files) ... ok
 test_stale_drafts_removed_other_files_kept (test_output.SummaryPageTests.test_stale_drafts_removed_other_files_kept) ... ok
 test_summary_lists_unassigned_and_each_manager (test_output.SummaryPageTests.test_summary_lists_unassigned_and_each_manager) ... ok
+test_three_summary_numbers (test_output.SummaryPageTests.test_three_summary_numbers) ... ok
 test_totals_add_up_to_row_count (test_output.SummaryPageTests.test_totals_add_up_to_row_count) ... ok
 test_two_managers_and_unassigned_give_two_drafts_and_summary (test_output.SummaryPageTests.test_two_managers_and_unassigned_give_two_drafts_and_summary) ... ok
 test_bad_config (test_reader.CliTest.test_bad_config) ... ok
@@ -272,6 +324,7 @@ test_reason_and_action_come_from_config (test_rules.ThresholdTest.test_reason_an
 test_default_rule_and_one_issue_per_status (test_rules.UnknownStatusTest.test_default_rule_and_one_issue_per_status) ... ok
 test_local_server_serves_the_page_and_logs_nothing (test_web.RealServerTest.test_local_server_serves_the_page_and_logs_nothing) ... ok
 test_a_stage_changed_to_two_days_keeps_a_true_reason (test_web.RulesOnTheWebTest.test_a_stage_changed_to_two_days_keeps_a_true_reason) ... ok
+test_applied_notice_says_how_the_count_changed (test_web.RulesOnTheWebTest.test_applied_notice_says_how_the_count_changed) ... ok
 test_bad_rules_get_400_with_the_checkers_message (test_web.RulesOnTheWebTest.test_bad_rules_get_400_with_the_checkers_message) ... ok
 test_count_gives_the_pages_numbers_and_nothing_else (test_web.RulesOnTheWebTest.test_count_gives_the_pages_numbers_and_nothing_else) ... ok
 test_count_has_the_security_headers_and_the_checks_limits_and_paths (test_web.RulesOnTheWebTest.test_count_has_the_security_headers_and_the_checks_limits_and_paths) ... ok
@@ -280,6 +333,7 @@ test_no_rules_means_the_settings_rules (test_web.RulesOnTheWebTest.test_no_rules
 test_results_page_menu_and_button_both_go_back_to_the_upload_page (test_web.RulesOnTheWebTest.test_results_page_menu_and_button_both_go_back_to_the_upload_page) ... ok
 test_rules_over_8000_bytes_get_400 (test_web.RulesOnTheWebTest.test_rules_over_8000_bytes_get_400) ... ok
 test_rules_sent_match_a_settings_file_with_the_same_rules (test_web.RulesOnTheWebTest.test_rules_sent_match_a_settings_file_with_the_same_rules) ... ok
+test_rules_tag_in_the_menu_only_when_the_rules_in_use_differ (test_web.RulesOnTheWebTest.test_rules_tag_in_the_menu_only_when_the_rules_in_use_differ) ... ok
 test_the_results_rules_screen_can_apply (test_web.RulesOnTheWebTest.test_the_results_rules_screen_can_apply) ... ok
 test_upload_page_sends_saved_rules_and_keeps_small_files_for_the_rules_screen (test_web.RulesOnTheWebTest.test_upload_page_sends_saved_rules_and_keeps_small_files_for_the_rules_screen) ... ok
 test_a_file_with_tens_of_thousands_of_problems_keeps_its_stuck_list (test_web.UploadPageTest.test_a_file_with_tens_of_thousands_of_problems_keeps_its_stuck_list)
@@ -312,6 +366,6 @@ test_upload_page_checks_the_size_before_sending (test_web.WebFixesTest.test_uplo
 test_upload_page_sends_the_name_in_a_header (test_web.WebFixesTest.test_upload_page_sends_the_name_in_a_header) ... ok
 
 ----------------------------------------------------------------------
-Ran 310 tests in 6.510s
+Ran 364 tests in 6.955s
 
 OK

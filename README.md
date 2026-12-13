@@ -118,11 +118,11 @@ python3 stuck.py --serve
 
 Your browser opens the upload page at http://127.0.0.1:8000/. Drop your CSV file on it (or choose it), pick the date to check as of, and press "Check the file". "Try the sample file" checks the sample export as of 30 November 2026.
 
-The results are the same summary page as above, with the same two buttons for each hiring manager: "Download draft" saves the email draft for you to open and send, and "Write in Gmail" copies the email text and shows how to paste it into a new Gmail message. "Check another file", at the top of the page and at the bottom of the left menu, takes you back. The page runs on your computer only; press Ctrl+C in the Terminal to stop it. If port 8000 is busy, add `--port 8001`.
+The results are the same summary page as above, with the same two buttons for each hiring manager: "Download draft" saves the email draft for you to open and send, and "Write in Gmail" copies the email text and shows how to paste it into a new Gmail message. "Check another file", in the left menu under the file name, takes you back. The page runs on your computer only; press Ctrl+C in the Terminal to stop it. If port 8000 is busy, add `--port 8001`.
 
 - Files up to 4 MB only. For a bigger file, use the command above (`python3 stuck.py your-export.csv`), which has no size limit.
 - Nothing is stored. The file is checked in memory and forgotten when the page is sent back.
-- For a big file, the page leaves out the email drafts first (each manager says "Draft not included" instead of the two buttons; run the tool on your computer to get them). If the page is still too big, each group on the Data problems and Everyone else screens shows its first 200 rows and says how many more there are. Only if it is still too big does the list show just the longest-stuck candidates that fit, saying how many were left out. The numbers always count everyone, and the tool on your computer always shows everything.
+- For a big file, the page leaves out the email drafts first (each manager says "Draft not included" instead of the two buttons; run the tool on your computer to get them). If the page is still too big, each group on the Data problems and Not stuck screens shows its first 200 rows and says how many more there are. Only if it is still too big does the list show just the longest-stuck candidates that fit, saying how many were left out. The numbers always count everyone, and the tool on your computer always shows everything.
 - A file over 4 MB is refused by the page before it is sent.
 
 **Hosted copy:** https://stuck-candidates-seven.vercel.app/ works the same way with nothing to install. It is open to anyone with the link, so use made-up data only.
@@ -155,9 +155,11 @@ Plumber
   Also applying for: Electrician (Interview Scheduled), HVAC Technician (Interview Requested)
 ```
 
-**One summary page for you** (`summary.html`). A menu on the left (a bar across the top on a phone) has four screens, each with its count: **Stuck candidates**, **Data problems**, **Everyone else** and, under Settings, **Rules**. The browser's back button goes back to the screen before. At the bottom of the menu: "Nothing has been sent." In the browser version, "Check another file" sits just above it and takes you back to the upload page.
+**One summary page for you** (`summary.html`). A menu on the left (a bar across the top on a phone) shows the file name and the date it was checked for, then four screens, each with its count: **Stuck**, **Data problems**, **Not stuck** and **Rules**. "Rules" carries a "Changed" tag when the rules in use differ from the settings' own. The browser's back button goes back to the screen before. In the browser version, "Check another file" sits under the file name and takes you back to the upload page.
 
-**Stuck candidates.** At the top: how many candidates are stuck, the longest wait, how many have waited twice the usual limit, and how many have no hiring manager. Click a number to show only those candidates. Next comes "Drafts to send", with two buttons for each hiring manager:
+Each screen says each thing once. Explanations sit behind a small "i" beside a heading: point at it, tab to it or click it to read; Escape or a click elsewhere closes it. Without JavaScript, and when printed, the explanations show in small type under the heading instead.
+
+**Stuck candidates.** The heading gives the count; its "i" says what counts as stuck, with a link to the rules. Three numbers follow: the longest wait, how many have waited twice the usual limit, and how many have no hiring manager. Click a number to show only those candidates; click it again to show everyone. Next comes "Drafts to send", with two buttons for each hiring manager (the "i" beside it explains them):
 
 - **Download draft** opens the email draft file in your mail program (Outlook, Apple Mail and others), ready to check and send.
 - **Write in Gmail** is for Gmail in your browser. It copies the email text and opens a small box beside the button: "Dana Wu's list is copied. In Gmail, click in the message and press Cmd+V (Ctrl+V on Windows)." Press **Open Gmail** in the box for a new Gmail message in a new tab, with the manager's address and the subject filled in and the message empty. Click in the message, paste, check it and send. If copying is blocked, the box shows the text already selected instead: copy it (Cmd+C, or Ctrl+C on Windows), then press Open Gmail and paste it in. Press Escape or × to close the box. The Gmail link carries only the address and subject, never the candidates' details. If a manager has no address on file, the box says so: type it in the "To" line yourself.
@@ -166,7 +168,7 @@ Below that is one list of every stuck candidate, the longest wait first, includi
 
 **Data problems.** Every problem found in the spreadsheet, grouped under a heading with a count. Nothing is cut short.
 
-**Everyone else.** Every row that is not on the stuck list, one tab per group: On track, Finished, No status date, Older row replaced, Exact copy, No status and Future date (only the groups this file has). Each tab says in one sentence why those rows are not listed, then shows the spreadsheet row, candidate, role, stage, time in that stage and hiring manager.
+**Not stuck.** Every row that is not on the stuck list, one tab per group: On track, Finished, No status date, Older row replaced, Exact copy, No status and Future date (only the groups this file has). The "i" beside each tab says why those rows are not listed; the table shows the spreadsheet row, candidate, role, stage, time in that stage and hiring manager. The "i" by the heading says how the rows add up to the whole file.
 
 **Rules.** The rules in use, which you can change: see "Changing the rules on the page" below.
 
@@ -174,23 +176,25 @@ Without JavaScript the four screens show one after another, and the menu links j
 
 ## Changing the rules on the page
 
-The Rules screen shows each stage with four things you can change:
+The Rules screen shows each stage with four things you can change. The "i" by the title says how days are counted; the "i" by "Finished stage" and "List even with no date" explains each. The "⋯" button by the title holds **Download settings file** and **Back to the original rules**.
 
 - **Stuck after:** whole days, 1 to 365.
 - **Finished stage:** switch on for a stage nobody needs chasing in, such as Rejected.
 - **List even with no date:** switch on to list a candidate at this stage as stuck even when the status date is missing.
 - **Next step:** the step suggested to the hiring manager.
 
-"Any other stage" sets the days for a status the settings do not list. A message appears beside anything that cannot be used (a blank, zero, a decimal or more than 365 days), and the rules cannot be applied until it is fixed. "Undo changes" goes back to the rules in use; "Back to the original rules" goes back to the settings' own.
+"Any other stage" sets the days for a status the settings do not list.
+
+The page responds as you type. A row you change is marked "Changed". A message appears beside anything that cannot be used (a blank, zero, a decimal or more than 365 days) as soon as you type it, and the rules cannot be applied until it is fixed. While anything differs from the rules in use, a bar stays at the bottom of the window saying how many rules changed, with **Discard changes** (back to the rules in use). It sits below the table, so the last row always scrolls clear of it. "Back to the original rules" goes back to the settings' own.
 
 **In the web version** (`python3 stuck.py --serve`):
 
-- While you change the rules, the page says how many candidates would be stuck, and how many more or fewer than now. Nothing changes until you press **Apply rules**, which checks the same file again with the new rules and shows the results.
+- While you change the rules, the bar says how many candidates would be stuck, and how many more or fewer than now ("Checking…" while it asks). Nothing changes until you press **Apply rules**, which you can press as soon as the change is valid. It checks the same file again with the new rules, shows the results, and says at the top how the stuck count changed.
 - Rules you apply are kept in this browser and used for every file you check from it. The upload page says when this browser has its own rules, with a link to use the original rules instead.
 - To see the count and apply, the page keeps your file in the browser tab until you close it (it is only ever sent back to the same page). A file over 1.5 MB is not kept: your changed rules are then saved and used the next time you upload a file.
 - The tool, not the page, decides who is stuck: the page sends your rules with the file and shows the answer.
 
-**On the summary page the command writes** (`summary.html`), the page is a file on your computer and will not change. Change the rules, press **Download settings file** to save `stuck-settings.json`, and run the tool again with it:
+**On the summary page the command writes** (`summary.html`), the page is a file on your computer and will not change. Change the rules, press **Download settings file** in the bar (it shows no count) to save `stuck-settings.json`, and run the tool again with it:
 
 ```bash
 python3 stuck.py your-export.csv --config stuck-settings.json
@@ -233,7 +237,7 @@ Capital letters and extra spaces do not matter. "interview requested" and "Inter
 | What is in the spreadsheet | What the tool does | Where you see it |
 |---|---|---|
 | A blank hiring manager | Keeps the candidate. If stuck, they are in the summary page's list marked "Assign a hiring manager first", not in any email. If another row for the same person and job names exactly one manager, they count as that manager's. | Summary page: the list ("Assign a hiring manager first"), and Data problems |
-| A blank or unreadable status date | Keeps the candidate. "Assessment Completed" and "Interview Requested" are still listed, marked "date missing", or "status date unreadable" with the date as written. Others are left out, with the reason. | Summary page: Data problems, and "Everyone else" |
+| A blank or unreadable status date | Keeps the candidate. "Assessment Completed" and "Interview Requested" are still listed, marked "date missing", or "status date unreadable" with the date as written. Others are left out, with the reason. | Summary page: Data problems, and "Not stuck" |
 | Dates written in different ways | Reads 2026-11-05, 05 Nov 2026, 11/05/2026, 5 November 2026 and Nov 5, 2026 as the same day. | Nothing to see; dates it cannot read are reported |
 | Day-first dates, such as 25/11/2026 | Dates with slashes are read month first (11/25/2026), as in the sample. If a date in the file can only be day first, and none can only be month first, every slash date in that file is read day first. If the file has both kinds, it stays month first and warns you. | Summary page: "Order of day and month in dates" |
 | An email that is not an address, such as "n/a" | Treats the email as blank, so people sharing it are not merged. | Summary page: "Emails that are not email addresses" |
@@ -324,7 +328,7 @@ When the tool cannot run, it prints one message and writes nothing.
 
 ## Known limits
 
-- **There is no job ID in the export.** Two openings with the same title and the same manager look like one job. The summary page says so too.
+- **There is no job ID in the export.** Two openings with the same title and the same manager look like one job. The "i" by the Rules title says so too.
 - **Dates with slashes are read month first unless the file shows otherwise.** In a file where every slash date could be either way, 11/12/2026 is 12 November, not 11 December.
 - **Two different people with the same name and no email are treated as one person.** The summary page flags it ("Matched by name only"), so you can check.
 - **A manager's address with no dot after the @, such as `dana.wu@example`, is not caught.** Check the addresses in the settings file.
