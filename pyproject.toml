@@ -1,0 +1,7 @@
+[project]
+name = "stuck-candidates"
+version = "1.0.0"
+description = "Turns Discovered's weekly applicant export into a stuck-candidates email draft per hiring manager and a summary page."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []  # Python standard library only

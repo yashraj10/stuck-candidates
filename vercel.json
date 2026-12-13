@@ -1,4 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/index.py": { "includeFiles": "{backend/stuck_candidates/**,backend/config/**,frontend/**,data/**}" }
+  },
   "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
 }
