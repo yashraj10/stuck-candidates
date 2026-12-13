@@ -17,7 +17,8 @@ from ..core.reader import ExportError, read_export_bytes
 from ..core.rules import find_stuck
 from ..render.drafts import drafts_for, list_pages_for
 from ..render.summary import MAIN_OPEN, render_summary
-from ..render.upload import MAX_UPLOAD_BYTES, TOO_BIG, WEB_CSS, _message_page, upload_page
+from ..render.assets import asset
+from ..render.upload import MAX_UPLOAD_BYTES, TOO_BIG, _message_page, upload_page
 
 MAX_PAGE_BYTES = 4_000_000    # a bigger results page is shortened: see _fit
 MAX_GROUP_ROWS = 200          # rows each Data problems or Not stuck group keeps when a page is too big
@@ -186,7 +187,7 @@ def _check(environ: dict, start_response: Callable, config_path: Optional[str]) 
                         f"{limit} longest stuck of {total}, and leaves out {total - limit}. Every number counts all "
                         f"{total}. To see the whole list, run the tool on your computer.</p>")
         notes = f'<div class="notes" role="status">{notices}</div>' if notices else ""
-        return page.replace(MAIN_OPEN, MAIN_OPEN + notes, 1).replace("</style>", WEB_CSS + "</style>", 1)
+        return page.replace(MAIN_OPEN, MAIN_OPEN + notes, 1).replace("</style>", asset("styles/upload.css") + "</style>", 1)
 
     return _respond(start_response, 200, _fit(render, total))
 

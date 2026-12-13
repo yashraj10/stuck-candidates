@@ -14,6 +14,7 @@ from .core.config import ConfigError, load_config
 from .core.models import DISPOSITIONS, SKIPPED_LABEL, Result, outcome_label
 from .core.reader import SKIP_CODES, ExportError, Issue, Row, read_export
 from .core.rules import find_stuck
+from .render.assets import AssetError
 from .render.common import waiting
 from .render.summary import ISSUE_HEADINGS
 from .render.writer import OutputError, write_outputs
@@ -62,7 +63,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     out_dir = Path(args.out) if args.out else Path("out") / as_of.isoformat()
     try:
         written = write_outputs(result, issues, rows, out_dir, config, path.name)
-    except OutputError as e:
+    except (OutputError, AssetError) as e:
         return _fail(str(e))
     except OSError:
         return _fail(f"Could not save the results in the folder {out_dir}; check that it is a folder you can save to.")

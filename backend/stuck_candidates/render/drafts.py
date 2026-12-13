@@ -12,6 +12,7 @@ from urllib.parse import quote
 
 from ..core.models import Result, StuckItem
 from ..core.rules import candidate_key
+from .assets import asset, fill
 from .common import GENERATOR_META, SEVERITY, _band, _count, _day, _key, _one_line, waiting
 
 EML_POLICY = email.policy.default.clone(linesep="\r\n")  # .eml files use CRLF line endings
@@ -20,6 +21,7 @@ GMAIL_COMPOSE = "https://mail.google.com/mail/"  # Gmail's new-message page; ?vi
 
 
 # Each manager's list as email-safe HTML: tables and inline styles only, readable with every style stripped.
+# These styles stay here, on each element: email programs drop a page's <style> block.
 EMAIL_FONT = "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif"
 EMAIL_INK, EMAIL_SOFT, EMAIL_LINE, EMAIL_HEAD = "#1d2b2e", "#5d6b6f", "#d5e3e2", "#0F3833"
 BAND_COLOURS = {"b3": "#b3261e", "b2": "#b4500b", "b1": "#8a6100", "none": EMAIL_SOFT}  # the page's --b3/--b2/--b1
@@ -76,9 +78,7 @@ def _draft(
     msg[DRAFT_HEADER] = "draft"
     msg.set_content(_plain_body(manager, items, as_of, config, source_name))
     fragment = manager_list_html(manager, items, as_of, config, source_name)
-    msg.add_alternative(
-        f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>{escape(subject)}</title></head>'
-        f'<body style="margin:0;padding:16px;background:#ffffff">\n{fragment}\n</body></html>\n', subtype="html")
+    msg.add_alternative(fill("templates/email.html", title=escape(subject), body=fragment), subtype="html")
     return msg
 
 
@@ -191,13 +191,8 @@ def _made_from(source_name: str, as_of: date) -> str:
 
 def _list_page(title: str, fragment: str) -> str:
     """A manager's list on its own page, to print or attach. Rows are not split across printed pages."""
-    return (
-        f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">{GENERATOR_META}'
-        '<meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        f"<title>{escape(title)}</title><style>body{{margin:24px;background:#ffffff}}"
-        "@media print{body{margin:0}tr{break-inside:avoid;page-break-inside:avoid}}</style></head>\n"
-        f"<body>\n{fragment}\n</body></html>\n"
-    )
+    return fill("templates/list.html", generator=GENERATOR_META, title=escape(title), style=asset("styles/list.css"),
+                body=fragment)
 
 
 def _manager_addresses(config: dict) -> dict[str, str]:
