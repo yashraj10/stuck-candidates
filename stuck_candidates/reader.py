@@ -207,11 +207,17 @@ def _clean_row(
         return fields[i].strip() if i is not None and i < len(fields) else ""  # short rows pad with ""
 
     name, email = value("name"), value("email").lower()
+    issues = []
+    if email and "@" not in email:  # a placeholder such as "n/a" would merge everyone who has it
+        issues.append(Issue(
+            line, "bad_email",
+            f"{name or f'Row {line}'}'s email '{value('email')}' is not an email address, so it was left blank.",
+        ))
+        email = ""
     if not name and not email:
-        return None, [Issue(line, "no_identity", f"Row {line} has no name or email, so it was left out.")]
+        return None, [*issues, Issue(line, "no_identity", f"Row {line} has no name or email, so it was left out.")]
 
     who = name or email
-    issues = []
     if any(f.strip() for f in fields[n_headers:]):  # trailing blank values are harmless
         issues.append(Issue(
             line, "extra_fields",

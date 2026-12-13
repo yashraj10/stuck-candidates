@@ -8,6 +8,7 @@ from datetime import date, datetime
 from email.errors import HeaderParseError
 from email.headerregistry import Address
 from email.message import EmailMessage
+from email.parser import BytesHeaderParser
 from html import escape
 from pathlib import Path
 from typing import Optional
@@ -19,6 +20,8 @@ from .rules import DEFAULT_ACTION
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 EML_POLICY = email.policy.default.clone(linesep="\r\n")  # .eml files use CRLF line endings
+DRAFT_HEADER = "X-Stuck-Candidates"  # value "draft": marks a draft this tool wrote, so a rerun may replace it
+GENERATOR_META = '<meta name="generator" content="stuck-candidates">'  # the same mark on summary.html
 
 # Plain-English heading per issue code, in the order the groups are shown.
 ISSUE_HEADINGS = {
@@ -30,17 +33,23 @@ ISSUE_HEADINGS = {
     "blank_row": "Empty rows (skipped)",
     "no_identity": "Rows with no name or email (skipped)",
     "extra_fields": "Rows with more values than columns (extra values ignored)",
+    "bad_email": "Emails that are not email addresses (left blank)",
     "blank_status": "Candidates with no status",
     "blank_manager": "Candidates with no hiring manager",
     "blank_date": "Candidates with no status date",
     "bad_date": "Candidates whose status date could not be read",
     "bad_score": "Candidates whose assessment score is not a whole number",
+    "matched_by_name": "Candidates with no email, matched by name (check them)",
     "duplicate_row": "Rows that appear twice (counted once)",
     "status_conflict": "Candidates with two statuses for the same job (the latest was used)",
     "ambiguous_job": "Job titles used by more than one hiring manager (treated as separate jobs)",
     "unknown_status": "Statuses the tool does not know (general rule used)",
     "future_date": "Candidates whose status date is in the future (not checked)",
 }
+class OutputError(Exception):
+    """The output folder cannot be used. The message is shown to the user."""
+
+
 NO_DECISION = "no_decision"  # a row the rules gave no disposition; should not happen, but never hide it
 OPEN_UP_TO = 10   # a "Not on any list" group this long or shorter starts open
 LONG_GROUP = 20   # a "Data problems" group longer than this starts collapsed
@@ -60,17 +69,30 @@ th { background: #f0f0f0; }
 def write_outputs(
     result: Result, reader_issues: list[Issue], rows: list[Row], out_dir, config: dict, source_name: str
 ) -> list[Path]:
-    """Write summary.html and one email-<slug>.eml per named manager. Returns the paths, summary first."""
+    """Write summary.html and one email-<slug>.eml per named manager. Returns the paths, summary first.
+
+    Only files this tool wrote are replaced: a draft name taken by someone else's file moves to the next
+    free name, and a summary.html the tool did not write stops the run (OutputError) before anything is written.
+    """
     out = Path(out_dir)
+    summary = out / "summary.html"
+    if summary.is_file() and GENERATOR_META not in summary.read_text(encoding="utf-8", errors="replace"):
+        raise OutputError(
+            f"The folder {out} already has a summary.html that this tool did not write, so nothing was saved; "
+            "please choose another folder with --out."
+        )
     out.mkdir(parents=True, exist_ok=True)
-    for stale in out.glob("email-*.eml"):
-        stale.unlink()
+    slugs: set[str] = set()  # draft names in use; someone else's email-*.eml keeps its name
+    for old in out.glob("email-*.eml"):
+        if _is_own_draft(old):
+            old.unlink()
+        else:
+            slugs.add(old.name[len("email-"):-len(".eml")])
 
     addresses = _manager_addresses(config)
     sender_text = config.get("office_manager_email", "")
     sender = _address("", sender_text) if isinstance(sender_text, str) and sender_text.strip() else None
     drafts = []  # (manager, address text or "", problem with the address or "", items, file name)
-    slugs: set[str] = set()
     eml_paths = []
     for manager, items in result.by_manager.items():
         if not manager or not items:
@@ -88,7 +110,6 @@ def write_outputs(
         eml_paths.append(path)
         drafts.append((manager, raw_address if to else "", problem, items, path.name))
 
-    summary = out / "summary.html"
     summary.write_text(
         _summary(result, reader_issues, rows, drafts, source_name, datetime.now(), out, config),
         encoding="utf-8",
@@ -109,6 +130,7 @@ def _draft(
     n = len(items)
     msg["Subject"] = f"Stuck candidates: {n} {'needs' if n == 1 else 'need'} your attention (as of {_day(as_of)})"
     msg["X-Unsent"] = "1"
+    msg[DRAFT_HEADER] = "draft"
 
     name = _one_line(manager)
     opening = (
@@ -258,7 +280,8 @@ def _no_manager_html(result: Result, rows: list[Row]) -> str:
     jobs: dict[str, list] = {}  # job key -> [title as first written, candidates, stuck]
     for row in rows:
         # copies and older rows of an application are not extra candidates
-        if not row.hiring_manager and result.dispositions.get(row.line) not in ("duplicate", "superseded"):
+        if (not row.hiring_manager and row.line not in result.manager_filled
+                and result.dispositions.get(row.line) not in ("duplicate", "superseded")):
             jobs.setdefault(text_key(row.job_title), [row.job_title or "No job title", 0, 0])[1] += 1
     for item in result.by_manager.get("", []):
         jobs.setdefault(text_key(item.row.job_title), [item.row.job_title or "No job title", 0, 0])[2] += 1
@@ -378,9 +401,19 @@ def _details(summary: str, body: str, open_: bool) -> str:
 
 def _page(title: str, body: str) -> str:
     return (
-        '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">'
+        f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">{GENERATOR_META}'
         f"<title>{escape(title)}</title><style>{CSS}</style></head>\n<body>\n{body}\n</body></html>\n"
     )
+
+
+def _is_own_draft(path: Path) -> bool:
+    """True when the file is a draft this tool wrote (it carries the X-Stuck-Candidates header)."""
+    try:
+        with open(path, "rb") as f:
+            headers = BytesHeaderParser(policy=email.policy.default).parse(f)
+    except OSError:
+        return False
+    return str(headers.get(DRAFT_HEADER, "")).strip() == "draft"
 
 
 def _manager_addresses(config: dict) -> dict[str, str]:

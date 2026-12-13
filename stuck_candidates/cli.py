@@ -10,31 +10,11 @@ from typing import Optional
 
 from .config import ConfigError, load_config
 from .models import DISPOSITIONS, Result, outcome_label
-from .output import write_outputs
+from .output import ISSUE_HEADINGS, OutputError, write_outputs
 from .reader import ExportError, Issue, Row, read_export
 from .rules import find_stuck
 
-# Order and wording of the issue groups in the printed summary.
-HEADINGS = {
-    "empty_file": "The file has no candidate rows",
-    "encoding": "The file was not saved as UTF-8",
-    "missing_column": "Columns missing from the file (left blank)",
-    "unknown_column": "Columns the tool does not know (ignored)",
-    "unclosed_quote": "Rows with an unmatched quotation mark",
-    "blank_row": "Empty rows (skipped)",
-    "no_identity": "Rows with no name or email (skipped)",
-    "extra_fields": "Rows with more values than columns (extra values ignored)",
-    "blank_status": "Candidates with no status",
-    "blank_manager": "Candidates with no hiring manager",
-    "blank_date": "Candidates with no status date",
-    "bad_date": "Candidates whose status date could not be read",
-    "bad_score": "Candidates whose assessment score is not a whole number",
-    "duplicate_row": "Rows that appear twice (counted once)",
-    "status_conflict": "Candidates with two statuses for the same job (the latest was used)",
-    "ambiguous_job": "Job titles used by more than one hiring manager (treated as separate jobs)",
-    "unknown_status": "Statuses the tool does not know (general rule used)",
-    "future_date": "Candidates whose status date is in the future (not checked)",
-}
+HEADINGS = ISSUE_HEADINGS  # same order and wording as the summary page
 SKIP_CODES = {"blank_row", "no_identity"}
 MAX_SHOWN = 10
 
@@ -73,6 +53,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     out_dir = Path(args.out) if args.out else Path("out") / as_of.isoformat()
     try:
         written = write_outputs(result, issues, rows, out_dir, config, path.name)
+    except OutputError as e:
+        return _fail(str(e))
     except OSError:
         return _fail(f"Could not save the results in the folder {out_dir}; check that it is a folder you can save to.")
     print(format_summary(path, rows, issues + result.issues))

@@ -138,9 +138,19 @@ class IdentityTest(unittest.TestCase):
         result = run(
             row(2, "Ben Ray", "Offer Sent", 20, email=""),
             row(3, "ben ray", "New candidate", 1, email=""),
-            row(4, "Ben Ray", "New candidate", 1, email="other@example.com"),
+            row(4, "Bo Ray", "New candidate", 1, email="other@example.com"),
         )
         self.assertEqual(result.dispositions, {2: "superseded", 3: "on_track", 4: "on_track"})
+
+    def test_blank_email_matches_the_one_emailed_candidate_of_that_name(self):
+        # review finding 2: before, row 4 was a separate person and Ben Ray could be listed twice
+        result = run(
+            row(2, "Ben Ray", "Offer Sent", 20, email=""),
+            row(3, "ben ray", "New candidate", 1, email=""),
+            row(4, "Ben Ray", "New candidate", 1, email="other@example.com"),
+        )
+        self.assertEqual(result.dispositions, {2: "superseded", 3: "superseded", 4: "on_track"})
+        self.assertEqual([i.line for i in result.issues if i.code == "matched_by_name"], [2, 3])
 
 
 class UnknownStatusTest(unittest.TestCase):

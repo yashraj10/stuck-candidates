@@ -23,6 +23,7 @@ class Result:
     by_manager: dict[str, list[StuckItem]]  # manager name as first written -> sorted items; "" = no hiring manager
     dispositions: dict[int, str]            # Row.line -> disposition, one entry for every row
     issues: list[Issue]                     # issues found by the rules (not the reader's)
+    manager_filled: frozenset[int] = frozenset()  # Row.line whose blank manager was taken from another row
 
 
 DISPOSITIONS = ("stuck", "on_track", "closed", "duplicate", "superseded", "no_date", "no_status", "future_date")

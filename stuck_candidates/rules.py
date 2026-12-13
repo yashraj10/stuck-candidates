@@ -13,6 +13,7 @@ from .reader import Issue, Row
 DEFAULT_REASON = "In '{status}' for more than a week"
 DEFAULT_ACTION = "Review and move forward or close out"
 TEXT_FIELDS = ("name", "email", "job_title", "hiring_manager", "status")
+NAME_ONLY = "Matched by name only (no email), so check these are the same person."
 
 
 def find_stuck(rows: list[Row], config: dict, as_of: date) -> Result:
@@ -22,7 +23,10 @@ def find_stuck(rows: list[Row], config: dict, as_of: date) -> Result:
     issues: list[Issue] = []
 
     unique = _drop_duplicates(rows, dispositions, issues)
-    current = _pick_current(unique, dispositions, issues)
+    no_email = {row.line for row in unique if not row.email}
+    unique = _match_by_name(unique, issues)
+    unique, filled = _fill_managers(unique)
+    current = _pick_current(unique, dispositions, issues, no_email, filled)
     issues += _ambiguous_jobs(unique)
 
     stages = {text_key(s["status"]): s for s in config["stages"]}
@@ -54,7 +58,7 @@ def find_stuck(rows: list[Row], config: dict, as_of: date) -> Result:
         )))
         for row, days, reason, action in stuck
     ]
-    return Result(as_of, _group(items), dict(sorted(dispositions.items())), issues)
+    return Result(as_of, _group(items), dict(sorted(dispositions.items())), issues, frozenset(filled))
 
 
 def _with_first_spellings(rows: list[Row]) -> list[Row]:
@@ -92,7 +96,57 @@ def _drop_duplicates(rows: list[Row], dispositions: dict, issues: list) -> list[
     return unique
 
 
-def _pick_current(rows: list[Row], dispositions: dict, issues: list) -> list[Row]:
+def _match_by_name(rows: list[Row], issues: list) -> list[Row]:
+    """A row with no email is the candidate of the same name who has one, when exactly one does."""
+    emails: dict[str, dict[str, str]] = defaultdict(dict)  # name -> {email key: email}
+    for row in rows:
+        if row.name and row.email:
+            emails[text_key(row.name)].setdefault(text_key(row.email), row.email)
+    matched = []
+    for row in rows:
+        found = emails.get(text_key(row.name), {}) if row.name and not row.email else {}
+        if len(found) == 1:
+            (address,) = found.values()
+            issues.append(Issue(
+                row.line, "matched_by_name",
+                f"{row.name} has no email on row {row.line}; matched to {address} by name. "
+                "Check it is the same person.",
+            ))
+            row = dataclasses.replace(row, email=address)
+        elif found:
+            issues.append(Issue(
+                row.line, "matched_by_name",
+                f"{row.name} has no email on row {row.line}, and {len(found)} candidates with an email have that "
+                f"name ({', '.join(sorted(found.values()))}), so they were kept as a separate person. "
+                "Check who this is.",
+            ))
+        matched.append(row)
+    return matched
+
+
+def _fill_managers(rows: list[Row]) -> tuple[list[Row], set[int]]:
+    """A row with no manager joins the candidate's application for that job when it has exactly one named manager.
+
+    Returns the rows and the lines whose manager was taken from another row.
+    """
+    named: dict[tuple, dict[str, str]] = defaultdict(dict)  # (candidate, job) -> {manager key: manager}
+    for row in rows:
+        if row.hiring_manager:
+            named[(_candidate(row), text_key(row.job_title))].setdefault(
+                text_key(row.hiring_manager), row.hiring_manager)
+    filled, out = set(), []
+    for row in rows:
+        managers = named.get((_candidate(row), text_key(row.job_title)), {})
+        if not row.hiring_manager and len(managers) == 1:
+            row = dataclasses.replace(row, hiring_manager=next(iter(managers.values())))
+            filled.add(row.line)
+        out.append(row)
+    return out, filled
+
+
+def _pick_current(
+    rows: list[Row], dispositions: dict, issues: list, no_email: set[int], filled: set[int]
+) -> list[Row]:
     """One row per application: the latest status date wins, then the later line in the file."""
     applications: dict[tuple, list[Row]] = defaultdict(list)
     for row in rows:
@@ -104,22 +158,31 @@ def _pick_current(rows: list[Row], dispositions: dict, issues: list) -> list[Row
         for row in group:
             if row is not kept:
                 dispositions[row.line] = "superseded"
-                issues.append(_conflict_issue(row, kept))
+                issues.append(_conflict_issue(row, kept, no_email, filled))
     return sorted(current, key=lambda r: r.line)
 
 
-def _conflict_issue(old: Row, kept: Row) -> Issue:
+def _conflict_issue(old: Row, kept: Row, no_email: set[int], filled: set[int]) -> Issue:
     if old.status_date == kept.status_date:
         why = "both have the same date, so the one later in the file was used"
     elif old.status_date is None:
         why = "the one with a date was used"
     else:
         why = "the later one was used"
+    notes = [
+        f"Row {row.line} had no hiring manager, so it was counted as {kept.hiring_manager}'s, taken from the other row."
+        for row in (old, kept) if row.line in filled
+    ]
+    if old.line in no_email or kept.line in no_email:
+        notes.append(NAME_ONLY)
     return Issue(
         old.line, "status_conflict",
-        f"{_who(kept)} has two statuses for {_job(kept)}: '{old.status or 'no status'}' on "
-        f"{_day(old.status_date)} (row {old.line}) and '{kept.status or 'no status'}' on "
-        f"{_day(kept.status_date)} (row {kept.line}); {why}, '{kept.status or 'no status'}'.",
+        " ".join([
+            f"{_who(kept)} has two statuses for {_job(kept)}: '{old.status or 'no status'}' on "
+            f"{_day(old.status_date)} (row {old.line}) and '{kept.status or 'no status'}' on "
+            f"{_day(kept.status_date)} (row {kept.line}); {why}, '{kept.status or 'no status'}'.",
+            *notes,
+        ]),
     )
 
 

@@ -210,11 +210,13 @@ class OutputTests(unittest.TestCase):
 
     # 8
     def test_stale_drafts_removed_other_files_kept(self):
-        self.out.mkdir(parents=True)
-        (self.out / "email-old-manager.eml").write_text("old")
+        self.run_outputs(self.two_managers())
+        (self.out / "email-dana-wu.eml").rename(self.out / "email-old-manager.eml")  # a draft from an earlier run
+        (self.out / "email-not-ours.eml").write_text("someone else's")
         (self.out / "notes.txt").write_text("keep me")
         self.run_outputs(self.two_managers())
         self.assertFalse((self.out / "email-old-manager.eml").exists())
+        self.assertEqual((self.out / "email-not-ours.eml").read_text(), "someone else's")
         self.assertEqual((self.out / "notes.txt").read_text(), "keep me")
 
     # 9
