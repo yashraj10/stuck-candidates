@@ -1,42 +1,280 @@
 # Stuck candidates
 
-Turns the weekly applicant export from Discovered into a "stuck candidates" email draft for each hiring manager, plus a summary page for the office manager.
+## What it does
 
-Setup and usage: coming in the next commits. See DEFINITION_OF_DONE.md for what this tool will do.
+Every Monday, someone spends about two hours going through the applicant spreadsheet from Discovered. They look for candidates who have been waiting too long, then write to each hiring manager about them. This tool does that sorting in a few seconds. It writes one ready-to-check email draft per hiring manager, plus one summary page for you, the office manager.
 
-## Run
+## Before you start
 
+You need Python 3.9 or newer. Python is free, and nothing else needs to be installed.
+
+To check, open Terminal (Mac) or Command Prompt (Windows) and type:
+
+```bash
+python3 --version
 ```
-python3 stuck.py data/sample_export.csv
+
+You should see something like `Python 3.12.4`. Any number from 3.9 up is fine.
+
+- If you see "command not found", download Python from https://www.python.org/downloads/ and install it.
+- On Windows the command may be `python` or `py` instead of `python3`. Use whichever one works, everywhere this guide says `python3`.
+
+## Run it
+
+**1. Get the code.** On https://github.com/yashraj10/stuck-candidates, click the green Code button, then Download ZIP, and unzip it. Or, if you have git, copy it with:
+
+```bash
+git clone https://github.com/yashraj10/stuck-candidates.git
 ```
 
-Days are counted from today. To check as if it were another day (for example, to rerun last Monday's check), add `--as-of` with the date written YYYY-MM-DD:
+Then go into the folder. (`cd` means "change folder".)
 
+```bash
+cd stuck-candidates
 ```
+
+If you downloaded the ZIP, the folder may be called `stuck-candidates-main` instead.
+
+**2. Run it on the sample file** that comes with the tool:
+
+```bash
 python3 stuck.py data/sample_export.csv --as-of 2026-11-30
 ```
 
-Other options: `--config PATH` uses a different settings file instead of `config/default.json`.
+The sample's dates end on 30 November 2026. `--as-of 2026-11-30` tells the tool to count from that day, not from today.
+
+It prints a report. These are the lines to look for:
+
+```
+Read data/sample_export.csv
+  Candidate rows read:  47
+  Rows skipped:         0
+  Data problems found:  18
+...
+What happened to each row
+  Stuck: 23
+  On track: 14
+  Finished (for example Rejected): 4
+  Exact copy of another row: 1
+  Older row, replaced by a newer one: 2
+  No status date, so the wait cannot be worked out: 3
+...
+Files written to out/2026-11-30
+  Summary page: out/2026-11-30/summary.html
+  Email draft:  out/2026-11-30/email-dana-wu.eml
+  Email draft:  out/2026-11-30/email-mike-torres.eml
+
+Open out/2026-11-30/summary.html in your browser, check it, then send each draft.
+```
+
+So: 47 rows read, 23 candidates stuck, and 2 email drafts written.
+
+**3. Open the summary page.** Double-click `summary.html` in the `out/2026-11-30` folder. Or type this:
+
+```bash
+open out/2026-11-30/summary.html
+```
+
+On Windows, type `start out\2026-11-30\summary.html` instead. The page opens in your web browser.
+
+## Run it on your own export
+
+Export the applicant list from Discovered as a CSV file (a plain spreadsheet file). Then run:
+
+```bash
+python3 stuck.py path/to/export.csv
+```
+
+Replace `path/to/export.csv` with where your file is, for example `~/Downloads/applicants.csv`. Without `--as-of`, the tool counts days up to today.
+
+The results go into a folder named after the date, inside `out`. For example, a run on 14 December 2026 writes to `out/2026-12-14`.
+
+Then:
+
+1. Open `summary.html` and read the "What to do now" box at the top.
+2. Double-click each `email-<name>.eml` file. It opens in your mail program as a new email.
+3. Read it, change anything you want, and press Send. The tool never sends anything itself.
+
+If your mail program shows a draft as a received email instead, use Forward, or copy the text into a new email.
+
+If you run the tool twice on the same day, the second run replaces that day's summary page and drafts. To keep the first set, rename or move that folder before running again.
+
+## What you get
+
+**One email draft per hiring manager** (`email-dana-wu.eml`, `email-mike-torres.eml`). Each lists that manager's stuck candidates, grouped by job, with the job that has the longest wait first. Each candidate has the reason, the days waiting and a suggested next step.
+
+Here is the start of Mike Torres's draft from the sample:
+
+```
+To: Mike Torres <mike.torres@example.com>
+Subject: Stuck candidates: 5 need your attention (as of 30 Nov 2026)
+
+Hello Mike Torres,
+
+5 of your candidates have been waiting longer than they should as of 30 Nov 2026. The longest wait is first.
+
+Plumber
+-------
+- Kai Brown <kai.brown@example.com>
+  Why: Invited to interview but has not booked
+  Waiting: 19 days
+  Next step: Chase the interview booking
+- Lena Lee <lena.lee@example.com>
+  Why: Invited to interview but has not booked
+  Waiting: 15 days
+  Next step: Chase the interview booking
+  Assessment score: 64
+  Also applying for: Electrician (Interview Scheduled), HVAC Technician (Interview Requested)
+```
+
+**One summary page for you** (`summary.html`). It starts with what to do now, then the totals. Next come the stuck candidates who have no hiring manager, and each manager's list. It ends with every problem found in the spreadsheet and every candidate who is on no list, with the reason.
+
+## Why email drafts and a summary page
+
+- **Drafts match what you do today.** You already email each hiring manager. Now the email is written for you, and there is nothing new to learn.
+- **You stay in control.** The tool never sends anything. You read each draft and decide what goes out.
+- **The summary page is the one place to see everything.** That includes candidates with no hiring manager and problems in the spreadsheet, which no single email would show.
 
 ## What counts as stuck
 
-Days are calendar days from the status date to the check date. These rules live in the `stages` section of `config/default.json`, so they can be changed without touching the code.
+A candidate is stuck when they have stayed at one status for too long. These rules come from the settings file, `config/default.json`.
 
-| Status | Stuck after | If the status date is missing | Reason shown | Suggested next action |
-|---|---|---|---|---|
-| New candidate | 8 or more days (more than a week) | Not listed; counted as no date | New candidate, not reviewed for more than a week | Review the application and send the assessment |
-| Send Assessment | 8 or more days (more than a week) | Not listed; counted as no date | Assessment not completed after more than a week | Check the assessment was sent and remind the candidate |
-| Assessment Completed | 3 or more days | Listed as stuck, marked "date missing" | Finished the assessment but nobody has called | Call the candidate |
-| Interview Requested | 3 or more days | Listed as stuck, marked "date missing" | Invited to interview but has not booked | Chase the interview booking |
-| Interview Scheduled | 8 or more days (more than a week) | Not listed; counted as no date | Interview scheduled more than a week ago, no update since | Confirm the interview happened and update the status |
-| Offer Sent | 8 or more days (more than a week) | Not listed; counted as no date | Offer sent more than a week ago, no answer recorded | Follow up on the offer |
-| Rejected | Never (closed) | Not listed | | |
-| Any other status | 8 or more days (more than a week) | Not listed; counted as no date | In '<status>' for more than a week | Review and move forward or close out |
+| Status | Stuck after | If the status date is missing | Suggested next step |
+|---|---|---|---|
+| New candidate | 8 or more days (more than a week) | Not listed; reported as a problem | Review the application and send the assessment |
+| Send Assessment | 8 or more days | Not listed; reported as a problem | Check the assessment was sent and remind the candidate |
+| Assessment Completed | 3 or more days | Listed as stuck, marked "date missing" | Call the candidate |
+| Interview Requested | 3 or more days | Listed as stuck, marked "date missing" | Chase the interview booking |
+| Interview Scheduled | 8 or more days | Not listed; reported as a problem | Confirm the interview happened and update the status |
+| Offer Sent | 8 or more days | Not listed; reported as a problem | Follow up on the offer |
+| Rejected | Never: the application is finished | Not listed | None |
+| Any other status | 8 or more days | Not listed; reported as a problem | Review and move forward or close out |
 
-A status that is not in the settings is checked with the general rule and reported, so nothing is ignored. Statuses, names, emails, jobs and managers are matched without regard to capital letters or extra spaces.
+**A status the tool does not know**, such as "On Hold", is stuck after more than a week. It is also listed under Data problems, so you can add it to the settings.
 
-## Test
+**How days are counted:** calendar days from the status date to the day you run the tool. Weekends count. A status date of 27 November, checked on 30 November, is 3 days.
 
+Capital letters and extra spaces do not matter. "interview requested" and "Interview  Requested" are treated the same.
+
+## Messy spreadsheets
+
+| What is in the spreadsheet | What the tool does | Where you see it |
+|---|---|---|
+| A blank hiring manager | Keeps the candidate. If stuck, they go on a "No hiring manager" list, not in any email. | Summary page: "No hiring manager", and Data problems |
+| A blank or unreadable status date | Keeps the candidate. "Assessment Completed" and "Interview Requested" are still listed, marked "date missing". Others are left out, with the reason. | Summary page: Data problems, and "Not on any list, and why" |
+| Dates written in different ways | Reads 2026-11-05, 05 Nov 2026, 11/05/2026, 5 November 2026 and Nov 5, 2026 as the same day. | Nothing to see; dates it cannot read are reported |
+| The same row twice | Counts it once. | Summary page: "Rows that appear twice" |
+| Same person, same job, two statuses | Uses the row with the latest date and tells you. | Summary page: "two statuses for the same job" |
+| Same person on two jobs | Lists them under each job, with "Also applying for" naming the other job. | The email drafts and the summary page |
+| Columns in a different order | Finds each column by its heading, so the order does not matter. | Nothing to see |
+| A column the tool does not know | Leaves it out and names it. | Summary page: "Columns the tool does not know" |
+| An empty file | Finishes normally and writes no drafts. | Summary page says the file had no candidates |
+| A very large file | 10,000 rows take under a second. | Nothing to see |
+| A stray quotation mark | Reads on so nobody is lost, and names the row to check. | Summary page: "Rows with an unmatched quotation mark" |
+
+The promise: every row is on a list, left out for a stated reason, or reported as a problem.
+
+## Changing the settings
+
+All the rules live in `config/default.json`, a plain text file. Open it in any text editor, such as Notepad or TextEdit.
+
+The file uses a format called JSON. Keep every quotation mark, comma and bracket in place. If you break one, the tool says so and stops (see "If something goes wrong").
+
+**Add a hiring manager's email address.** Find `manager_emails` and add the name and address, with a comma between entries:
+
+```json
+"manager_emails": {"Dana Wu": "dana.wu@example.com", "Mike Torres": "mike.torres@example.com", "Priya Shah": "priya.shah@example.com"}
 ```
+
+The name must match the Hiring Manager column. If a manager has no address, their draft is still written, but you fill in the "To" line. The summary page says which address is missing.
+
+**Change a number of days.** Find the status and change `min_days`. This makes "Offer Sent" stuck after 5 days:
+
+```json
+{"status": "Offer Sent", "min_days": 5, "reason": "Offer sent 5 or more days ago, no answer recorded", "action": "Follow up on the offer"},
+```
+
+Change the `reason` too, because the old one says "more than a week". `min_days` means "this many days or more", so 8 means "more than a week".
+
+**Add a status.** Add a line to the `stages` list, like the others:
+
+```json
+{"status": "Interview Booked", "min_days": 3, "reason": "Interview booked, no update since", "action": "Confirm the interview happened"},
+```
+
+**Mark a status as finished.** Statuses like "Hired" or "Withdrawn" mean the application is over. If they are not in the settings, the tool chases them after a week. Add them like "Rejected":
+
+```json
+{"status": "Hired", "closed": true},
+{"status": "Withdrawn", "closed": true},
+```
+
+Every line in the list ends with a comma, except the last one.
+
+**Add a column name.** If your export calls the name column "Applicant", add it to the list under `columns`:
+
+```json
+"name": ["Candidate Name", "Name", "Candidate", "Applicant"],
+```
+
+**Add a date format.** If your dates look like 24.11.2026, add `"%d.%m.%Y"` to `date_formats`. Here `%d` is the day, `%m` the month number and `%Y` the four-digit year:
+
+```json
+"date_formats": ["%Y-%m-%d", "%d %b %Y", "%m/%d/%Y", "%d %B %Y", "%b %d, %Y", "%B %d, %Y", "%m/%d/%y", "%d.%m.%Y"],
+```
+
+**One settings file per company.** Copy `config/default.json` to a new name, change the copy, then point the tool at it:
+
+```bash
+python3 stuck.py path/to/export.csv --config config/acme.json
+```
+
+## If something goes wrong
+
+When the tool cannot run, it prints one message and writes nothing.
+
+| Message | What to do |
+|---|---|
+| `Could not find the file nope.csv, so nothing was checked.` | Check the file name and where the file is. Drag the file into the Terminal window to fill in its full location. |
+| `The file has no 'Status' column, so it cannot be checked. Columns found: Candidate Name, Email, Job Title.` | Export again with the Status column. If it has another name, add that name under `columns` in the settings. |
+| `The settings file bad.json is not valid JSON (problem on line 23).` | Open the settings file and look at that line and the one before it. Usually a comma or quotation mark is missing. |
+| `The --as-of date '30/11/2026' could not be read; write it like 2026-11-30.` | Write the date as year-month-day. |
+
+If the "Columns found" list shows every heading joined by semicolons, see "Known limits".
+
+## Known limits
+
+- **There is no job ID in the export.** Two openings with the same title and the same manager look like one job.
+- **Dates with slashes are read as month/day/year.** So 11/12/2026 is 12 November, not 11 December.
+- **Only comma-separated files can be read.** A file separated by semicolons or tabs gives the "no 'Status' column" message.
+- **A row with a stray quotation mark and a line break inside a value can make one extra row.** That row is reported, so you can check it.
+- **"Interview Scheduled" is flagged after a week.** The export has no interview date, so the tool cannot tell whether the interview has happened yet.
+- **The tool does not send email.** You send each draft yourself.
+- **The tool does not remember last week's run.** Each run looks only at the file you give it.
+
+## For developers
+
+Run the tests (standard library only, Python 3.9+):
+
+```bash
 python3 -m unittest discover -s tests -v
 ```
+
+`evidence/` holds the test output, the sample run, a run on a file with every problem at once, and large-file timings. Its `README.md` maps each messy case to the test that proves it.
+
+Folders:
+
+- `stuck_candidates/`: the code (reading the file, the rules, the drafts and summary page, and the command itself)
+- `config/default.json`: column names, date formats, stuck rules and email addresses
+- `tests/` and `tests/fixtures/`: tests and the messy sample files they use
+- `data/sample_export.csv`: the sample export
+- `out/`: results (not kept in git); `tools/`: a script that makes large test files
+
+Two design rules:
+
+1. **Nothing is dropped silently.** Every row is on a list, left out for a stated reason, or reported.
+2. **Rules live in the settings file**, not in the code.
+
+## Definition of done and questions for the customer
+
+See [DEFINITION_OF_DONE.md](DEFINITION_OF_DONE.md).
