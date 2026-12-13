@@ -1,0 +1,88 @@
+Read tests/fixtures/kitchen_sink.csv
+  Candidate rows read:  27
+  Rows skipped:         2
+  Data problems found:  15
+
+Columns the tool does not know (ignored) (1)
+  Column 'Recruiter Notes' is not one the tool knows, so it was ignored.
+
+Rows with a quotation mark that is never closed (1)
+  Line 29
+
+Empty rows (skipped) (1)
+  Line 13
+
+Rows with no name or email (skipped) (1)
+  Line 12
+
+Rows with more values than columns (extra values ignored) (1)
+  Line 27
+
+Candidates with no status (1)
+  Line 11
+
+Candidates with no hiring manager (2)
+  Lines 9, 24
+
+Candidates with no status date (1)
+  Line 10
+
+Candidates whose status date could not be read (1)
+  Line 7
+
+Candidates whose assessment score is not a whole number (1)
+  Line 22
+
+Rows that appear twice (counted once) (1)
+  Line 14
+
+Candidates with two statuses for the same job (the latest was used) (1)
+  Line 15
+
+Statuses the tool does not know (general rule used) (1)
+  1 candidate has the status 'On Hold', which is not in the settings; checked with the general rule of more than 7 days.
+
+Candidates whose status date is in the future (not checked) (1)
+  Line 8
+
+Checked as of 2026-11-30
+
+What happened to each row
+  Stuck: 17
+  On track: 4
+  Closed (rejected): 1
+  Duplicate rows (counted once): 1
+  Older statuses replaced by a newer one: 1
+  No status date, so cannot tell how long: 1
+  No status: 1
+  Status date in the future: 1
+
+Dana Wu (10 stuck)
+  Ivy Tran | Office Assistant | In 'On Hold' for more than a week | 29 days | Review and move forward or close out
+  Tia Wu | Office Assistant | New candidate, not reviewed for more than a week | 28 days | Review the application and send the assessment
+  Kai Lopez | Office Assistant | Interview scheduled more than a week ago, no update since | 20 days | Confirm the interview happened and update the status
+  Ana Kim | Customer Service Rep | Assessment not completed after more than a week | 18 days | Check the assessment was sent and remind the candidate
+  Zed <b>Bold</b>, Jr | Customer Service Rep | Offer sent more than a week ago, no answer recorded | 16 days | Follow up on the offer
+  Rae Bell | Office Assistant | Offer sent more than a week ago, no answer recorded | 14 days | Follow up on the offer
+  Omar Patel | Office Assistant | Finished the assessment but nobody has called | 12 days | Call the candidate
+  Hana Lee | Office Assistant | Invited to interview but has not booked | 9 days | Chase the interview booking | also applying for HVAC Technician (Assessment Completed)
+  Uma Sen | Customer Service Rep | Invited to interview but has not booked | 7 days | Chase the interview booking
+  Fay Ho | Customer Service Rep | Invited to interview but has not booked (status date missing) | date missing | Chase the interview booking
+
+Mike Torres (5 stuck)
+  Max Nye | HVAC Technician | New candidate, not reviewed for more than a week | 27 days | Review the application and send the assessment
+  Hana Lee | HVAC Technician | Finished the assessment but nobody has called | 25 days | Call the candidate | also applying for Office Assistant (Interview Requested)
+  Quinn Fox | HVAC Technician | Interview scheduled more than a week ago, no update since | 22 days | Confirm the interview happened and update the status
+  Ned Orr | Plumber | Invited to interview but has not booked | 21 days | Chase the interview booking
+  Pia Lee | Plumber | Invited to interview but has not booked | 10 days | Chase the interview booking
+
+No hiring manager (2 stuck)
+  Eve Lin | Electrician | New candidate, not reviewed for more than a week | 15 days | Review the application and send the assessment
+  Ola Diaz | Electrician | Finished the assessment but nobody has called | 11 days | Call the candidate
+
+Files written to out/kitchen-sink
+  Summary page: out/kitchen-sink/summary.html
+  Email draft:  out/kitchen-sink/email-dana-wu.eml
+  Email draft:  out/kitchen-sink/email-mike-torres.eml
+
+Open out/kitchen-sink/summary.html in your browser, check it, then send each draft.

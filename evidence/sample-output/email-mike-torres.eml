@@ -1,0 +1,102 @@
+To: Mike Torres <mike.torres@example.com>
+Subject: Stuck candidates: 5 need your attention (as of 30 Nov 2026)
+X-Unsent: 1
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="===============8388220379784244482=="
+
+--===============8388220379784244482==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Hello Mike Torres,
+
+5 of your candidates have been waiting longer than they should as of 30 Nov 2=
+026. The longest wait is first.
+
+Plumber
+-------
+- Kai Brown <kai.brown@example.com>
+  Why: Invited to interview but has not booked
+  Waiting: 19 days
+  Next step: Chase the interview booking
+- Lena Lee <lena.lee@example.com>
+  Why: Invited to interview but has not booked
+  Waiting: 15 days
+  Next step: Chase the interview booking
+  Assessment score: 64
+  Also applying for: Electrician (Interview Scheduled), HVAC Technician (Inte=
+rview Requested)
+
+HVAC Technician
+---------------
+- Hana Lee <hana.lee@example.com>
+  Why: Assessment not completed after more than a week
+  Waiting: 18 days
+  Next step: Check the assessment was sent and remind the candidate
+- Rosa Lopez <rosa.lopez@example.com>
+  Why: Finished the assessment but nobody has called
+  Waiting: 18 days
+  Next step: Call the candidate
+  Also applying for: Plumber (New candidate)
+- Lena Lee <lena.lee@example.com>
+  Why: Invited to interview but has not booked (status date missing)
+  Waiting: date missing
+  Next step: Chase the interview booking
+  Assessment score: 64
+  Also applying for: Electrician (Interview Scheduled), Plumber (Interview Re=
+quested)
+
+Please update their status in Discovered once you have acted. Thank you.
+
+--===============8388220379784244482==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<!DOCTYPE html>
+<html lang=3D"en"><head><meta charset=3D"utf-8"><title>Stuck candidates: 5 ne=
+ed your attention (as of 30 Nov 2026)</title><style>
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ar=
+ial, sans-serif;
+       max-width: 1100px; margin: 2em auto; padding: 0 1em; color: #222; line=
+-height: 1.4; }
+h1 { font-size: 1.6em; } h2 { margin-top: 2em; border-bottom: 1px solid #ccc;=
+ }
+table { border-collapse: collapse; width: 100%; margin: 0.5em 0 1.5em; }
+th, td { border: 1px solid #bbb; padding: 0.35em 0.5em; text-align: left; ver=
+tical-align: top; }
+th { background: #f0f0f0; }
+.warn { color: #a40000; font-weight: bold; }
+.muted { color: #666; }
+</style></head>
+<body>
+<p>Hello Mike Torres,</p>
+<p>5 of your candidates have been waiting longer than they should as of 30 No=
+v 2026. The longest wait is first.</p>
+<h3>Plumber</h3>
+<table><tr><th>Candidate</th><th>Email</th><th>Why</th><th>Waiting</th><th>Ne=
+xt step</th><th>Score</th><th>Also applying for</th></tr><tr><td>Kai Brown</t=
+d><td>kai.brown@example.com</td><td>Invited to interview but has not booked</=
+td><td>19 days</td><td>Chase the interview booking</td><td></td><td></td></tr=
+><tr><td>Lena Lee</td><td>lena.lee@example.com</td><td>Invited to interview b=
+ut has not booked</td><td>15 days</td><td>Chase the interview booking</td><td=
+>64</td><td>Electrician (Interview Scheduled), HVAC Technician (Interview Req=
+uested)</td></tr></table>
+<h3>HVAC Technician</h3>
+<table><tr><th>Candidate</th><th>Email</th><th>Why</th><th>Waiting</th><th>Ne=
+xt step</th><th>Score</th><th>Also applying for</th></tr><tr><td>Hana Lee</td=
+><td>hana.lee@example.com</td><td>Assessment not completed after more than a =
+week</td><td>18 days</td><td>Check the assessment was sent and remind the can=
+didate</td><td></td><td></td></tr><tr><td>Rosa Lopez</td><td>rosa.lopez@examp=
+le.com</td><td>Finished the assessment but nobody has called</td><td>18 days<=
+/td><td>Call the candidate</td><td></td><td>Plumber (New candidate)</td></tr>=
+<tr><td>Lena Lee</td><td>lena.lee@example.com</td><td>Invited to interview bu=
+t has not booked (status date missing)</td><td>date missing</td><td>Chase the=
+ interview booking</td><td>64</td><td>Electrician (Interview Scheduled), Plum=
+ber (Interview Requested)</td></tr></table>
+<p>Please update their status in Discovered once you have acted. Thank you.</=
+p>
+</body></html>
+
+--===============8388220379784244482==--

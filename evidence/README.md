@@ -1,0 +1,50 @@
+# Evidence: the tool copes with messy exports
+
+Everything here was made on 2026-12-12 with `--as-of 2026-11-30`. All names and addresses are made up.
+
+## What is in this folder
+
+| File | What it is |
+|---|---|
+| `tests.txt` | Full output of `python3 -m unittest discover -s tests -v` |
+| `sample-run.txt` | What the command prints for `python3 stuck.py data/sample_export.csv --as-of 2026-11-30` |
+| `sample-output/` | The summary page and the two email drafts from that run |
+| `kitchen-sink-run.txt` | What the command prints for a file with every problem at once (`tests/fixtures/kitchen_sink.csv`) |
+| `kitchen-sink-output/summary.html` | The summary page from that run |
+| `large-file.txt` | Commands and timings for 10,000 and 100,000 rows |
+
+## Each messy case in the brief
+
+Every test below runs the whole tool (read the file, apply the rules, write the drafts and summary page) and checks three things: it did not crash, every line of the file is accounted for, and the office manager is told on the summary page.
+
+| Messy case | What the tool does | Test that proves it | Evidence |
+|---|---|---|---|
+| No hiring manager | Keeps the candidate, puts them on the "No hiring manager" list on the summary page, leaves them out of every email draft, and lists the row under Data problems. | `tests/test_messy_input.py` `NoHiringManagerTest` (file `tests/fixtures/messy_rows.csv`) | `sample-output/summary.html`, "No hiring manager" section |
+| No status date | Keeps the candidate. If they finished the assessment or were invited to interview, they are listed as stuck with "date missing". Otherwise they are left off the lists with the reason "No status date". An unreadable date is treated the same way. Both are listed under Data problems. | `NoStatusDateTest` (file `tests/fixtures/no_status_date.csv`) | `sample-output/email-mike-torres.eml` (Lena Lee, "date missing") |
+| Dates in more than one format | Reads 2026-11-05, 05 Nov 2026, 11/05/2026, 5 November 2026, Nov 5, 2026, November 5, 2026, 11/05/26, and a date with a time attached, all as the same day. Dates it cannot read are reported. | `MixedDateFormatsTest` (file `tests/fixtures/dates.csv`); `KitchenSinkTest.test_dates_with_a_time_and_every_style_are_read` | `kitchen-sink-run.txt` |
+| Duplicate candidates | Counts a repeated row once, even if the copy differs only in capital letters, spacing or how the date is written. If the same person has two statuses for the same job, the latest date wins and the office manager is told. | `DuplicateCandidatesTest` (file `tests/fixtures/duplicates.csv`) | `sample-run.txt`, "Rows that appear twice" and "two statuses" |
+| Same person applying to two jobs | Lists them under each job, and each email draft names the other job ("Also applying for: …"). This is not a data problem, so it is not reported as one. | `SamePersonTwoJobsTest` (file `tests/fixtures/two_jobs.csv`) | `sample-output/email-mike-torres.eml` (Lena Lee, Rosa Lopez) |
+| Columns in a different order | Finds the columns by their headings, so the drafts come out exactly the same as for the file in the usual order. | `ColumnOrderTest` (files `tests/fixtures/ordered.csv` and `tests/fixtures/reordered.csv`) | `kitchen-sink-run.txt` (its columns are reordered) |
+| A column the tool has never seen | Ignores it, and names it under Data problems. The drafts are the same as without it. | `UnknownColumnTest` (file `tests/fixtures/unknown_column.csv`) | `kitchen-sink-output/summary.html`, "Columns the tool does not know" |
+| An empty file | Finishes normally, writes a summary page that says the file had no candidates, and writes no email drafts. The same applies to a file with only headings, or only blank lines. | `EmptyFileTest` in `tests/test_messy_input.py`; `test_empty_file_writes_summary_and_no_drafts` in `tests/test_end_to_end.py` | `tests.txt` |
+| A very large file (10,000+ rows) | 10,000 rows take under half a second. 100,000 rows take about 3 seconds and about 200 MB of memory. | `tests/test_large_file.py` (file made by `tools/make_big_export.py`) | `large-file.txt` |
+| Everything at once | A file of 29 data lines with reordered and unknown columns, three date styles plus a date with a time, unreadable and future dates, blanks, duplicates, a conflict, one person on two jobs, an unknown status, an unclosed quotation mark and a name containing `<b>` and a comma. All 14 kinds of problem are reported and nobody is lost. | `KitchenSinkTest` (file `tests/fixtures/kitchen_sink.csv`) | `kitchen-sink-run.txt`, `kitchen-sink-output/summary.html` |
+
+## How "nobody is lost" is checked
+
+For each file, the tests check that every data line is one of these:
+
+- a candidate row with exactly one outcome: stuck, on track, closed, duplicate, superseded, no date, no status, or dated in the future
+- a skipped row (empty, or no name and no email) named in a data problem
+
+The tests also check that every data problem's message appears on the summary page.
+
+## Mutation check
+
+To check that the tests would catch real mistakes, each of these was broken on purpose, one at a time, and then restored:
+
+| Deliberate break | Caught by (examples) |
+|---|---|
+| Duplicate rows dropped without being counted | `AccountingTest`, `DuplicateCandidatesTest`, `KitchenSinkTest`, `LargeFileTest`, `SampleRunTest` (16 failures) |
+| Candidates with no hiring manager left off the summary page | `NoHiringManagerTest`, `test_summary_lists_unassigned_and_each_manager` (2 failures) |
+| Data problem messages not made safe for the web page | `test_script_in_source_name_and_issue_is_escaped`, plus every messy-input test (12 failures) |

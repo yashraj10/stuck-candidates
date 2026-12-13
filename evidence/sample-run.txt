@@ -1,0 +1,62 @@
+Read data/sample_export.csv
+  Candidate rows read:  47
+  Rows skipped:         0
+  Data problems found:  18
+
+Candidates with no hiring manager (10)
+  Lines 8, 10, 18, 21, 22, 28, 32, 35, 40, 45
+
+Candidates with no status date (5)
+  Lines 3, 4, 20, 45, 46
+
+Rows that appear twice (counted once) (1)
+  Line 47
+
+Candidates with two statuses for the same job (the latest was used) (2)
+  Lines 6, 25
+
+Checked as of 2026-11-30
+
+What happened to each row
+  Stuck: 23
+  On track: 14
+  Closed (rejected): 4
+  Duplicate rows (counted once): 1
+  Older statuses replaced by a newer one: 2
+  No status date, so cannot tell how long: 3
+
+Dana Wu (13 stuck)
+  Kai Lopez | Office Assistant | Interview scheduled more than a week ago, no update since | 20 days | Confirm the interview happened and update the status
+  Ana Kim | Customer Service Rep | Assessment not completed after more than a week | 19 days | Check the assessment was sent and remind the candidate
+  Pia Patel | Customer Service Rep | Offer sent more than a week ago, no answer recorded | 19 days | Follow up on the offer
+  Nia Brown | Office Assistant | Assessment not completed after more than a week | 18 days | Check the assessment was sent and remind the candidate
+  Sam Santos | Office Assistant | Interview scheduled more than a week ago, no update since | 16 days | Confirm the interview happened and update the status
+  Dev Garcia | Customer Service Rep | Offer sent more than a week ago, no answer recorded | 15 days | Follow up on the offer
+  Carla Garcia | Office Assistant | Offer sent more than a week ago, no answer recorded | 12 days | Follow up on the offer
+  Omar Patel | Office Assistant | Finished the assessment but nobody has called | 11 days | Call the candidate
+  Tara Lee | Office Assistant | Assessment not completed after more than a week | 11 days | Check the assessment was sent and remind the candidate
+  Ana Patel | Customer Service Rep | Interview scheduled more than a week ago, no update since | 9 days | Confirm the interview happened and update the status
+  Ivan Santos | Office Assistant | Finished the assessment but nobody has called | 4 days | Call the candidate | also applying for Plumber (Interview Scheduled)
+  Lena Smith | Customer Service Rep | Finished the assessment but nobody has called | 3 days | Call the candidate
+  Pia Lee | Customer Service Rep | Invited to interview but has not booked (status date missing) | date missing | Chase the interview booking | also applying for Electrician (Assessment Completed)
+
+Mike Torres (5 stuck)
+  Kai Brown | Plumber | Invited to interview but has not booked | 19 days | Chase the interview booking
+  Hana Lee | HVAC Technician | Assessment not completed after more than a week | 18 days | Check the assessment was sent and remind the candidate
+  Rosa Lopez | HVAC Technician | Finished the assessment but nobody has called | 18 days | Call the candidate | also applying for Plumber (New candidate)
+  Lena Lee | Plumber | Invited to interview but has not booked | 15 days | Chase the interview booking | also applying for Electrician (Interview Scheduled), HVAC Technician (Interview Requested)
+  Lena Lee | HVAC Technician | Invited to interview but has not booked (status date missing) | date missing | Chase the interview booking | also applying for Electrician (Interview Scheduled), Plumber (Interview Requested)
+
+No hiring manager (5 stuck)
+  Hana Nguyen | Electrician | New candidate, not reviewed for more than a week | 15 days | Review the application and send the assessment
+  Ben Kim | Electrician | New candidate, not reviewed for more than a week | 12 days | Review the application and send the assessment
+  Lena Lee | Electrician | Interview scheduled more than a week ago, no update since | 10 days | Confirm the interview happened and update the status | also applying for HVAC Technician (Interview Requested), Plumber (Interview Requested)
+  Hana Smith | Electrician | Finished the assessment but nobody has called | 9 days | Call the candidate
+  Eli Garcia | Electrician | Finished the assessment but nobody has called | 8 days | Call the candidate
+
+Files written to out/2026-11-30
+  Summary page: out/2026-11-30/summary.html
+  Email draft:  out/2026-11-30/email-dana-wu.eml
+  Email draft:  out/2026-11-30/email-mike-torres.eml
+
+Open out/2026-11-30/summary.html in your browser, check it, then send each draft.
