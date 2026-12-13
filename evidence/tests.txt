@@ -99,12 +99,14 @@ test_messages_name_the_candidate (test_reader.MessyRowTest.test_messages_name_th
 test_messages_say_row_and_are_true_for_every_blank_manager (test_reader.MessyRowTest.test_messages_say_row_and_are_true_for_every_blank_manager) ... ok
 test_only_blank_and_no_identity_rows_are_skipped (test_reader.MessyRowTest.test_only_blank_and_no_identity_rows_are_skipped) ... ok
 test_comma_and_newline_inside_quotes (test_reader.QuotedFieldTest.test_comma_and_newline_inside_quotes) ... ok
+test_line_break_in_cell_does_not_shift_later_rows (test_reader.QuotedFieldTest.test_line_break_in_cell_does_not_shift_later_rows) ... ok
 test_date_formats_and_scores (test_reader.SampleExportTest.test_date_formats_and_scores) ... ok
 test_duplicates_kept_and_last_line_read (test_reader.SampleExportTest.test_duplicates_kept_and_last_line_read) ... ok
 test_issue_lines (test_reader.SampleExportTest.test_issue_lines) ... ok
 test_row_and_issue_counts (test_reader.SampleExportTest.test_row_and_issue_counts) ... ok
 test_slash_date_is_month_first (test_reader.SampleExportTest.test_slash_date_is_month_first) ... ok
 test_blank_surplus_values_are_not_a_problem (test_reader.TrailingCommaTest.test_blank_surplus_values_are_not_a_problem) ... ok
+test_blank_row_counts_and_reread_span_carries_on (test_reader.UnclosedQuoteTest.test_blank_row_counts_and_reread_span_carries_on) ... ok
 test_cli_has_heading_for_unclosed_quote (test_reader.UnclosedQuoteTest.test_cli_has_heading_for_unclosed_quote) ... ok
 test_doubled_quotes_in_multiline_value_not_flagged (test_reader.UnclosedQuoteTest.test_doubled_quotes_in_multiline_value_not_flagged) ... ok
 test_multiline_value_then_literal_quote_not_flagged (test_reader.UnclosedQuoteTest.test_multiline_value_then_literal_quote_not_flagged) ... ok
@@ -146,6 +148,6 @@ test_reason_and_action_come_from_config (test_rules.ThresholdTest.test_reason_an
 test_default_rule_and_one_issue_per_status (test_rules.UnknownStatusTest.test_default_rule_and_one_issue_per_status) ... ok
 
 ----------------------------------------------------------------------
-Ran 146 tests in 1.603s
+Ran 148 tests in 1.576s
 
 OK

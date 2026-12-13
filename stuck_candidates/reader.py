@@ -17,7 +17,7 @@ CLOCK_TIME = re.compile(r"[\sT]\d{1,2}:\d\d")  # " 14:32", "T14:32", " 2:32"
 
 @dataclass(frozen=True)
 class Row:
-    line: int                    # line number in the file; header is line 1
+    line: int                    # spreadsheet row; header is row 1 (see _parse_csv)
     name: str                    # "" when blank
     email: str                   # lower-cased, "" when blank
     job_title: str
@@ -82,28 +82,33 @@ def _read_text(path) -> tuple[str, list[Issue]]:
 
 
 def _parse_csv(text: str) -> tuple[list[tuple[int, list[str]]], list[Issue]]:
-    """Return (first line of the record, fields) per record, plus any unclosed_quote issues.
+    """Return (spreadsheet row, fields) per record, plus any unclosed_quote issues.
 
-    Lines stay right across quoted newlines. A record broken by an unclosed quote is
-    re-read one physical line at a time, so the rows it swallowed are not lost.
+    Rows are counted as a spreadsheet shows them: the header is row 1, a blank row
+    counts, and a value with a line break in it is still one row. A record broken by
+    an unclosed quote is re-read one file line at a time, so the rows it swallowed are
+    not lost; those re-read lines are numbered one row each (they follow the file, not
+    the spreadsheet, which is the best that can be done with a broken quote).
     """
     lines = list(io.StringIO(text, newline=""))  # same line splitting the csv module sees
     reader = csv.reader(lines)
     records, issues = [], []
-    start = 1
+    start, row = 1, 0  # start: first file line of the next record; row: last spreadsheet row used
     try:
         for fields in reader:
             end = reader.line_num
             span = lines[start - 1:end]
             if _has_unclosed_quote(span):
-                issues.append(_unclosed_quote_issue(start, end))
-                records.extend((start + i, _read_line_alone(line)) for i, line in enumerate(span))
+                issues.append(_unclosed_quote_issue(row + 1, row + len(span)))
+                records.extend((row + 1 + i, _read_line_alone(line)) for i, line in enumerate(span))
+                row += len(span)
             else:
-                records.append((start, fields))
+                row += 1
+                records.append((row, fields))
             start = end + 1
     except csv.Error:
         raise ExportError(
-            f"The file could not be read near row {reader.line_num}; "
+            f"The file could not be read near row {row + 1}; "
             "it may not be a CSV export from Discovered."
         ) from None
     return records, issues

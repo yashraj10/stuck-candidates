@@ -209,10 +209,17 @@ class EncodingTest(TempFileMixin, unittest.TestCase):
 class QuotedFieldTest(unittest.TestCase):
     def test_comma_and_newline_inside_quotes(self):
         rows, issues = read("quoted.csv")
-        self.assertEqual([r.line for r in rows], [2, 3, 5])
+        self.assertEqual([r.line for r in rows], [2, 3, 4])
         self.assertEqual(rows[0].name, "Fox, Amy")
         self.assertEqual(rows[1].job_title, "HVAC\nTechnician")
-        self.assertEqual(codes(issues), [(5, "blank_manager")])
+        self.assertEqual(codes(issues), [(4, "blank_manager")])
+
+    def test_line_break_in_cell_does_not_shift_later_rows(self):
+        # Row 2's job title spans two lines in the file but is one spreadsheet row.
+        rows, issues = read("line_break_cell.csv")
+        self.assertEqual([(r.line, r.name) for r in rows], [(2, "Amy Fox"), (3, "Ben Ray"), (4, "Cal Ng")])
+        self.assertEqual(rows[0].job_title, "HVAC\nTechnician")
+        self.assertEqual(codes(issues), [(4, "blank_manager")])
 
 
 class ConfigTest(TempFileMixin, unittest.TestCase):
@@ -293,6 +300,15 @@ class UnclosedQuoteTest(TempFileMixin, unittest.TestCase):
     def read_text(self, text: str):
         return read_export(self.write_bytes(text.encode()), CONFIG)
 
+    def test_blank_row_counts_and_reread_span_carries_on(self):
+        # header 1, Amy (two file lines) 2, blank 3, Ben 4, then an unmatched quote re-read as rows 5 and 6
+        text = HEADER + '"Amy\nFox",amy@example.com,Plumber,Jo,New candidate,2026-11-20,70\n' + "\n" \
+            + person("Ben") + '"' + person("Cy") + person("Dee")
+        rows, issues = self.read_text(text)
+        self.assertEqual([(r.line, r.name) for r in rows], [(2, "Amy\nFox"), (4, "Ben"), (5, "Cy"), (6, "Dee")])
+        self.assertEqual(codes(issues), [(5, "unclosed_quote"), (3, "blank_row")])  # quote issues come first
+        self.assertIn("rows 5 to 6", issues[0].message)
+
     def test_unclosed_quote_rows_recovered(self):
         rows, issues = read("unclosed_quote.csv")
         self.assertEqual([(r.line, r.name) for r in rows],
@@ -329,7 +345,7 @@ class UnclosedQuoteTest(TempFileMixin, unittest.TestCase):
     def test_doubled_quotes_in_multiline_value_not_flagged(self):
         text = HEADER + 'Amy,amy@example.com,"He said ""hi""\nagain",Jo,New candidate,2026-11-20,70\n' + person("Ed")
         rows, issues = self.read_text(text)
-        self.assertEqual([(r.line, r.job_title) for r in rows], [(2, 'He said "hi"\nagain'), (4, "Plumber")])
+        self.assertEqual([(r.line, r.job_title) for r in rows], [(2, 'He said "hi"\nagain'), (3, "Plumber")])
         self.assertEqual(issues, [])
 
     def test_multiline_value_then_literal_quote_not_flagged(self):
@@ -337,7 +353,7 @@ class UnclosedQuoteTest(TempFileMixin, unittest.TestCase):
         text = HEADER + 'Amy,amy@example.com,"HVAC\nTechnician",5" Jo,New candidate,2026-11-20,70\n' + person("Ed")
         rows, issues = self.read_text(text)
         self.assertEqual([(r.line, r.job_title, r.hiring_manager) for r in rows],
-                         [(2, "HVAC\nTechnician", '5" Jo'), (4, "Plumber", "Jo")])
+                         [(2, "HVAC\nTechnician", '5" Jo'), (3, "Plumber", "Jo")])
         self.assertEqual(issues, [])
 
     def test_cli_has_heading_for_unclosed_quote(self):
