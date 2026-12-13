@@ -4,6 +4,7 @@ Each class names the finding it covers. The repro files were copied into tests/f
 """
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -292,6 +293,58 @@ class Finding14NoJobIdTest(TempDirMixin, unittest.TestCase):
         rules = (out / "summary.html").read_text(encoding="utf-8").split("<h2>How 'stuck' is decided</h2>")[1]
         self.assertIn("The export has no job ID, so two openings with the same title and hiring manager "
                       "are treated as one.", rules)
+
+
+# ---------- commit 3: files that are not quite a comma CSV ----------
+
+class S3OtherSeparatorsTest(PipelineTestCase):
+    """S3: semicolon- and tab-separated exports read the same as the comma sample, row numbers included."""
+
+    def test_semicolon_and_tab_files_match_the_sample(self):
+        sample_rows, sample_issues = read_export(SAMPLE, CONFIG)
+        for name in ("semicolon.csv", "tab.tsv"):
+            with self.subTest(name):
+                rows, issues = read_export(FIXTURES / name, CONFIG)
+                self.assertEqual(rows, sample_rows)
+                self.assertEqual(issues, sample_issues)
+                self.run_fixture(name)
+
+
+class Finding13SepLineTest(PipelineTestCase):
+    """Finding 13: a first line "sep=," (written by some Excel exports) is honoured and skipped."""
+
+    def test_sep_line_is_skipped_and_rows_match_the_sample(self):
+        self.assertEqual(read_export(FIXTURES / "sep_line.csv", CONFIG), read_export(SAMPLE, CONFIG))
+        self.run_fixture("sep_line.csv")
+
+    def test_sep_line_names_the_separator(self):
+        path = Path(tempfile.mkdtemp()) / "export.csv"
+        path.write_text("sep=;\n" + (FIXTURES / "semicolon.csv").read_text(encoding="utf-8"), encoding="utf-8")
+        self.assertEqual(read_export(path, CONFIG), read_export(SAMPLE, CONFIG))
+
+
+class Finding12ExcelWorkbookTest(unittest.TestCase):
+    """Finding 12: an Excel workbook saved or renamed as .csv gets a message that says what to do."""
+
+    def test_workbook_stops_with_save_as_advice(self):
+        for name in ("excel_workbook.csv", "excel_one_line.csv"):
+            with self.subTest(name):
+                result = run_cli(str(FIXTURES / name), "--as-of", "2026-11-30",
+                                 "--out", str(Path(tempfile.mkdtemp()) / "out"))
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stderr.strip(),
+                                 "This looks like an Excel workbook, not a CSV file. "
+                                 "In Excel choose Save As, then CSV (comma delimited).")
+
+
+class Finding10SettingsWithBomTest(unittest.TestCase):
+    """Finding 10: a settings file saved as "UTF-8 with BOM" (Windows Notepad) loads."""
+
+    def test_settings_with_byte_order_mark_load(self):
+        path = FIXTURES / "settings_with_bom.json"
+        self.assertTrue(path.read_bytes().startswith(b"\xef\xbb\xbf"))
+        config = load_config(str(path))
+        self.assertEqual(config, json.loads(path.read_text(encoding="utf-8-sig")))
 
 if __name__ == "__main__":
     unittest.main()

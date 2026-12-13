@@ -14,6 +14,7 @@ FIELDS = ("name", "email", "job_title", "hiring_manager", "status", "status_date
 MIN_YEAR = 2000  # an earlier year is a typo (e.g. 11/20/0026), not a real status date
 CLOCK_TIME = re.compile(r"[\sT]\d{1,2}:\d\d")  # " 14:32", "T14:32", " 2:32"
 SLASH_DATE = re.compile(r"\s*(\d{1,2})/(\d{1,2})/\d")  # 11/25/2026 or 25/11/2026: the first two numbers
+SEPARATORS = ",;\t"  # tried in this order; a tie goes to the first
 SKIP_CODES = frozenset({"blank_row", "no_identity", "repeated_header"})  # issues for rows that were left out
 
 
@@ -44,7 +45,8 @@ class ExportError(Exception):
 def read_export(path, config: dict) -> tuple[list[Row], list[Issue]]:
     """Read the export at `path`. Bad rows become Issues; only an unusable file raises."""
     text, issues = _read_text(path)
-    records, quote_issues = _parse_csv(text)
+    text, separator = _find_separator(text, config)
+    records, quote_issues = _parse_csv(text, separator)
     issues.extend(quote_issues)
     non_blank = [r for r in records if not _is_blank(r[1])]
     if len(non_blank) < 2:  # nothing at all, or a header with no data rows
@@ -75,6 +77,10 @@ def read_export(path, config: dict) -> tuple[list[Row], list[Issue]]:
 
 def _read_text(path) -> tuple[str, list[Issue]]:
     data = Path(path).read_bytes()
+    if data.startswith(b"PK\x03\x04"):  # the start of every zip file, and so of every .xlsx workbook
+        raise ExportError(
+            "This looks like an Excel workbook, not a CSV file. In Excel choose Save As, then CSV (comma delimited)."
+        )
     try:
         if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
             return data.decode("utf-16"), []  # "utf-16" reads the mark for byte order and drops it
@@ -89,7 +95,23 @@ def _read_text(path) -> tuple[str, list[Issue]]:
         )]
 
 
-def _parse_csv(text: str) -> tuple[list[tuple[int, list[str]]], list[Issue]]:
+def _find_separator(text: str, config: dict) -> tuple[str, str]:
+    """Return the text and the character between values.
+
+    A first line "sep=;" names it and is dropped, as Excel hides that line too, so the
+    header stays row 1. Otherwise: comma, semicolon or tab, whichever splits the header
+    line into the most columns the settings know.
+    """
+    first, _, rest = text.partition("\n")
+    if first.lower().startswith("sep=") and len(first.strip()) >= 5:
+        return rest, first[4]
+    header = next((line for line in text.splitlines() if line.strip()), "")
+    known = {_normalise(alias) for aliases in config["columns"].values() for alias in aliases}
+    return text, max(SEPARATORS, key=lambda sep: sum(
+        _normalise(h) in known for h in next(csv.reader([header], delimiter=sep), [])))
+
+
+def _parse_csv(text: str, separator: str) -> tuple[list[tuple[int, list[str]]], list[Issue]]:
     """Return (spreadsheet row, fields) per record, plus any unclosed_quote issues.
 
     Rows are counted as a spreadsheet shows them: the header is row 1, a blank row
@@ -99,16 +121,16 @@ def _parse_csv(text: str) -> tuple[list[tuple[int, list[str]]], list[Issue]]:
     the spreadsheet, which is the best that can be done with a broken quote).
     """
     lines = list(io.StringIO(text, newline=""))  # same line splitting the csv module sees
-    reader = csv.reader(lines)
+    reader = csv.reader(lines, delimiter=separator)
     records, issues = [], []
     start, row = 1, 0  # start: first file line of the next record; row: last spreadsheet row used
     try:
         for fields in reader:
             end = reader.line_num
             span = lines[start - 1:end]
-            if _has_unclosed_quote(span):
+            if _has_unclosed_quote(span, separator):
                 issues.append(_unclosed_quote_issue(row + 1, row + len(span)))
-                records.extend((row + 1 + i, _read_line_alone(line)) for i, line in enumerate(span))
+                records.extend((row + 1 + i, _read_line_alone(line, separator)) for i, line in enumerate(span))
                 row += len(span)
             else:
                 row += 1
@@ -122,7 +144,7 @@ def _parse_csv(text: str) -> tuple[list[tuple[int, list[str]]], list[Issue]]:
     return records, issues
 
 
-def _has_unclosed_quote(span: list[str]) -> bool:
+def _has_unclosed_quote(span: list[str], separator: str) -> bool:
     """True when the quotes in this record do not pair up into proper quoted values.
 
     Only records that span several lines, or have an odd number of quotes, can have
@@ -133,16 +155,16 @@ def _has_unclosed_quote(span: list[str]) -> bool:
     if len(span) == 1 and span[0].count('"') % 2 == 0:
         return False
     try:
-        list(csv.reader(span, strict=True))
+        list(csv.reader(span, strict=True, delimiter=separator))
     except csv.Error:
         return True
     return False
 
 
-def _read_line_alone(line: str) -> list[str]:
+def _read_line_alone(line: str, separator: str) -> list[str]:
     if line.count('"') % 2:
         line = line.replace('"', "")
-    return next(csv.reader([line]), [])
+    return next(csv.reader([line], delimiter=separator), [])
 
 
 def _unclosed_quote_issue(start: int, end: int) -> Issue:

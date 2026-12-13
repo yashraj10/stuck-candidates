@@ -59,6 +59,8 @@ def assert_accounted(test, path: Path, run: Run) -> None:
     skipped = {i.line for i in run.reader_issues if i.code in SKIP_CODES}
     test.assertFalse(skipped & {r.line for r in run.rows}, path.name)
     text = path.read_text(encoding="utf-8-sig") if path.stat().st_size else ""
+    if text.lower().startswith("sep="):  # Excel hides this line, so the header is still row 1
+        text = text.partition("\n")[2]
     n_lines = len(list(io.StringIO(text, newline="")))
     if run.rows or skipped:  # header on line 1, so data is lines 2..n
         test.assertEqual({r.line for r in run.rows} | skipped, set(range(2, n_lines + 1)), path.name)
