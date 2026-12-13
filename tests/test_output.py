@@ -1,3 +1,4 @@
+import dataclasses
 import email
 import email.policy
 import re
@@ -148,7 +149,7 @@ class OutputTests(unittest.TestCase):
     # 4
     def test_missing_days_and_single_day(self):
         result = make_result({"Dana Wu": [
-            make_item(make_row(2, "Ann Bell", "Dana Wu"), days=None),
+            make_item(dataclasses.replace(make_row(2, "Ann Bell", "Dana Wu"), status_date=None, raw_date=""), days=None),
             make_item(make_row(3, "Bo Chan", "Dana Wu"), days=1),
         ]})
         self.run_outputs(result)

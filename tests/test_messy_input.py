@@ -42,7 +42,8 @@ class NoStatusDateTest(PipelineTestCase):
         run = self.run_fixture("no_status_date.csv", "blank_date", "bad_date")
         self.assertEqual(run.result.dispositions, {2: "stuck", 3: "stuck", 4: "no_date", 5: "stuck"})
         draft = run.drafts["email-jo-park.eml"]
-        self.assertEqual(draft.count("Waiting: date missing"), 2)
+        self.assertEqual(draft.count("Waiting: date missing"), 1)  # Ada Park: no date at all
+        self.assertEqual(draft.count("Waiting: status date unreadable: soon"), 1)  # Bo Lind
         self.assertIn("<summary>No status date, so the wait cannot be worked out: 1</summary>", run.summary)
 
 

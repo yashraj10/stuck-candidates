@@ -9,13 +9,12 @@ from pathlib import Path
 from typing import Optional
 
 from .config import ConfigError, load_config
-from .models import DISPOSITIONS, Result, outcome_label
-from .output import ISSUE_HEADINGS, OutputError, write_outputs
-from .reader import ExportError, Issue, Row, read_export
+from .models import DISPOSITIONS, SKIPPED_LABEL, Result, outcome_label
+from .output import ISSUE_HEADINGS, OutputError, waiting, write_outputs
+from .reader import SKIP_CODES, ExportError, Issue, Row, read_export
 from .rules import find_stuck
 
 HEADINGS = ISSUE_HEADINGS  # same order and wording as the summary page
-SKIP_CODES = {"blank_row", "no_identity"}
 MAX_SHOWN = 10
 
 
@@ -59,7 +58,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         return _fail(f"Could not save the results in the folder {out_dir}; check that it is a folder you can save to.")
     print(format_summary(path, rows, issues + result.issues))
     print()
-    print(format_result(result))
+    print(format_result(result, sum(1 for i in issues if i.code in SKIP_CODES)))
     print()
     print(format_written(out_dir, written))
     return 0
@@ -74,6 +73,7 @@ def format_summary(path: Path, rows: list[Row], issues: list[Issue]) -> str:
     skipped = sum(1 for i in issues if i.code in SKIP_CODES)
     out = [
         f"Read {path}",
+        f"  Rows in the file:     {len(rows) + skipped}",
         f"  Candidate rows read:  {len(rows)}",
         f"  Rows skipped:         {skipped}",
         f"  Data problems found:  {len(issues)}",
@@ -108,17 +108,19 @@ def format_written(out_dir: Path, written: list[Path]) -> str:
     return "\n".join(out)
 
 
-def format_result(result: Result) -> str:
-    """The as-of date, what happened to each row, then each manager's stuck list."""
+def format_result(result: Result, skipped: int = 0) -> str:
+    """The as-of date, what happened to each row (skipped rows last), then each manager's stuck list."""
     counts = Counter(result.dispositions.values())
     out = [f"Checked as of {result.as_of:%Y-%m-%d}", "", "What happened to each row"]
     out += [f"  {outcome_label(d)}: {counts[d]}" for d in DISPOSITIONS if counts[d]]
+    if skipped:
+        out.append(f"  {SKIPPED_LABEL}: {skipped}")
     for manager, items in result.by_manager.items():
         out += ["", f"{manager or 'No hiring manager'} ({len(items)} stuck)"]
         for item in items:
             row = item.row
-            days = "date missing" if item.days is None else f"{item.days} day{'' if item.days == 1 else 's'}"
-            line = f"  {row.name or row.email} | {row.job_title or 'no job title'} | {item.reason} | {days} | {item.action}"
+            line = (f"  {row.name or row.email} | {row.job_title or 'no job title'} | {item.reason} | "
+                    f"{waiting(item)} | {item.action}")
             if item.also_applying:
                 line += f" | also applying for {', '.join(item.also_applying)}"
             out.append(line)

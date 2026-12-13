@@ -15,12 +15,11 @@ from pathlib import Path
 from stuck_candidates.config import load_config
 from stuck_candidates.models import Result
 from stuck_candidates.output import write_outputs
-from stuck_candidates.reader import Issue, Row, read_export
+from stuck_candidates.reader import SKIP_CODES, Issue, Row, read_export
 from stuck_candidates.rules import find_stuck
 
 CONFIG = load_config(None)
 AS_OF = date(2026, 11, 30)
-SKIP_CODES = {"blank_row", "no_identity"}
 
 
 @dataclass

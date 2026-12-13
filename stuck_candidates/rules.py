@@ -50,11 +50,11 @@ def find_stuck(rows: list[Row], config: dict, as_of: date) -> Result:
     open_jobs = defaultdict(list)  # candidate -> "<job> (<status>)" for every open application
     for row in current:
         if dispositions[row.line] != "closed":
-            open_jobs[_candidate(row)].append(row)
+            open_jobs[candidate_key(row)].append(row)
     items = [
         StuckItem(row, days, reason, action, tuple(sorted(
             f"{_job(other)} ({other.status or 'no status'})"
-            for other in open_jobs[_candidate(row)] if other.line != row.line
+            for other in open_jobs[candidate_key(row)] if other.line != row.line
         )))
         for row, days, reason, action in stuck
     ]
@@ -132,11 +132,11 @@ def _fill_managers(rows: list[Row]) -> tuple[list[Row], set[int]]:
     named: dict[tuple, dict[str, str]] = defaultdict(dict)  # (candidate, job) -> {manager key: manager}
     for row in rows:
         if row.hiring_manager:
-            named[(_candidate(row), text_key(row.job_title))].setdefault(
+            named[(candidate_key(row), text_key(row.job_title))].setdefault(
                 text_key(row.hiring_manager), row.hiring_manager)
     filled, out = set(), []
     for row in rows:
-        managers = named.get((_candidate(row), text_key(row.job_title)), {})
+        managers = named.get((candidate_key(row), text_key(row.job_title)), {})
         if not row.hiring_manager and len(managers) == 1:
             row = dataclasses.replace(row, hiring_manager=next(iter(managers.values())))
             filled.add(row.line)
@@ -150,7 +150,7 @@ def _pick_current(
     """One row per application: the latest status date wins, then the later line in the file."""
     applications: dict[tuple, list[Row]] = defaultdict(list)
     for row in rows:
-        applications[(_candidate(row), text_key(row.job_title), text_key(row.hiring_manager))].append(row)
+        applications[(candidate_key(row), text_key(row.job_title), text_key(row.hiring_manager))].append(row)
     current = []
     for group in applications.values():
         kept = max(group, key=lambda r: (r.status_date is not None, r.status_date or date.min, r.line))
@@ -223,7 +223,8 @@ def _evaluate(
         }
     if row.status_date is None:
         if stage.get("flag_without_date"):
-            return "stuck", (row, None, stage["reason"] + " (status date missing)", stage["action"])
+            why = f"status date unreadable: {row.raw_date}" if row.raw_date else "status date missing"
+            return "stuck", (row, None, f"{stage['reason']} ({why})", stage["action"])
         return "no_date", None
     if row.status_date > as_of:
         return "future_date", None
@@ -259,7 +260,8 @@ def _group(items: list[StuckItem]) -> dict[str, list[StuckItem]]:
     }
 
 
-def _candidate(row: Row) -> str:
+def candidate_key(row: Row) -> str:
+    """Who a row is about: the email, or the name when there is no email."""
     return text_key(row.email) or text_key(row.name)
 
 

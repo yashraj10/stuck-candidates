@@ -13,6 +13,8 @@ from typing import Optional
 FIELDS = ("name", "email", "job_title", "hiring_manager", "status", "status_date", "score")
 MIN_YEAR = 2000  # an earlier year is a typo (e.g. 11/20/0026), not a real status date
 CLOCK_TIME = re.compile(r"[\sT]\d{1,2}:\d\d")  # " 14:32", "T14:32", " 2:32"
+SLASH_DATE = re.compile(r"\s*(\d{1,2})/(\d{1,2})/\d")  # 11/25/2026 or 25/11/2026: the first two numbers
+SKIP_CODES = frozenset({"blank_row", "no_identity", "repeated_header"})  # issues for rows that were left out
 
 
 @dataclass(frozen=True)
@@ -53,10 +55,16 @@ def read_export(path, config: dict) -> tuple[list[Row], list[Issue]]:
     positions, header_issues = _match_headers(headers, config, labels)
     issues.extend(header_issues)
 
-    formats = config["date_formats"]
+    formats, order_issues = _slash_date_order(records, header_line, positions.get("status_date"),
+                                              config["date_formats"])
+    issues.extend(order_issues)
+    header_key = _row_key(headers)
     rows: list[Row] = []
     for line, fields in records:
         if line <= header_line:
+            continue
+        if _row_key(fields) == header_key:
+            issues.append(Issue(line, "repeated_header", f"Row {line} repeats the column headings, so it was skipped."))
             continue
         row, row_issues = _clean_row(line, fields, positions, len(headers), formats)
         issues.extend(row_issues)
@@ -152,6 +160,51 @@ def _is_blank(fields: list[str]) -> bool:
 
 def _normalise(header: str) -> str:
     return re.sub(r"[\s_-]", "", header.lower())
+
+
+def _row_key(fields: list[str]) -> list[str]:
+    """How a row is compared with the header row: spacing, case and trailing blank values ignored."""
+    values = [_normalise(f) for f in fields]
+    while values and not values[-1]:
+        values.pop()
+    return values
+
+
+def _slash_date_order(
+    records: list[tuple[int, list[str]]], header_line: int, column: Optional[int], formats: list[str]
+) -> tuple[list[str], list[Issue]]:
+    """Decide once per file whether slash dates are month/day or day/month.
+
+    Month first unless some date can only be day first (25/11/2026) and none can only be
+    month first (11/25/2026); then every %m/%d format is read as %d/%m instead.
+    """
+    only = {}  # "day" or "month" -> (row, date text) of the first date that can only be read that way
+    for line, fields in records:
+        if column is None or line <= header_line or column >= len(fields):
+            continue
+        match = SLASH_DATE.match(fields[column])
+        if match:
+            first, second = int(match[1]), int(match[2])
+            if first > 12 >= second:
+                only.setdefault("day", (line, fields[column].strip()))
+            elif second > 12 >= first:
+                only.setdefault("month", (line, fields[column].strip()))
+    if "day" in only and "month" not in only:
+        line, text = only["day"]
+        return [f.replace("%m/%d", "%d/%m") for f in formats], [Issue(
+            None, "date_order",
+            f"The date {text} on row {line} can only be day/month/year, so every date written with "
+            "slashes in this file was read as day/month/year.",
+        )]
+    if "day" in only:
+        (m_line, m_text), (d_line, d_text) = only["month"], only["day"]
+        return formats, [Issue(
+            None, "date_order",
+            f"Dates written with slashes are mixed: {m_text} on row {m_line} can only be month/day/year, but "
+            f"{d_text} on row {d_line} can only be day/month/year. They were read as month/day/year, "
+            "so dates such as 05/11/2026 may be wrong; please check them.",
+        )]
+    return formats, []
 
 
 def _match_headers(headers: list[str], config: dict, labels: dict) -> tuple[dict, list[Issue]]:

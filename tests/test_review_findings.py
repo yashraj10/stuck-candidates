@@ -4,15 +4,18 @@ Each class names the finding it covers. The repro files were copied into tests/f
 """
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
 from stuck_candidates.config import load_config
 from stuck_candidates.reader import read_export
 from tests.pipeline_check import Run
+from tests.test_end_to_end import plain_body
 from tests.test_messy_input import PipelineTestCase
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -193,6 +196,102 @@ class Finding6ClosedStatusesTest(PipelineTestCase):
         closed = {s["status"] for s in CONFIG["stages"] if s.get("closed")}
         self.assertEqual(closed, {"Rejected", "Hired", "Withdrawn", "Offer Accepted", "Offer Declined"})
 
+
+
+# ---------- commit 2: wrong or misleading numbers and wording ----------
+
+class Finding5DayFirstDatesTest(TempDirMixin, PipelineTestCase):
+    """Finding 5: the order of slash dates is decided once per file."""
+
+    def test_a_day_first_only_date_makes_the_file_day_first(self):
+        run = self.run_fixture("day_first_dates.csv", "date_order")
+        self.assertEqual([r.status_date for r in run.rows], [date(2026, 11, 25), date(2026, 11, 5), date(2026, 11, 28)])
+        self.assertNotIn("bad_date", run.codes)
+        (order,) = issues_of(run, "date_order")
+        self.assertIsNone(order.line)
+        self.assertIn("row 2", order.message)
+
+    def test_both_kinds_stay_month_first_with_a_warning(self):
+        path = self.write_csv(HEADER + "Ann Bell,ann@example.com,Plumber,Dana Wu,Offer Sent,11/18/2026,\n"
+                                       "Bo Chan,bo@example.com,Plumber,Dana Wu,Offer Sent,25/11/2026,\n"
+                                       "Cy Dunn,cy@example.com,Plumber,Dana Wu,Offer Sent,05/11/2026,\n")
+        run = self.run_file(path)
+        self.assertEqual([r.status_date for r in run.rows], [date(2026, 11, 18), None, date(2026, 5, 11)])
+        self.assertEqual([i.line for i in issues_of(run, "bad_date")], [3])
+        (order,) = issues_of(run, "date_order")
+        self.assertIn("05/11/2026 may be wrong", order.message)
+
+    def test_month_first_files_have_no_warning(self):
+        for path in (SAMPLE, FIXTURES / "kitchen_sink.csv", FIXTURES / "dates.csv"):
+            with self.subTest(path.name):
+                self.assertNotIn("date_order", {i.code for i in read_export(path, CONFIG)[1]})
+
+
+class S2RepeatedHeaderTest(PipelineTestCase):
+    """S2: a row that repeats the headings is skipped, not read as a candidate."""
+
+    def test_repeated_header_row_is_skipped_and_reported(self):
+        run = self.run_fixture("repeated_header.csv", "repeated_header")
+        self.assertEqual(len(run.rows), 47)
+        (repeat,) = issues_of(run, "repeated_header")
+        self.assertEqual((repeat.line, repeat.message), (21, "Row 21 repeats the column headings, so it was skipped."))
+        self.assertNotIn("unknown_status", run.codes)
+        self.assertIn("<p>48 rows in the file:</p>", run.summary)
+
+
+class Finding7UnreadableDateTest(PipelineTestCase):
+    """Finding 7: a date that is there but unreadable is not called missing."""
+
+    def test_unreadable_date_is_quoted(self):
+        run = self.run_fixture("unreadable_date.csv", "bad_date")
+        (item,) = run.result.by_manager["Dana Wu"]
+        self.assertTrue(item.reason.endswith("(status date unreadable: 31/11/2026)"), item.reason)
+        draft = run.drafts["email-dana-wu.eml"]
+        self.assertIn("Waiting: status date unreadable: 31/11/2026", draft)
+        self.assertNotIn("date missing", draft + run.summary)
+        result = run_cli(str(FIXTURES / "unreadable_date.csv"), "--as-of", "2026-11-30",
+                         "--out", str(Path(tempfile.mkdtemp()) / "out"))
+        self.assertIn("| status date unreadable: 31/11/2026 |", result.stdout)
+
+
+class Finding8PeopleAndApplicationsTest(TempDirMixin, unittest.TestCase):
+    """Finding 8: the draft counts people and applications truthfully."""
+
+    def test_mike_torres_has_five_applications_from_four_people(self):
+        out = self.tmp_dir()
+        run_cli(str(SAMPLE), "--as-of", "2026-11-30", "--out", str(out))
+        msg, plain = plain_body(out / "email-mike-torres.eml")
+        self.assertEqual(msg["Subject"], "Stuck candidates: 5 applications from 4 candidates need your attention "
+                                         "(as of 30 Nov 2026)")
+        self.assertIn("5 applications from 4 of your candidates have been waiting", plain)
+        msg, plain = plain_body(out / "email-dana-wu.eml")
+        self.assertEqual(msg["Subject"], "Stuck candidates: 13 need your attention (as of 30 Nov 2026)")
+        self.assertIn("13 of your candidates have been waiting", plain)
+
+
+class Finding9TotalsFromEveryRowTest(TempDirMixin, PipelineTestCase):
+    """Finding 9: totals start from every data row in the file, skipped rows included."""
+
+    def test_kitchen_sink_says_29_rows(self):
+        run = self.run_fixture("kitchen_sink.csv")
+        totals = run.summary.split("<h2>Totals</h2>")[1].split("<h2>")[0]
+        self.assertIn("<p>29 rows in the file:</p>", totals)
+        self.assertIn("<li>Skipped (empty, no name or email, or a repeat of the headings): 2</li>", totals)
+        self.assertEqual(sum(int(n) for n in re.findall(r": (\d+)</li>", totals)), 29)
+        result = run_cli(str(FIXTURES / "kitchen_sink.csv"), "--as-of", "2026-11-30", "--out", str(self.tmp_dir()))
+        self.assertIn("  Rows in the file:     29\n", result.stdout)
+        self.assertIn("  Skipped (empty, no name or email, or a repeat of the headings): 2\n", result.stdout)
+
+
+class Finding14NoJobIdTest(TempDirMixin, unittest.TestCase):
+    """Finding 14: the page says two openings with the same title and manager are treated as one."""
+
+    def test_rules_section_says_so(self):
+        out = self.tmp_dir()
+        run_cli(str(SAMPLE), "--as-of", "2026-11-30", "--out", str(out))
+        rules = (out / "summary.html").read_text(encoding="utf-8").split("<h2>How 'stuck' is decided</h2>")[1]
+        self.assertIn("The export has no job ID, so two openings with the same title and hiring manager "
+                      "are treated as one.", rules)
 
 if __name__ == "__main__":
     unittest.main()

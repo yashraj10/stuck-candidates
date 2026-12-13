@@ -41,6 +41,10 @@ OUTCOME_WORDS = {
 }
 
 
+# Rows the reader left out (see reader.SKIP_CODES), as shown in the totals.
+SKIPPED_LABEL = "Skipped (empty, no name or email, or a repeat of the headings)"
+
+
 def outcome_label(disposition: str) -> str:
     """The plain words for a disposition, with a capital first letter, for use as a label."""
     words = OUTCOME_WORDS.get(disposition, disposition.replace("_", " "))

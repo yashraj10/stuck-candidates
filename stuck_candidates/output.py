@@ -14,9 +14,9 @@ from pathlib import Path
 from typing import Optional
 
 from .config import text_key
-from .models import DISPOSITIONS, Result, StuckItem, outcome_label
-from .reader import Issue, Row
-from .rules import DEFAULT_ACTION
+from .models import DISPOSITIONS, SKIPPED_LABEL, Result, StuckItem, outcome_label
+from .reader import SKIP_CODES, Issue, Row
+from .rules import DEFAULT_ACTION, candidate_key
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 EML_POLICY = email.policy.default.clone(linesep="\r\n")  # .eml files use CRLF line endings
@@ -30,7 +30,9 @@ ISSUE_HEADINGS = {
     "missing_column": "Columns missing from the file (left blank)",
     "unknown_column": "Columns the tool does not know (ignored)",
     "unclosed_quote": "Rows with an unmatched quotation mark",
+    "date_order": "Order of day and month in dates",
     "blank_row": "Empty rows (skipped)",
+    "repeated_header": "Rows that repeat the column headings (skipped)",
     "no_identity": "Rows with no name or email (skipped)",
     "extra_fields": "Rows with more values than columns (extra values ignored)",
     "bad_email": "Emails that are not email addresses (left blank)",
@@ -127,14 +129,16 @@ def _draft(
         msg["To"] = to
     if sender:
         msg["From"] = sender
-    n = len(items)
-    msg["Subject"] = f"Stuck candidates: {n} {'needs' if n == 1 else 'need'} your attention (as of {_day(as_of)})"
+    n, people = len(items), len({candidate_key(i.row) for i in items})
+    count = str(n) if people == n else f"{n} applications from {_count(people, 'candidate')}"
+    msg["Subject"] = f"Stuck candidates: {count} {'needs' if n == 1 else 'need'} your attention (as of {_day(as_of)})"
     msg["X-Unsent"] = "1"
     msg[DRAFT_HEADER] = "draft"
 
     name = _one_line(manager)
+    who = f"{n} of your candidates" if people == n else f"{n} applications from {people} of your candidates"
     opening = (
-        f"{n} of your candidates {'has' if n == 1 else 'have'} been waiting longer than they should "
+        f"{who} {'has' if n == 1 else 'have'} been waiting longer than they should "
         f"as of {_day(as_of)}. The longest wait is first."
     )
     closing = "Please update their status in Discovered once you have acted. Thank you."
@@ -160,7 +164,7 @@ def _plain_item(item: StuckItem) -> list[str]:
     who = _one_line(row.name or row.email)
     lines = [f"- {who}" + (f" <{_one_line(row.email)}>" if row.name and row.email else "")]
     lines.append(f"  Why: {_one_line(item.reason)}")
-    lines.append(f"  Waiting: {_waiting(item.days)}")
+    lines.append(f"  Waiting: {_one_line(waiting(item))}")
     lines.append(f"  Next step: {_one_line(item.action)}")
     if row.score is not None:
         lines.append(f"  Assessment score: {row.score}")
@@ -197,7 +201,8 @@ def _summary(
         _to_do_html(len(drafts), len(unassigned), len(issues), out_dir),
     ]
     counts = _disposition_counts(result, rows)
-    parts += ["<h2>Totals</h2>", _totals_html(len(rows), counts)]
+    skipped = sum(1 for i in reader_issues if i.code in SKIP_CODES)
+    parts += ["<h2>Totals</h2>", _totals_html(len(rows), skipped, counts)]
     if counts.get(NO_DECISION):
         parts.append(
             f'<p class="warn">{counts[NO_DECISION]} rows were given no decision by the tool. '
@@ -269,8 +274,12 @@ def _ordered(dispositions) -> list[str]:
     return sorted(dispositions, key=lambda d: DISPOSITIONS.index(d) if d in DISPOSITIONS else len(DISPOSITIONS))
 
 
-def _totals_html(n_rows: int, counts: dict[str, int]) -> str:
+def _totals_html(n_rows: int, skipped: int, counts: dict[str, int]) -> str:
+    """Every data row in the file: the rows read, by outcome, then the rows skipped."""
     shown = "".join(f"<li>{escape(outcome_label(d))}: {counts[d]}</li>" for d in _ordered(counts) if counts[d])
+    if skipped:
+        shown += f"<li>{escape(SKIPPED_LABEL)}: {skipped}</li>"
+    n_rows += skipped
     head = f"<p>{n_rows} {'row' if n_rows == 1 else 'rows'} in the file{':' if shown else '.'}</p>"
     return head + (f"<ul>{shown}</ul>" if shown else "")
 
@@ -368,7 +377,8 @@ def _rules_html(config: dict) -> str:
     return (
         "<h2>How 'stuck' is decided</h2>"
         "<p>A candidate is stuck when they have been at the same status for at least the time below, "
-        "counted from the status date to the as-of date.</p>"
+        "counted from the status date to the as-of date. The export has no job ID, so two openings with the "
+        "same title and hiring manager are treated as one.</p>"
         "<table><tr><th>Status</th><th>Stuck after waiting</th><th>Next step</th></tr>"
         f"{body}</table>"
         '<p class="muted">These rules come from the settings file (config/default.json unless another '
@@ -386,7 +396,7 @@ def _items_table(items: list[StuckItem], show_job: bool) -> str:
         row = item.row
         cells = [row.job_title or "No job title"] if show_job else []
         cells += [
-            row.name or row.email, row.email, item.reason, _waiting(item.days), item.action,
+            row.name or row.email, row.email, item.reason, waiting(item), item.action,
             "" if row.score is None else str(row.score), ", ".join(item.also_applying),
         ]
         body.append("<tr>" + "".join(f"<td>{escape(c)}</td>" for c in cells) + "</tr>")
@@ -455,10 +465,11 @@ def _count(n: int, noun: str) -> str:
     return f"{n} {noun}{'' if n == 1 else 's'}"
 
 
-def _waiting(days: Optional[int]) -> str:
-    if days is None:
-        return "date missing"
-    return f"{days} {'day' if days == 1 else 'days'}"
+def waiting(item: StuckItem) -> str:
+    """How long the candidate has waited, or why that is not known."""
+    if item.days is None:
+        return f"status date unreadable: {item.row.raw_date}" if item.row.raw_date else "date missing"
+    return _count(item.days, "day")
 
 
 def _day(day: date) -> str:
