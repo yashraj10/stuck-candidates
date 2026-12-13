@@ -30,6 +30,11 @@ class PipelineTestCase(unittest.TestCase):
         return run
 
 
+def drafts_from(run, file_name):
+    """The drafts with the file's name (in "This list was made from ...") left out, to compare two files' drafts."""
+    return {name: body.replace(file_name, "FILE") for name, body in run.drafts.items()}
+
+
 class NoHiringManagerTest(PipelineTestCase):
     def test_blank_manager_goes_on_unassigned_list(self):
         run = self.run_fixture("messy_rows.csv", "blank_manager")
@@ -42,8 +47,8 @@ class NoStatusDateTest(PipelineTestCase):
         run = self.run_fixture("no_status_date.csv", "blank_date", "bad_date")
         self.assertEqual(run.result.dispositions, {2: "stuck", 3: "stuck", 4: "no_date", 5: "stuck"})
         draft = run.drafts["email-jo-park.eml"]
-        self.assertEqual(draft.count("Waiting: date missing"), 1)  # Ada Park: no date at all
-        self.assertEqual(draft.count("Waiting: status date unreadable: soon"), 1)  # Bo Lind
+        self.assertEqual(draft.count("Waiting: No date (date missing)"), 1)  # Ada Park: no date at all
+        self.assertEqual(draft.count("Waiting: No date (status date unreadable: soon)"), 1)  # Bo Lind
         self.assertIn('<h2 class="gh">No status date<span class="n">1</span>', run.summary)
 
 
@@ -95,7 +100,7 @@ class ColumnOrderTest(PipelineTestCase):
         ordered = self.run_fixture("ordered.csv")
         reordered = self.run_fixture("reordered.csv")
         self.assertEqual(reordered.result.dispositions, ordered.result.dispositions)
-        self.assertEqual(reordered.drafts, ordered.drafts)
+        self.assertEqual(drafts_from(reordered, "reordered.csv"), drafts_from(ordered, "ordered.csv"))
         self.assertEqual(set(ordered.drafts), {"email-jo-park.eml", "email-sue-ho.eml"})
 
 
@@ -104,7 +109,7 @@ class UnknownColumnTest(PipelineTestCase):
         ordered = self.run_fixture("ordered.csv")
         run = self.run_fixture("unknown_column.csv", "unknown_column")
         self.assertIn("Recruiter Notes", run.summary)
-        self.assertEqual(run.drafts, ordered.drafts)
+        self.assertEqual(drafts_from(run, "unknown_column.csv"), drafts_from(ordered, "ordered.csv"))
         self.assertFalse(any("call back" in body for body in run.drafts.values()))
 
 

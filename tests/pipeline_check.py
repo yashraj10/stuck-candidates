@@ -95,7 +95,8 @@ def assert_listed(test, path: Path, run: Run) -> None:
         )
         test.assertEqual(Counter(line for line in plain.splitlines() if line.startswith("- ")), lines,
                          f"{path.name}: {manager}'s plain-text draft")
-        test.assertEqual(Counter(re.findall(r"<tr><td>([^<]*)</td>", html)), cells, f"{path.name}: {manager}'s HTML draft")
+        test.assertEqual(Counter(re.findall(r'<tr><td style="[^"]*"><b>([^<]*)</b>', html)), cells,
+                         f"{path.name}: {manager}'s HTML draft")
 
 
 LIST_ROW = re.compile(r'<tbody class="c [^"]*" data-id="(\d+)" data-mgr="([^"]*)".*?<span class="nm" title="[^"]*">([^<]*)</span>')

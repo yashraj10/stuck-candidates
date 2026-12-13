@@ -88,17 +88,11 @@ CHANGED_MARK = '<span class="chg" hidden>Changed</span>'  # on a Rules row the s
 SETTINGS_FILE = "stuck-settings.json"  # the name the Rules screen saves a settings file under; also in SUMMARY_SCRIPT
 FALLBACK_MIN_DAYS = 8  # only hand-made settings in tests lack default_min_days; load_config requires it
 
-# Plain styling for the HTML part of each email draft.
-CSS = """
-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-       max-width: 1100px; margin: 2em auto; padding: 0 1em; color: #222; line-height: 1.4; }
-h1 { font-size: 1.6em; } h2 { margin-top: 2em; border-bottom: 1px solid #ccc; }
-table { border-collapse: collapse; width: 100%; margin: 0.5em 0 1.5em; }
-th, td { border: 1px solid #bbb; padding: 0.35em 0.5em; text-align: left; vertical-align: top; }
-th { background: #f0f0f0; }
-.warn { color: #a40000; font-weight: bold; }
-.muted { color: #666; }
-"""
+# Each manager's list as email-safe HTML: tables and inline styles only, readable with every style stripped.
+EMAIL_FONT = "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif"
+EMAIL_INK, EMAIL_SOFT, EMAIL_LINE, EMAIL_HEAD = "#1d2b2e", "#5d6b6f", "#d5e3e2", "#0F3833"
+BAND_COLOURS = {"b3": "#b3261e", "b2": "#b4500b", "b1": "#8a6100", "none": EMAIL_SOFT}  # the page's --b3/--b2/--b1
+EMAIL_COLUMNS = ("Candidate", "Job", "Waiting", "Why", "Next step")
 
 
 def write_outputs(
@@ -125,7 +119,7 @@ def write_outputs(
             slugs.add(old.name[len("email-"):-len(".eml")])
 
     eml_paths, links = [], {}
-    for manager, data in drafts_for(result, config):
+    for manager, data in drafts_for(result, config, source_name):
         path = out / f"email-{_unique_slug(manager, slugs)}.eml"
         path.write_bytes(data)
         eml_paths.append(path)
@@ -136,7 +130,7 @@ def write_outputs(
 
 # ---------- email drafts ----------
 
-def drafts_for(result: Result, config: dict) -> list[tuple[str, bytes]]:
+def drafts_for(result: Result, config: dict, source_name: str = "the export") -> list[tuple[str, bytes]]:
     """(hiring manager, .eml bytes) for each named manager with a stuck candidate, in the order of the result."""
     addresses = _manager_addresses(config)
     sender_text = config.get("office_manager_email", "")
@@ -147,7 +141,8 @@ def drafts_for(result: Result, config: dict) -> list[tuple[str, bytes]]:
             continue
         raw_address = addresses.get(_key(manager), "")
         to = _address(manager, raw_address) if raw_address else None
-        drafts.append((manager, _draft(manager, items, result.as_of, to, sender).as_bytes(policy=EML_POLICY)))
+        draft = _draft(manager, items, result.as_of, to, sender, config, source_name)
+        drafts.append((manager, draft.as_bytes(policy=EML_POLICY)))
     return drafts
 
 
@@ -162,24 +157,23 @@ def _address_problem(manager: str, config: dict) -> str:
 
 
 def _draft(
-    manager: str, items: list[StuckItem], as_of: date, to: Optional[Address], sender: Optional[Address]
+    manager: str, items: list[StuckItem], as_of: date, to: Optional[Address], sender: Optional[Address],
+    config: dict, source_name: str,
 ) -> EmailMessage:
     msg = EmailMessage()
     if to:
         msg["To"] = to
     if sender:
         msg["From"] = sender
-    subject, name, opening, closing = _wording(manager, items, as_of)
+    subject = _wording(manager, items, as_of)[0]
     msg["Subject"] = subject
     msg["X-Unsent"] = "1"
     msg[DRAFT_HEADER] = "draft"
-    msg.set_content(_plain_body(name, opening, closing, items))
-
-    parts = [f"<p>Hello {escape(name)},</p>", f"<p>{escape(opening)}</p>"]
-    for job, job_items in _by_job(items):
-        parts += [f"<h3>{escape(job)}</h3>", _items_table(job_items, show_job=False)]
-    parts.append(f"<p>{escape(closing)}</p>")
-    msg.add_alternative(_page(msg["Subject"], "\n".join(parts)), subtype="html")
+    msg.set_content(_plain_body(manager, items, as_of, config, source_name))
+    fragment = manager_list_html(manager, items, as_of, config, source_name)
+    msg.add_alternative(
+        f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>{escape(subject)}</title></head>'
+        f'<body style="margin:0;padding:16px;background:#ffffff">\n{fragment}\n</body></html>\n', subtype="html")
     return msg
 
 
@@ -197,14 +191,14 @@ def _wording(manager: str, items: list[StuckItem], as_of: date) -> tuple[str, st
     return subject, _one_line(manager), opening, closing
 
 
-def _plain_body(name: str, opening: str, closing: str, items: list[StuckItem]) -> str:
-    """The plain-text email: the draft's text part, and the text "Write in Gmail" copies."""
+def _plain_body(manager: str, items: list[StuckItem], as_of: date, config: dict, source_name: str) -> str:
+    """The plain-text email: the draft's text part, and the text "Write in Gmail" copies. The same candidates in the
+    same order as the table in manager_list_html, so the two never disagree."""
+    _, name, opening, closing = _wording(manager, items, as_of)
     lines = [f"Hello {name},", "", opening]
-    for job, job_items in _by_job(items):
-        lines += ["", job, "-" * len(job)]
-        for item in job_items:
-            lines += _plain_item(item)
-    lines += ["", closing, ""]
+    for item in _email_order(items):
+        lines += ["", *_plain_item(item, config)]
+    lines += ["", closing, _made_from(source_name, as_of), ""]
     return "\n".join(lines)
 
 
@@ -218,31 +212,76 @@ def _gmail_link(manager: str, items: list[StuckItem], as_of: date, config: dict)
     return f"{GMAIL_COMPOSE}?{query}&su={quote(_wording(manager, items, as_of)[0], safe='')}"
 
 
-def _plain_item(item: StuckItem) -> list[str]:
+def _plain_item(item: StuckItem, config: dict) -> list[str]:
     row = item.row
     who = _one_line(row.name or row.email)
-    lines = [f"- {who}" + (f" <{_one_line(row.email)}>" if row.name and row.email else "")]
-    lines.append(f"  Why: {_one_line(item.reason)}")
-    lines.append(f"  Waiting: {_one_line(waiting(item))}")
-    lines.append(f"  Next step: {_one_line(item.action)}")
-    if row.score is not None:
-        lines.append(f"  Assessment score: {row.score}")
+    days, word = _waiting_words(item, config)
+    lines = [f"- {who}" + (f" <{_one_line(row.email)}>" if row.name and row.email else ""),
+             f"  Job: {_one_line(row.job_title) or 'No job title'}",
+             f"  Waiting: {days} ({word})",
+             f"  Why: {_one_line(item.reason)}",
+             f"  Next step: {_one_line(item.action)}"]
     if item.also_applying:
         lines.append(f"  Also applying for: {_one_line(', '.join(item.also_applying))}")
     return lines
 
 
-def _by_job(items: list[StuckItem]) -> list[tuple[str, list[StuckItem]]]:
-    """Group by job title, keeping the order inside each group.
+def manager_list_html(manager: str, items: list[StuckItem], as_of: date, config: dict, source_name: str) -> str:
+    """One manager's list as email-safe HTML: the greeting, one table with a row per stuck candidate (longest wait
+    first, no date last), and where the list came from. Used as the draft's HTML body, the formatted text "Write in
+    Gmail" copies and the downloadable page. Tables and inline styles only: no classes, links, images or styles
+    block, and every value from the file is escaped. With every style stripped it still reads as a table."""
+    _, name, opening, closing = _wording(manager, items, as_of)
+    cell = f"padding:10px 12px;border-bottom:1px solid {EMAIL_LINE};text-align:left;vertical-align:top"
+    head = "".join(f'<th scope="col" style="{cell};background:{EMAIL_HEAD};color:#ffffff;font-weight:600">{h}</th>'
+                   for h in EMAIL_COLUMNS)
+    body = "".join(_email_row(item, config, cell) for item in _email_order(items))
+    para = "margin:0 0 14px"
+    return (
+        f'<div style="max-width:680px;font-family:{EMAIL_FONT};font-size:14px;line-height:1.45;color:{EMAIL_INK};'
+        f'background:#ffffff"><p style="{para}">Hello {escape(name)},</p><p style="{para}">{escape(opening)}</p>'
+        '<table cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:680px;border-collapse:'
+        f'collapse;margin:0 0 16px"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>'
+        f'<p style="{para}">{escape(closing)}</p>'
+        f'<p style="margin:0;color:{EMAIL_SOFT};font-size:12px">{escape(_made_from(source_name, as_of))}</p></div>'
+    )
 
-    Groups go by their longest-waiting candidate, so the worst case is at the top;
-    a group whose candidates all have no date goes last. Ties keep first appearance.
-    """
-    groups: dict[str, list[StuckItem]] = {}
-    for item in items:
-        groups.setdefault(_one_line(item.row.job_title) or "No job title", []).append(item)
-    known = {job: [i.days for i in group if i.days is not None] for job, group in groups.items()}
-    return sorted(groups.items(), key=lambda g: (not known[g[0]], -max(known[g[0]], default=0)))
+
+def _email_row(item: StuckItem, config: dict, cell: str) -> str:
+    row = item.row
+    small = f"color:{EMAIL_SOFT};font-size:12px"
+    who = [f"<b>{escape(_one_line(row.name or row.email))}</b>"]
+    if row.name and row.email:
+        who.append(f'<span style="{small}">{escape(_one_line(row.email))}</span>')
+    if item.also_applying:
+        who.append(f'<span style="{small}">Also applying for: {escape(_one_line(", ".join(item.also_applying)))}'
+                   "</span>")
+    days, word = _waiting_words(item, config)
+    colour = BAND_COLOURS[_band(item.days, config)]
+    cells = (
+        "<br>".join(who),
+        escape(_one_line(row.job_title) or "No job title"),
+        f'<b>{escape(days)}</b><br><span style="color:{colour};font-size:12px;font-weight:600">{escape(word)}</span>',
+        escape(_one_line(item.reason)),
+        escape(_one_line(item.action)),
+    )
+    return "<tr>" + "".join(f'<td style="{cell}">{c}</td>' for c in cells) + "</tr>"
+
+
+def _email_order(items: list[StuckItem]) -> list[StuckItem]:
+    """Longest wait first across every job, no date last; ties keep the order they came in."""
+    return sorted(items, key=lambda i: (i.days is None, -(i.days or 0)))
+
+
+def _waiting_words(item: StuckItem, config: dict) -> tuple[str, str]:
+    """("41 days", "Very late"), or ("No date", why) when the wait cannot be worked out."""
+    if item.days is None:
+        return "No date", waiting(item)
+    return waiting(item), SEVERITY[_band(item.days, config)]
+
+
+def _made_from(source_name: str, as_of: date) -> str:
+    return f"This list was made from {_one_line(source_name)} on {_day(as_of)}."
 
 
 # ---------- summary page ----------
@@ -271,7 +310,7 @@ def render_summary(
         stuck = [
             _stuck_head(len(items), config),
             _numbers_html(items, result, config),
-            _drafts_html(result, config, draft_links),
+            _drafts_html(result, config, draft_links, source_name),
             _controls_html(items, result),
             _no_manager_lede(result, rows),
             _list_html(items if list_limit is None else items[:list_limit], config),
@@ -384,7 +423,7 @@ def _numbers_html(items: list[StuckItem], result: Result, config: dict) -> str:
     ) + "</ul>"
 
 
-def _drafts_html(result: Result, config: dict, draft_links: dict[str, str]) -> str:
+def _drafts_html(result: Result, config: dict, draft_links: dict[str, str], source_name: str) -> str:
     """One entry per hiring manager with a draft: name, count, any address problem, "Download draft" and
     "Write in Gmail" (with the email text in a hidden box for the script to copy)."""
     parts = ['<div class="drafts"><span class="h">Drafts to send</span>']
@@ -404,7 +443,8 @@ def _drafts_html(result: Result, config: dict, draft_links: dict[str, str]) -> s
         parts.append(
             f'<span class="d"><span class="nm">{name}</span><span class="ct">{escape(count)}</span>'
             + (f'<span class="warn">{escape(problem)}</span>' if problem else "")
-            + (_draft_buttons(manager, items, result.as_of, config, href, save_as, f"gm{n_manager}") if href
+            + (_draft_buttons(manager, items, result.as_of, config, href, save_as, f"gm{n_manager}", source_name)
+               if href
                else '<span class="ct">Draft not included</span>')
             + f'<details class="more"><summary aria-label="More for {name}">&#8943;</summary><div class="menu">'
             f'<button type="button" class="copym" data-m="{name}">Copy {name}\'s list as text</button>'
@@ -416,10 +456,9 @@ def _drafts_html(result: Result, config: dict, draft_links: dict[str, str]) -> s
 
 
 def _draft_buttons(manager: str, items: list[StuckItem], as_of: date, config: dict, href: str, save_as: str,
-                   box: str) -> str:
+                   box: str, source_name: str) -> str:
     """"Download draft" (the one orange button), then "Write in Gmail", hidden until the script shows it. Its click
     copies the email text (kept in a hidden text box) and opens the box `box`: how to paste it, and "Open Gmail"."""
-    subject, name, opening, closing = _wording(manager, items, as_of)
     link = _gmail_link(manager, items, as_of, config)
     copied = GMAIL_COPIED.format(name=manager) + ("" if "&to=" in link else GMAIL_NO_ADDRESS)
     failed = GMAIL_FAILED + ("" if "&to=" in link else GMAIL_NO_ADDRESS)
@@ -430,7 +469,7 @@ def _draft_buttons(manager: str, items: list[StuckItem], as_of: date, config: di
         f'<span class="gmok" id="{box}ok">{escape(copied)}</span>'
         f'<span class="gmfail" id="{box}fail" hidden>{escape(failed)}</span>'
         f'<textarea class="gmtext" readonly hidden aria-label="Email text for {escape(manager)}">'
-        f'{escape(_plain_body(name, opening, closing, items).rstrip(chr(10)))}</textarea>'
+        f'{escape(_plain_body(manager, items, as_of, config, source_name).rstrip(chr(10)))}</textarea>'
         f'<a class="btn t gmopen" href="{escape(link)}" target="_blank" rel="noopener noreferrer">Open Gmail</a>'
         '<button type="button" class="gmx" aria-label="Close">&times;</button></span>'
     )
@@ -797,29 +836,6 @@ def _summary_page(title: str, body: str) -> str:
 
 
 # ---------- shared pieces ----------
-
-def _items_table(items: list[StuckItem], show_job: bool) -> str:
-    head = ["Job"] if show_job else []
-    head += ["Candidate", "Email", "Why", "Waiting", "Next step", "Score", "Also applying for"]
-    body = []
-    for item in items:
-        row = item.row
-        cells = [row.job_title or "No job title"] if show_job else []
-        cells += [
-            row.name or row.email, row.email, item.reason, waiting(item), item.action,
-            "" if row.score is None else str(row.score), ", ".join(item.also_applying),
-        ]
-        body.append("<tr>" + "".join(f"<td>{escape(c)}</td>" for c in cells) + "</tr>")
-    header = "".join(f"<th>{h}</th>" for h in head)
-    return f"<table><tr>{header}</tr>{''.join(body)}</table>"
-
-
-def _page(title: str, body: str) -> str:
-    return (
-        f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">{GENERATOR_META}'
-        f"<title>{escape(title)}</title><style>{CSS}</style></head>\n<body>\n{body}\n</body></html>\n"
-    )
-
 
 def _is_own_draft(path: Path) -> bool:
     """True when the file is a draft this tool wrote (it carries the X-Stuck-Candidates header)."""

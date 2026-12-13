@@ -116,18 +116,21 @@ class OutputTests(unittest.TestCase):
                         self.assertIn(text, part)
             self.assertNotIn("Omar Hale", plain)  # unassigned candidates go on the summary only
 
-    def test_email_groups_by_job_and_keeps_order(self):
+    # prompt 12b: the drafts were grouped by job, so "the longest wait is first" held only inside each job
+    def test_email_lists_the_longest_wait_first_across_jobs_with_the_job_on_each(self):
         result = make_result({"Dana Wu": [
             make_item(make_row(2, "First Person", "Dana Wu", job="Plumber"), days=30),
             make_item(make_row(3, "Second Person", "Dana Wu", job="Driver"), days=20),
             make_item(make_row(4, "Third Person", "Dana Wu", job="Plumber"), days=10),
         ]})
         self.run_outputs(result)
-        _, plain, _ = parse(self.out / "email-dana-wu.eml")
-        order = [plain.index(t) for t in ("Plumber", "First Person", "Third Person", "Driver", "Second Person")]
-        self.assertEqual(order, sorted(order))
+        _, plain, html = parse(self.out / "email-dana-wu.eml")
+        for part in (plain, html):
+            order = [part.index(t) for t in ("First Person", "Second Person", "Third Person")]
+            self.assertEqual(order, sorted(order))
+        self.assertIn("- Second Person <second.person@example.com>\n  Job: Driver\n", plain.replace("\r\n", "\n"))
 
-    def test_job_groups_ordered_by_longest_wait_undated_last(self):
+    def test_undated_candidates_come_last_and_there_are_no_job_headings(self):
         result = make_result({"Dana Wu": [
             make_item(make_row(2, "Undated Person", "Dana Wu", job="Welder"), days=None),
             make_item(make_row(3, "Short Wait", "Dana Wu", job="Plumber"), days=5),
@@ -136,10 +139,11 @@ class OutputTests(unittest.TestCase):
         ]})
         self.run_outputs(result)
         _, plain, html = parse(self.out / "email-dana-wu.eml")
-        for part, marker in ((plain, "\n{}\r\n---"), (html, "<h3>{}</h3>")):
-            order = [part.index(marker.format(job)) for job in ("Driver", "Plumber", "Welder")]
+        for part in (plain, html):
+            order = [part.index(t) for t in ("Long Wait", "Short Wait", "Undated Person", "Plumber Undated")]
             self.assertEqual(order, sorted(order))
-        self.assertLess(plain.index("Short Wait"), plain.index("Plumber Undated"))
+        self.assertNotIn("<h3>", html)
+        self.assertNotIn("---", plain)
 
     # 3
     def test_manager_without_address_gets_draft_without_to_and_summary_warns(self):
@@ -172,7 +176,7 @@ class OutputTests(unittest.TestCase):
             self.assertNotIn("1 days", part)
 
     # 5
-    def test_also_applying_and_score_only_when_present(self):
+    def test_also_applying_only_when_present_and_no_score(self):
         result = make_result({"Dana Wu": [
             make_item(make_row(2, "Ann Bell", "Dana Wu", score=87), also=["Driver (Interview Requested)"]),
             make_item(make_row(3, "Bo Chan", "Dana Wu")),
@@ -181,10 +185,10 @@ class OutputTests(unittest.TestCase):
         _, plain, html = parse(self.out / "email-dana-wu.eml")
         self.assertIn("Also applying for: Driver (Interview Requested)", plain)
         self.assertIn("Driver (Interview Requested)", html)
-        self.assertEqual(plain.count("Assessment score:"), 1)
-        self.assertIn("Assessment score: 87", plain)
         self.assertEqual(plain.count("Also applying for:"), 1)
-        self.assertIn("<td>87</td>", html)
+        self.assertEqual(html.count("Also applying for:"), 1)
+        # prompt 12b: the list has the brief's five columns; the score stays on the summary page
+        self.assertNotIn("87", plain + html)
 
     # 6
     def test_escaping_and_header_injection(self):
@@ -912,7 +916,7 @@ class GmailTests(OutputTests):
 
     def drafts(self, result, config=None):
         out = {}
-        for manager, data in drafts_for(result, config if config is not None else self.config):
+        for manager, data in drafts_for(result, config if config is not None else self.config, "export.csv"):
             msg = email.message_from_bytes(data, policy=email.policy.default)
             out[manager] = (msg["Subject"], msg.get_body(("plain",)).get_content().replace("\r\n", "\n"))
         return out

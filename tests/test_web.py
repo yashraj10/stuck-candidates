@@ -380,8 +380,10 @@ class WebFixesTest(unittest.TestCase):
 
     def test_post_to_the_root_paths_runs_the_check(self):
         """The host may pass on the rewrite's destination instead of /check, so a POST there is a check too."""
-        def same(page):  # each draft has a random MIME boundary, so compare with the draft links blanked out
-            return re.sub(r'data:message/rfc822;base64,[^"]*', "DRAFT", page.replace("root post.csv", "sample_export.csv"))
+        def same(page):  # each draft has a random MIME boundary and names the file, so compare with the draft links
+            # blanked out
+            return re.sub(r'data:message/rfc822;base64,[^"]*', "DRAFT",
+                          page.replace("root post.csv", "sample_export.csv"))
 
         expected = check(SAMPLE.read_bytes(), path="/check")
         for path in ("/", "/api", "/api/", "/api/index", "/api/index/"):

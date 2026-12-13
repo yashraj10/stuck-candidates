@@ -253,7 +253,7 @@ class Finding7UnreadableDateTest(PipelineTestCase):
         (item,) = run.result.by_manager["Dana Wu"]
         self.assertTrue(item.reason.endswith("(status date unreadable: 31/11/2026)"), item.reason)
         draft = run.drafts["email-dana-wu.eml"]
-        self.assertIn("Waiting: status date unreadable: 31/11/2026", draft)
+        self.assertIn("Waiting: No date (status date unreadable: 31/11/2026)", draft)
         self.assertNotIn("date missing", draft + run.summary)
         result = run_cli(str(FIXTURES / "unreadable_date.csv"), "--as-of", "2026-11-30",
                          "--out", str(Path(tempfile.mkdtemp()) / "out"))

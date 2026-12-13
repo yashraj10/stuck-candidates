@@ -220,7 +220,7 @@ def _check(environ: dict, start_response: Callable, config_path: Optional[str]) 
     applied = query.get("applied") == ["1"]
     before = query.get("before", [""])[0]  # how many were stuck before, sent by the Rules screen
     links = {manager: "data:message/rfc822;base64," + base64.b64encode(eml).decode("ascii")
-             for manager, eml in drafts_for(result, config)}
+             for manager, eml in drafts_for(result, config, name)}
     drafts_left_out = sum(len(link) for link in links.values()) > MAX_INLINE_DRAFT_BYTES
     if drafts_left_out:  # drafts go first, so the list keeps as many stuck candidates as possible
         links = {}
