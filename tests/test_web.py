@@ -418,11 +418,20 @@ class RulesOnTheWebTest(unittest.TestCase):
 
     def test_bad_rules_get_400_with_the_checkers_message(self):
         cases = {
-            "zero days": (stuck_after(0, "Offer Sent") | {"default_min_days": 0},
-                          "The Rules screen needs 'default_min_days' to be a whole number of days, 1 or more."),
+            "zero days": (stuck_after(0, "Offer Sent"),
+                          "The Rules screen has a problem with the 'Offer Sent' stage: 'min_days' must be a whole "
+                          "number of days from 1 to 365."),
+            "over a year": (stuck_after(366),
+                            "The Rules screen has a problem with the 'New candidate' stage: 'min_days' must be a whole "
+                            "number of days from 1 to 365."),
+            "general zero": (rules_of(load_config(None)) | {"default_min_days": 0},
+                             "The Rules screen needs 'default_min_days' to be a whole number of days from 1 to 365."),
+            "general over a year": (rules_of(load_config(None)) | {"default_min_days": 366},
+                                    "The Rules screen needs 'default_min_days' to be a whole number of days from 1 "
+                                    "to 365."),
             "decimal": ({"stages": [{"status": "New candidate", "min_days": 2.5}]},
                         "The Rules screen has a problem with the 'New candidate' stage: 'min_days' must be a whole "
-                        "number of days, 0 or more."),
+                        "number of days from 1 to 365."),
             "unknown key": ({"stages": [{"status": "New candidate", "colour": "red"}]},
                             "'colour' is not a rule the tool knows"),
             "not json": ("{stages:", "The changed rules could not be read."),

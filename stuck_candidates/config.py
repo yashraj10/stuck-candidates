@@ -140,8 +140,12 @@ def _check_emails(config: dict, config_path: Path) -> None:
         )
 
 
-def _is_whole(value: object, minimum: int) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and value >= minimum
+MAX_DAYS = 365  # the most days a stage may wait; the Rules screen allows the same 1 to 365
+
+
+def _is_days(value: object) -> bool:
+    """A whole number of days from 1 to MAX_DAYS (true and false are not numbers here)."""
+    return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= MAX_DAYS
 
 
 def _check_stages(config: dict, source: str) -> None:
@@ -149,8 +153,8 @@ def _check_stages(config: dict, source: str) -> None:
 
     `source` begins each message: "The settings file <path>", or RULES_SOURCE for rules sent from the page.
     """
-    if not _is_whole(config.get("default_min_days"), 1):
-        raise ConfigError(f"{source} needs 'default_min_days' to be a whole number of days, 1 or more.")
+    if not _is_days(config.get("default_min_days")):
+        raise ConfigError(f"{source} needs 'default_min_days' to be a whole number of days from 1 to {MAX_DAYS}.")
     stages = config.get("stages")
     if not isinstance(stages, list) or not stages:
         raise ConfigError(f"{source} needs a 'stages' list, one entry per status.")
@@ -169,8 +173,8 @@ def _check_stages(config: dict, source: str) -> None:
 def _stage_problem(stage: dict) -> str:
     if "closed" in stage:
         return "" if stage["closed"] is True else "'closed' can only be true"
-    if not _is_whole(stage.get("min_days"), 0):
-        return "'min_days' must be a whole number of days, 0 or more"
+    if not _is_days(stage.get("min_days")):
+        return f"'min_days' must be a whole number of days from 1 to {MAX_DAYS}"
     for key in ("reason", "action"):
         if not isinstance(stage.get(key), str) or not stage[key].strip():
             return f"it needs a '{key}' sentence"

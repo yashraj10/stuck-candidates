@@ -271,7 +271,7 @@ The name must match the Hiring Manager column. If a manager has no address, thei
 {"status": "Offer Sent", "min_days": 5, "reason": "Offer sent, no answer recorded", "action": "Follow up on the offer"},
 ```
 
-`min_days` means "this many days or more", so 8 means "more than a week". Keep the `reason` free of a length of time, as above: the days waiting are shown next to it, so it stays true if you change the days later.
+`min_days` means "this many days or more", so 8 means "more than a week". It must be a whole number from 1 to 365, and so must `default_min_days`; anything else stops the tool with a message naming the stage. Keep the `reason` free of a length of time, as above: the days waiting are shown next to it, so it stays true if you change the days later.
 
 **Add a status.** Add a line to the `stages` list, like the others, straight after a line that ends with a comma:
 

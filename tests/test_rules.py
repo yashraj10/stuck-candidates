@@ -313,6 +313,24 @@ class StageConfigTest(unittest.TestCase):
         with self.assertRaisesRegex(ConfigError, "'offer  sent' stage: it is listed more than once"):
             self.load_with(stages=good + [{"status": "offer  sent", "closed": True}])
 
+    def test_days_must_be_1_to_365_in_the_settings_file(self):
+        good = load_config(None)["stages"]
+
+        def with_days(days):
+            return [{**s, "min_days": days} if s["status"] == "Offer Sent" else s for s in good]
+
+        for days in (1, 365):
+            with self.subTest(days=days):
+                self.load_with(stages=with_days(days), default_min_days=days)
+        for days in (0, 366, -1, 2.5, True, "8"):
+            with self.subTest(stage_days=days), self.assertRaises(ConfigError) as caught:
+                self.load_with(stages=with_days(days))
+            self.assertIn("has a problem with the 'Offer Sent' stage: 'min_days' must be a whole number of days "
+                          "from 1 to 365.", str(caught.exception))
+            with self.subTest(general=days), self.assertRaises(ConfigError) as caught:
+                self.load_with(default_min_days=days)
+            self.assertIn("needs 'default_min_days' to be a whole number of days from 1 to 365.", str(caught.exception))
+
     def test_email_settings_shape(self):
         self.assertEqual(load_config(None)["manager_emails"]["Dana Wu"], "dana.wu@example.com")
         cases = {
@@ -350,6 +368,22 @@ class ReasonWordingTest(unittest.TestCase):
 
 class RulesOverlayTest(unittest.TestCase):
     """Prompt 11: rules from the Rules screen laid over the settings, then run through the same engine."""
+
+    def test_days_must_be_1_to_365_from_the_rules_screen(self):
+        for days in (1, 365):
+            with self.subTest(days=days):
+                merged = apply_rules(CONFIG, {"stages": [{"status": "Offer Sent", "min_days": days}],
+                                              "default_min_days": days})
+                self.assertEqual(merged["default_min_days"], days)
+        for days in (0, 366, -3, 7.5, False):
+            with self.subTest(stage_days=days), self.assertRaises(ConfigError) as caught:
+                apply_rules(CONFIG, {"stages": [{"status": "offer sent", "min_days": days}]})
+            self.assertEqual(str(caught.exception), "The Rules screen has a problem with the 'Offer Sent' stage: "
+                                                    "'min_days' must be a whole number of days from 1 to 365.")
+            with self.subTest(general=days), self.assertRaises(ConfigError) as caught:
+                apply_rules(CONFIG, {"default_min_days": days})
+            self.assertEqual(str(caught.exception), "The Rules screen needs 'default_min_days' to be a whole number "
+                                                    "of days from 1 to 365.")
 
     def stage(self, config, status):
         return next(s for s in config["stages"] if s["status"] == status)
@@ -423,16 +457,17 @@ class RulesOverlayTest(unittest.TestCase):
         cases = {
             "days as text": ({"stages": [{"status": "New candidate", "min_days": "3"}]},
                              "The Rules screen has a problem with the 'New candidate' stage: 'min_days' must be a "
-                             "whole number of days, 0 or more."),
+                             "whole number of days from 1 to 365."),
             "days a decimal": ({"stages": [{"status": "New candidate", "min_days": 2.5}]},
-                               "'min_days' must be a whole number of days, 0 or more"),
+                               "'min_days' must be a whole number of days from 1 to 365"),
             "blank action": ({"stages": [{"status": "New candidate", "action": " "}]}, "it needs a 'action' sentence"),
             "flag not true or false": ({"stages": [{"status": "New candidate", "flag_without_date": "yes"}]},
                                        "'flag_without_date' must be true or false"),
             "closed not true or false": ({"stages": [{"status": "New candidate", "closed": "yes"}]},
                                          "'closed' must be true or false"),
             "general limit zero": ({"default_min_days": 0},
-                                   "The Rules screen needs 'default_min_days' to be a whole number of days, 1 or more."),
+                                   "The Rules screen needs 'default_min_days' to be a whole number of days from 1 "
+                                   "to 365."),
             "stages not a list": ({"stages": {}}, "The Rules screen needs a 'stages' list"),
             "no name": ({"stages": [{"min_days": 3}]}, "Stage 1 on the Rules screen needs a 'status' name."),
             "twice": ({"stages": [{"status": "Offer Sent", "closed": True}, {"status": "offer sent", "closed": True}]},
