@@ -567,6 +567,25 @@ class RulesOnTheWebTest(unittest.TestCase):
         self.assertIn('As of 30 Nov 2026</p><a class="btn back" href="/">Check another file</a>', nav)
         self.assertEqual(page.count("Check another file"), 1)  # prompt 12: the button over the screens is gone
 
+    # prompt 12: after applying, a short notice says so and how the stuck count changed
+    def test_applied_notice_says_how_the_count_changed(self):
+        for before, words in (("23", "25 candidates are stuck now, 2 more than before."),
+                              ("27", "25 candidates are stuck now, 2 fewer than before."),
+                              ("25", "25 candidates are stuck now, the same as before."),
+                              ("", "25 candidates are stuck now."), ("2x", "25 candidates are stuck now.")):
+            with self.subTest(before=before):
+                page = check(SAMPLE.read_bytes(), query=f"as_of=2026-11-30&applied=1&before={before}",
+                             rules=stuck_after(2))[2]
+                self.assertIn(f'<div class="notes" role="status"><p><b>Rules applied.</b> {words}</p></div>', page)
+                self.assertEqual(page.count("Rules applied."), 1)
+
+    def test_rules_tag_in_the_menu_only_when_the_rules_in_use_differ(self):
+        changed = check(SAMPLE.read_bytes(), rules=stuck_after(2))[2]
+        self.assertIn('<a class="n" href="#rules">Rules<span class="chg">Changed</span></a>', changed)
+        for page in (check(SAMPLE.read_bytes(), rules=stuck_after(8))[2], check(SAMPLE.read_bytes())[2]):
+            self.assertIn('<a class="n" href="#rules">Rules</a>', page)  # the same rules as the original: no tag
+            self.assertNotIn('<span class="chg">Changed</span>', page)
+
     def test_the_results_rules_screen_can_apply(self):
         page = check(SAMPLE.read_bytes())[2]
         self.assertIn('data-web="1" data-stuck="23"', page)

@@ -84,6 +84,7 @@ DRAFTS_INFO = ('"Download draft" saves that email draft, for you to open in your
                "copies the email text and shows how to paste it into a new Gmail message. Nothing is sent for you. "
                "You send each one.")
 PAGE_SIZE = 100  # list rows the script shows before "Show 100 more"; the same number is PAGE in SUMMARY_SCRIPT
+CHANGED_MARK = '<span class="chg" hidden>Changed</span>'  # on a Rules row the script finds changed
 SETTINGS_FILE = "stuck-settings.json"  # the name the Rules screen saves a settings file under; also in SUMMARY_SCRIPT
 FALLBACK_MIN_DAYS = 8  # only hand-made settings in tests lack default_min_days; load_config requires it
 
@@ -694,7 +695,8 @@ def _in_stage(row: Row, as_of: date) -> str:
 
 def _rules_html(config: dict, defaults: dict, web: bool, n_stuck: int) -> str:
     """The Rules screen: the rules in use as a table she can change. The page never works out who is stuck: the web
-    version asks the server, and the written page offers a settings file to run the tool again with."""
+    version asks the server, and the written page offers a settings file to run the tool again with. The bar at the
+    bottom stays hidden until something differs from the rules in use."""
     general = _general_limit(config)
     base = {text_key(stage["status"]): stage for stage in defaults.get("stages", [])}
     rows = []
@@ -703,36 +705,41 @@ def _rules_html(config: dict, defaults: dict, web: bool, n_stuck: int) -> str:
         rows.append(_rule_row(n, stage, orig, _rule_values(stage, orig, general), _rule_values(orig, None, general)
                               if orig else None))
     other = (
-        f'<tr class="other"><th scope="row">Any other stage<span class="sub">A stage not listed above</span></th>'
-        f'<td data-l="Stuck after">{_days_input("other", general, "any other stage", False)}</td><td></td><td></td>'
-        f'<td class="sub">{escape(DEFAULT_ACTION)}</td></tr>'
+        f'<tr class="other"><th scope="row">Any other stage{CHANGED_MARK}<span class="sub">A stage not listed above'
+        f'</span></th><td data-l="Stuck after">{_days_input("other", general, "any other stage", False)}</td><td></td>'
+        f'<td></td><td class="sub">{escape(DEFAULT_ACTION)}</td></tr>'
     )
+    about = ("How long a candidate can sit in each stage before they count as stuck. Days are counted from the status "
+             "date to the date the check was run for. The export has no job ID, so two openings with the same title "
+             "and hiring manager are treated as one.")
     if web:
-        note = ('<p class="lede">Rules you apply are saved in this browser and used for every file you check from '
-                "it. To use them on another computer, download the settings file.</p>")
-        buttons = ('<button type="button" class="btn q" id="rdown">Download settings file</button>'
-                   '<button type="button" class="btn t" id="rapply">Apply rules</button>'
-                   '<p class="txt" id="rnofile" hidden>Your rules are saved in this browser and will be used the next '
-                   "time you upload a file.</p>")
+        about += (" Rules you apply are kept in this browser and used for every file you check from it; the settings "
+                  "file carries them to another computer.")
+        note = ""
+        main = '<button type="button" class="btn t" id="rapply">Apply rules</button>'
     else:
         note = ('<p class="note">This page is a file on your computer: it will not change until the tool is run '
                 "again. To use changed rules, download the settings file, then run the tool with it: "
                 f"<code>python3 stuck.py your-export.csv --config {SETTINGS_FILE}</code></p>")
-        buttons = '<button type="button" class="btn t" id="rdown">Download settings file</button>'
-    settings = escape(json.dumps(defaults))
+        main = '<button type="button" class="btn t" id="rsave">Download settings file</button>'
+    button, tip = _info("rules", "the rules", escape(about))
+    fin = _info("fin", "finished stages", "Candidates in a finished stage are never chased.")
+    no_date = _info("nd", "listing with no date", "List candidates in this stage even when the spreadsheet has no "
+                                                  "status date for them.")
+    menu = ('<details class="more rmenu" id="rmenu" hidden><summary aria-label="More for the rules">&#8943;</summary>'
+            '<div class="menu"><button type="button" id="rdown">Download settings file</button>'
+            '<button type="button" id="rorig">Back to the original rules</button></div></details>')
     return (
-        '<section class="view" id="rules"><h1>Rules</h1><p class="lede">How long a candidate can sit in each stage '
-        "before they count as stuck. Change these to fit how your company hires. Days are counted from the status "
-        "date to the date the check was run for. The export has no job ID, so two openings with the same title and "
-        f"hiring manager are treated as one.</p>{note}"
-        f'<form class="rules" id="rform" data-web="{int(web)}" data-stuck="{n_stuck}" data-settings="{settings}" '
-        'novalidate><div class="panel"><table class="p rt"><thead><tr><th>Stage</th><th>Stuck after</th>'
-        "<th>Finished stage</th><th>List even with no date</th><th>Next step shown to the hiring manager</th></tr>"
-        f'</thead><tbody>{"".join(rows)}{other}</tbody></table></div>'
-        '<div class="savebar" id="rbar" hidden><p class="txt" id="rmsg" aria-live="polite"></p>'
-        '<button type="button" class="btn q" id="rorig">Back to the original rules</button>'
-        f'<button type="button" class="btn q" id="rundo">Undo changes</button>{buttons}</div></form>'
-        "<noscript><p>Changing the rules needs JavaScript. The table shows the rules in use.</p></noscript></section>"
+        f'<section class="view" id="rules"><div class="title"><h1>Rules</h1>{button}{menu}</div>{tip}{note}'
+        f'<form class="rules" id="rform" data-web="{int(web)}" data-stuck="{n_stuck}" '
+        f'data-settings="{escape(json.dumps(defaults))}" novalidate><div class="panel"><table class="p rt"><thead><tr>'
+        f'<th>Stage</th><th>Stuck after</th><th>Finished stage{"".join(fin)}</th>'
+        f'<th>List even with no date{"".join(no_date)}</th><th>Next step shown to the hiring manager</th></tr></thead>'
+        f'<tbody>{"".join(rows)}{other}</tbody></table></div>'
+        '<div class="savebar" id="rbar" hidden><p class="txt" id="rmsg" aria-live="polite"><b id="rn"></b> '
+        f'<span id="rcount"></span></p><button type="button" class="btn q" id="rundo">Discard changes</button>{main}'
+        "</div></form><noscript><p>Changing the rules needs JavaScript. The table shows the rules in use.</p></noscript>"
+        "</section>"
     )
 
 
@@ -755,7 +762,7 @@ def _rule_row(n: int, stage: dict, orig: Optional[dict], now: dict, before: Opti
     original = json.dumps(None if before is None else {k: before[k] for k in ("d", "c", "f", "a")})
     return (
         f'<tr data-status="{name}" data-reason="{escape(reason)}" data-o="{escape(original)}"{fin}>'
-        f'<th scope="row">{name}</th><td data-l="Stuck after">{_days_input(n, now["d"], stage["status"], now["c"])}</td>'
+        f'<th scope="row">{name}{CHANGED_MARK}</th><td data-l="Stuck after">{_days_input(n, now["d"], stage["status"], now["c"])}</td>'
         f'<td data-l="Finished stage"><label class="sw"><input type="checkbox" class="fn"{" checked" if now["c"] else ""}>'
         f'<span class="tk" aria-hidden="true"></span><span class="sr">{name} is a finished stage</span></label></td>'
         f'<td data-l="List even with no date"><label class="sw"><input type="checkbox" class="nd"'
@@ -975,6 +982,9 @@ table.p{border-collapse:collapse;width:100%;font-size:var(--s)} .p td,.p th{padd
 .sw{position:relative;display:inline-block;width:44px;height:26px} .sw input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
 .sw .tk{position:absolute;inset:0;border-radius:999px;background:#c5d3d2;transition:background .15s} .sw .tk::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
 .sw input:checked+.tk{background:var(--teal)} .sw input:checked+.tk::after{transform:translateX(18px)} .sw input:focus-visible+.tk{outline:3px solid var(--teal);outline-offset:2px} .sw input:disabled+.tk{opacity:.5}
+.title .rmenu{margin-left:auto} .rmenu summary{border:1px solid var(--line);background:#fff;font-size:20px;width:40px;height:40px}
+.rt .chg{display:inline-block;margin-left:8px;font-size:12px;font-weight:600;color:#7a4b00;background:#fff3df;border-radius:999px;padding:1px 8px;vertical-align:middle}
+.rt tr.changed{background:#fffaf2} .rt thead .info{margin-left:6px}
 .savebar{position:sticky;bottom:16px;margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 20px;background:#fff;border-radius:18px;box-shadow:0 8px 28px rgba(15,56,51,.18)}
 .savebar .txt{flex:1 1 260px;margin:0;color:var(--ink)}
 .note{background:#fff7ec;border:1px solid #f3dcbc;color:#7a4b00;border-radius:12px;padding:10px 16px;margin:16px 0 0;max-width:72ch;font-size:var(--s)} .note code{overflow-wrap:anywhere}
@@ -988,7 +998,7 @@ table.p{border-collapse:collapse;width:100%;font-size:var(--s)} .p td,.p th{padd
  .js tbody.open tr.dt{display:block}tr.dt td{padding:0 12px 12px 44px}.list th:first-child,.list td:first-child{padding-left:44px}.list td.cb{padding-left:12px}
  .p thead{display:none}.p,.p tbody,.p tr,.p td{display:block;width:auto}.p tr{border-top:1px solid #e8f0ef;padding:8px 0}.p td{border:0;padding:2px 20px}.p .r{width:auto}
  .rt tbody th{display:block;padding:4px 20px}.rt td[data-l]{display:flex;gap:12px;align-items:center;padding:4px 20px}.rt td[data-l]::before{content:attr(data-l);color:var(--soft);flex:0 0 9em}.rt td:empty{display:none}.err{flex-basis:100%}
- .savebar{position:static}}
+ .savebar{bottom:8px;padding:12px 14px}}
 @media print{body{background:#fff}.app{display:block}.nav,.ctl,.savebar,.drafts .btn,.more,.x,.cb,.c1,.c8,.ex,#morebox,.tabs,.info{display:none!important}main{padding:0}
  .js .view{display:block!important}.js #else .grp[hidden]{display:block!important}.js #else .grp[data-g]>.gh{display:block}
  .js .tip{display:block!important;position:static!important;background:none!important;color:var(--soft)!important;box-shadow:none!important;padding:0!important}
@@ -1031,7 +1041,8 @@ $('.info').forEach(function(b){var t=id(b.getAttribute('aria-describedby'));b.hi
  b.addEventListener('mouseenter',function(){tipShow(b,false)});b.addEventListener('focus',function(){tipShow(b,false)});
  b.addEventListener('mouseleave',tipLater);b.addEventListener('focusout',tipOff);
  t.addEventListener('mouseenter',function(){clearTimeout(tipTimer)});t.addEventListener('mouseleave',tipLater);t.addEventListener('focusout',tipOff)});
-D.addEventListener('click',function(ev){if(tipOpen&&!tipOpen.b.contains(ev.target)&&!tipOpen.t.contains(ev.target))tipHide()});
+D.addEventListener('click',function(ev){if(tipOpen&&!tipOpen.b.contains(ev.target)&&!tipOpen.t.contains(ev.target))tipHide();
+ $('.more[open]').forEach(function(d){if(!d.contains(ev.target))d.open=false})});
 window.addEventListener('scroll',tipHide,true);window.addEventListener('resize',tipHide);
 D.addEventListener('keydown',function(ev){if(ev.key!=='Escape')return;
  if(tipOpen){var b=tipOpen.b;tipHide();b.focus();ev.preventDefault();return}
@@ -1049,52 +1060,60 @@ var tabs=id('etabs');if(tabs){var groups=$('#else .grp[data-g]');tabs.hidden=fal
  groups.forEach(function(g){var t=g.querySelector('.tip');if(t)tabs.appendChild(t)});
  var tab=function(g){groups.forEach(function(x){x.hidden=x.dataset.g!==g});$('.tab',tabs).forEach(function(b){b.setAttribute('aria-pressed',b.dataset.g===g)})};
  tabs.addEventListener('click',function(ev){var b=ev.target.closest('.tab');if(b)tab(b.dataset.g)});tab(groups[0].dataset.g)}
-// Rules: the page never works out who is stuck. It reads the rules she typed, asks the server to count with them
-// (web version, while the file is kept in this tab), saves them in this browser, or offers them as a settings file.
+// Rules: the page never works out who is stuck. It reads the rules she typed as she types, marks each changed row,
+// and shows the bar only when something differs from the rules in use; the web version asks the server to count
+// with them (while the file is kept in this tab), saves them in this browser, or applies them. Both offer the rules
+// as a settings file.
 var rf=id('rform');if(rf)rulesScreen(rf);
 function rulesScreen(f){var web=f.dataset.web==='1',base=JSON.parse(f.dataset.settings),M=+f.dataset.stuck,
- rows=$('tr[data-status]',f),other=id('dother'),msg=id('rmsg'),ap=id('rapply'),dl=id('rdown'),file=null,timer,seq=0;
+ rows=$('tr[data-status]',f),other=id('dother'),otherRow=other.closest('tr'),bar=id('rbar'),rn=id('rn'),cnt=id('rcount'),
+ ap=id('rapply'),save=id('rsave'),dl=id('rdown'),menu=id('rmenu'),file=null,timer,seq=0;
  try{file=JSON.parse(sessionStorage.getItem('stuck-file')||'null')}catch(e){}
- if(web&&!file){ap.hidden=true;id('rnofile').hidden=false}id('rbar').hidden=false;
+ menu.hidden=false;if(web&&!file)ap.hidden=true;
  function rule(st,d,c,nd,a){return c?{status:st,closed:true}:{status:st,min_days:d,closed:false,flag_without_date:nd,action:a}}
- function read(){return JSON.stringify({stages:rows.filter(function(r){return !r.hidden}).map(function(r){var g=function(s){return r.querySelector(s)};
-  return rule(r.dataset.status,+g('.dy').value,g('.fn').checked,g('.nd').checked,g('.ac').value.trim())}),default_min_days:+other.value})}
+ function one(r){var g=function(s){return r.querySelector(s)};
+  return r.hidden?null:rule(r.dataset.status,+g('.dy').value,g('.fn').checked,g('.nd').checked,g('.ac').value.trim())}
+ function read(){return JSON.stringify({stages:rows.filter(function(r){return !r.hidden}).map(one),default_min_days:+other.value})}
  var original=JSON.stringify({stages:base.stages.map(function(s){return rule(s.status,s.min_days,!!s.closed,!!s.flag_without_date,s.action)}),
   default_min_days:base.default_min_days}),applied=read();
+ rows.forEach(function(r){r.dataset.was=JSON.stringify(one(r))});
  function err(i,t){id(i.getAttribute('aria-describedby')).textContent=t;i.setAttribute('aria-invalid',t?'true':'false')}
- function valid(){var ok=true;$('.dy,.ac',f).forEach(function(i){var v=i.value.trim(),t='';if(!i.disabled){
+ function valid(){var ok=true;$('.dy,.ac',f).forEach(function(i){var v=i.value.trim(),t='';if(!i.disabled&&!i.closest('tr').hidden){
   if(i.classList.contains('dy')){if(!/^\d+$/.test(v)||+v<1||+v>365)t='Enter whole days, 1 to 365'}else if(!v)t='Write the next step'}
   err(i,t);if(t)ok=false});return ok}
  function lock(r){var c=r.querySelector('.fn').checked;r.classList.toggle('fin',c);$('.dy,.nd,.ac',r).forEach(function(i){i.disabled=c})}
+ function mark(r,c){r.classList.toggle('changed',c);r.querySelector('.chg').hidden=!c;return c?1:0}
  function keep(r){try{if(r===original)localStorage.removeItem('stuck-rules');else localStorage.setItem('stuck-rules',r)}catch(e){}}
  function bytes(s){var u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
- function post(path,r){return fetch(path+'?as_of='+encodeURIComponent(file.day)+(path==='/check'?'&applied=1':''),{method:'POST',body:bytes(file.data),
+ function post(path,r){return fetch(path+'?as_of='+encodeURIComponent(file.day)+(path==='/check'?'&applied=1&before='+M:''),{method:'POST',body:bytes(file.data),
   headers:{'Content-Type':'text/csv','X-File-Name':encodeURIComponent(file.name),'X-Rules':encodeURIComponent(r)}})}
- function say(n){var d=n-M;
-  msg.textContent='With these rules, '+n+(n===1?' candidate is':' candidates are')+' stuck: '+(d?Math.abs(d)+(d>0?' more':' fewer')+' than':'the same as')+
-  ' the '+M+' on the list now. Nothing changes until you apply.'}
- function changed(){var ok=valid(),r=read(),dirty=r!==applied,n=++seq;clearTimeout(timer);
-  id('rundo').disabled=!dirty;dl.disabled=!ok;if(ap)ap.disabled=!ok||!dirty;
-  if(!ok){msg.textContent='Fix the entries marked in red first.';return}
-  if(!dirty){msg.textContent='These are the rules in use.';return}
-  if(!web){msg.textContent='Changed. Download the settings file and run the tool with it to use these rules.';return}
-  if(!file){keep(r);msg.textContent='Saved in this browser.';return}
-  msg.textContent='Counting...';
-  timer=setTimeout(function(){post('/count',r).then(function(x){if(!x.ok)throw 0;return x.json()}).then(function(j){if(n===seq)say(j.stuck)},
-   function(){if(n===seq)msg.textContent='The count could not be worked out just now. Apply rules to see the full result.'})},400)}
- f.addEventListener('input',changed);f.addEventListener('change',function(ev){if(ev.target.classList.contains('fn'))lock(ev.target.closest('tr'));changed()});
- id('rundo').onclick=function(){f.reset();rows.forEach(function(r){r.hidden=false;lock(r)});changed()};
- id('rorig').onclick=function(){rows.forEach(function(r){var o=JSON.parse(r.dataset.o),g=function(s){return r.querySelector(s)};r.hidden=!o;
-  if(o){g('.dy').value=o.d;g('.fn').checked=o.c;g('.nd').checked=o.f;g('.ac').value=o.a;lock(r)}});other.value=base.default_min_days;changed()};
- dl.onclick=function(){var s=JSON.parse(f.dataset.settings),r=JSON.parse(read());s.default_min_days=r.default_min_days;
+ function say(n){var d=n-M;return n+' would be stuck, '+(d?Math.abs(d)+(d>0?' more':' fewer')+' than now.':'the same as now.')}
+ function changed(user){var ok=valid(),r=read(),dirty=r!==applied,n=++seq,k=0;clearTimeout(timer);
+  rows.forEach(function(w){k+=mark(w,JSON.stringify(one(w))!==w.dataset.was)});k+=mark(otherRow,other.value.trim()!==other.defaultValue);
+  bar.hidden=!dirty&&ok;rn.textContent=k===1?'1 rule changed.':k+' rules changed.';cnt.textContent='';
+  dl.disabled=!ok;if(save)save.disabled=!ok;if(ap)ap.disabled=!ok||!dirty;
+  if(!ok){cnt.textContent='Fix the entries marked in red first.';return}
+  if(!web)return;
+  if(!file){if(user)keep(r);if(dirty)cnt.textContent='Saved in this browser: they will be used the next time you upload a file.';return}
+  if(!dirty)return;
+  cnt.textContent='Checking…';
+  timer=setTimeout(function(){post('/count',r).then(function(x){if(!x.ok)throw 0;return x.json()}).then(function(j){if(n===seq)cnt.textContent=say(j.stuck)},
+   function(){if(n===seq)cnt.textContent=''})},300)}
+ function edit(ev){if(ev.target.classList.contains('fn'))lock(ev.target.closest('tr'));changed(true)}
+ f.addEventListener('input',edit);f.addEventListener('change',edit);
+ id('rundo').onclick=function(){f.reset();rows.forEach(function(r){r.hidden=false;lock(r)});changed(true)};
+ id('rorig').onclick=function(){menu.open=false;rows.forEach(function(r){var o=JSON.parse(r.dataset.o),g=function(s){return r.querySelector(s)};r.hidden=!o;
+  if(o){g('.dy').value=o.d;g('.fn').checked=o.c;g('.nd').checked=o.f;g('.ac').value=o.a;lock(r)}});other.value=base.default_min_days;changed(true)};
+ function download(){menu.open=false;var s=JSON.parse(f.dataset.settings),r=JSON.parse(read());s.default_min_days=r.default_min_days;
   s.stages=r.stages.map(function(x){if(x.closed)return x;var row=rows.filter(function(w){return w.dataset.status===x.status})[0],o={status:x.status,min_days:x.min_days,reason:row.dataset.reason,action:x.action};
    if(x.flag_without_date)o.flag_without_date=true;return o});
   var a=D.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)+'\n'],{type:'application/json'}));a.download='stuck-settings.json';
-  D.body.appendChild(a);a.click();D.body.removeChild(a)};
- if(ap)ap.onclick=function(){var r=read();keep(r);ap.disabled=true;msg.textContent='Applying the rules...';
+  D.body.appendChild(a);a.click();D.body.removeChild(a)}
+ dl.onclick=download;if(save)save.onclick=download;
+ if(web)ap.onclick=function(){var r=read();keep(r);ap.disabled=true;cnt.textContent='Applying the rules…';
   post('/check',r).then(function(x){return x.text()}).then(function(page){history.replaceState(null,'','#stuck');D.open();D.write(page);D.close()},
-   function(){ap.disabled=false;msg.textContent='The rules could not be sent. Check your internet connection and try again.'})};
- changed()}
+   function(){ap.disabled=false;cnt.textContent='The rules could not be sent. Check your internet connection and try again.'})};
+ changed(false)}
 var list=id('list');if(!list)return;id('ctl').hidden=false;
 var q=id('q'),fm=id('fm'),fs=id('fs'),fsc=id('fsc'),so=id('so'),hd=id('hd'),chips=id('chips'),count=id('count'),quick='all',limit=100,PAGE=100;
 var all=$('tbody.c',list),KEY='stuck-done:'+D.title,done={};try{done=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
@@ -1152,7 +1171,6 @@ id('bclear').onclick=function(){all.forEach(function(b){b.querySelector('.sel').
 id('bcopy').onclick=function(){copy(selected().map(text),this)};
 $('.copym').forEach(function(b){b.onclick=function(){var m=b.dataset.m;copy([m].concat(sorted().filter(function(x){return x.dataset.mgr===m}).map(text)),b)}});
 $('.showm').forEach(function(b){b.onclick=function(){reset();fm.value=b.dataset.m;render();b.closest('details').open=false;list.scrollIntoView()}});
-D.addEventListener('click',function(ev){$('.more[open]').forEach(function(d){if(!d.contains(ev.target))d.open=false})});
 var keep;window.addEventListener('beforeprint',function(){keep=so.value;so.value='mgr';var l=limit;limit=1e9;render();limit=l});
 window.addEventListener('afterprint',function(){if(keep){so.value=keep;render()}});
 render()})();

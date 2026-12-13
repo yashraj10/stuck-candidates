@@ -651,8 +651,13 @@ class SummaryPageTests(OutputTests):
         config = {**load_config(None), **self.config}
         _, summary = self.run_outputs(self.two_managers(), config=config)
         rules = section(summary, "rules")
-        self.assertIn("<thead><tr><th>Stage</th><th>Stuck after</th><th>Finished stage</th><th>List even with no date"
-                      "</th><th>Next step shown to the hiring manager</th></tr></thead>", rules)
+        # prompt 12: the two headings that need it carry an info icon
+        fin, no_date = (info("fin", "finished stages", "Candidates in a finished stage are never chased."),
+                        info("nd", "listing with no date", "List candidates in this stage even when the spreadsheet "
+                                                           "has no status date for them."))
+        self.assertIn(f"<thead><tr><th>Stage</th><th>Stuck after</th><th>Finished stage{''.join(fin)}</th>"
+                      f"<th>List even with no date{''.join(no_date)}</th><th>Next step shown to the hiring manager</th>"
+                      "</tr></thead>", rules)
         settings, rows, other = rules_form(summary)
         self.assertEqual(settings, config)  # the whole settings, for the downloaded file
         self.assertEqual([r["status"] for r in rows], [s["status"] for s in config["stages"]])
@@ -673,14 +678,18 @@ class SummaryPageTests(OutputTests):
                       '</span><span class="sr">Rejected is a finished stage</span></label>', rules)
         self.assertIn('<span class="sr">List Assessment Completed even with no date</span>', rules)
         self.assertIn('aria-label="Days before New candidate counts as stuck"', rules)
-        # the written page: no Apply, a settings file instead, and it says the page will not change
+        # the written page: no Apply; the bar's main button saves a settings file, and it says the page will not change
         self.assertIn('data-web="0"', rules)
         self.assertNotIn('id="rapply"', rules)
-        self.assertIn('<button type="button" class="btn t" id="rdown">Download settings file</button>', rules)
+        self.assertIn('<button type="button" class="btn q" id="rundo">Discard changes</button>'
+                      '<button type="button" class="btn t" id="rsave">Download settings file</button></div>', rules)
         self.assertIn("This page is a file on your computer: it will not change until the tool is run again.", rules)
         self.assertIn("<code>python3 stuck.py your-export.csv --config stuck-settings.json</code>", rules)
-        self.assertIn("The export has no job ID, so two openings with the same title and hiring manager are treated "
-                      "as one.", rules)
+        # the two paragraphs moved behind the title's info icon (no "kept in this browser": a file cannot keep them)
+        self.assertEqual(tip_text(rules, "rules"), "How long a candidate can sit in each stage before they count as "
+                         "stuck. Days are counted from the status date to the date the check was run for. The export "
+                         "has no job ID, so two openings with the same title and hiring manager are treated as one.")
+        self.assertNotIn('<p class="lede">', rules)
         self.assertEqual(rules.count("<tr"), len(config["stages"]) + 2)  # header, each stage, general rule
         self.assertTrue(summary.rstrip().endswith("</script></body></html>"))
 
@@ -705,10 +714,13 @@ class SummaryPageTests(OutputTests):
         # the web version: Apply, a live count against the number stuck now, and the buttons she needs
         rules = section(page, "rules")
         self.assertIn('data-web="1" data-stuck="4"', rules)  # two_managers() has 4 stuck
-        for button in ('id="rorig">Back to the original rules', 'id="rundo">Undo changes',
+        for button in ('id="rorig">Back to the original rules', 'id="rundo">Discard changes',
                        'id="rdown">Download settings file', 'id="rapply">Apply rules'):
             self.assertIn(button, rules)
-        self.assertIn("will be used the next time you upload a file.", rules)
+        self.assertIn("will be used the next time you upload a file.", SUMMARY_SCRIPT)
+        self.assertTrue(tip_text(rules, "rules").endswith(
+            " Rules you apply are kept in this browser and used for every file you check from it; the settings file "
+            "carries them to another computer."))
         # the file the page saves loads like any settings file and gives the same rules
         path = Path(self._tmp.name) / "stuck-settings.json"
         path.write_text(json.dumps(settings_file(page)), encoding="utf-8")
@@ -1122,3 +1134,57 @@ class InfoIconTests(OutputTests):
     def test_three_cards_toggle_off_when_clicked_again(self):
         self.assertIn("on=b.getAttribute('aria-pressed')==='true';\n reset();if(!on){", SUMMARY_SCRIPT)
         self.assertNotIn('data-q="all"', self.page(self.two_managers()))
+
+
+class RulesEditingTests(OutputTests):
+    """Prompt 12: rule editing responds as you type, and the bar no longer covers the table."""
+
+    def rules(self, web):
+        config = {**load_config(None), **self.config}
+        return section(render_summary(self.two_managers(), [], rows_of(self.two_managers()), config, "export.csv", {},
+                                      web=web), "rules")
+
+    def test_no_sentence_about_the_rules_in_use_and_the_bar_starts_hidden(self):
+        for web in (True, False):
+            rules = self.rules(web)
+            self.assertNotIn("These are the rules in use", rules + SUMMARY_SCRIPT)
+            self.assertIn('<div class="savebar" id="rbar" hidden><p class="txt" id="rmsg" aria-live="polite">'
+                          '<b id="rn"></b> <span id="rcount"></span></p>'
+                          '<button type="button" class="btn q" id="rundo">Discard changes</button>', rules)
+            self.assertNotIn('id="rorig"', rules.split('id="rbar"')[1])  # moved from the bar to the "..." menu
+            self.assertNotIn('id="rdown"', rules.split('id="rbar"')[1])
+
+    def test_the_title_has_an_info_icon_and_a_menu_with_the_two_actions(self):
+        rules = self.rules(True)
+        button, _ = info("rules", "the rules", "")
+        self.assertIn(f'<div class="title"><h1>Rules</h1>{button}<details class="more rmenu" id="rmenu" hidden>'
+                      '<summary aria-label="More for the rules">&#8943;</summary><div class="menu">'
+                      '<button type="button" id="rdown">Download settings file</button>'
+                      '<button type="button" id="rorig">Back to the original rules</button></div></details></div>',
+                      rules)
+        self.assertIn("menu.hidden=false;", SUMMARY_SCRIPT)  # the menu's buttons need the script
+
+    def test_each_row_has_a_hidden_changed_mark(self):
+        rules = self.rules(False)
+        stages = len(load_config(None)["stages"])
+        self.assertEqual(rules.count('<span class="chg" hidden>Changed</span>'), stages + 1)  # and "Any other stage"
+        self.assertIn('<th scope="row">New candidate<span class="chg" hidden>Changed</span></th>', rules)
+
+    def test_the_script_reacts_to_typing_and_does_not_wait_for_the_count(self):
+        rules_script = SUMMARY_SCRIPT.split("function rulesScreen(f)")[1].split("var list=id('list')")[0]
+        self.assertIn("f.addEventListener('input',edit);", rules_script)  # each key, not only on leaving the field
+        self.assertIn("bar.hidden=!dirty&&ok;", rules_script)
+        # Apply is set before the count is asked for, from what was typed alone
+        self.assertLess(rules_script.index("if(ap)ap.disabled=!ok||!dirty;"), rules_script.index("post('/count',r)"))
+        self.assertIn("return n+' would be stuck, '+(d?Math.abs(d)+(d>0?' more':' fewer')+' than now.':'the same as now.')",
+                      rules_script)
+        self.assertIn("cnt.textContent='Checking\u2026';", rules_script)
+        self.assertIn("function(){if(n===seq)cnt.textContent=''}", rules_script)  # no count: left out
+        self.assertIn("'&applied=1&before='+M", rules_script)
+
+    def test_the_bar_sticks_below_the_table_on_every_width(self):
+        self.assertIn(".savebar{position:sticky;bottom:16px;", SUMMARY_CSS)
+        self.assertNotIn(".savebar{position:static}", SUMMARY_CSS)
+        # it sits after the table in the form, so at the end of the page the last row is above it
+        rules = self.rules(True)
+        self.assertLess(rules.index("</table></div>"), rules.index('id="rbar"'))

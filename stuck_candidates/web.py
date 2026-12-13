@@ -216,7 +216,9 @@ def _count(environ: dict, start_response: Callable, config_path: Optional[str]) 
 
 def _check(environ: dict, start_response: Callable, config_path: Optional[str]) -> list[bytes]:
     name, config, defaults, rows, reader_issues, result = _run(environ, config_path)
-    applied = parse_qs(environ.get("QUERY_STRING", "")).get("applied") == ["1"]
+    query = parse_qs(environ.get("QUERY_STRING", ""))
+    applied = query.get("applied") == ["1"]
+    before = query.get("before", [""])[0]  # how many were stuck before, sent by the Rules screen
     links = {manager: "data:message/rfc822;base64," + base64.b64encode(eml).decode("ascii")
              for manager, eml in drafts_for(result, config)}
     drafts_left_out = sum(len(link) for link in links.values()) > MAX_INLINE_DRAFT_BYTES
@@ -227,8 +229,7 @@ def _check(environ: dict, start_response: Callable, config_path: Optional[str]) 
     def render(limit: Optional[int], groups: Optional[int] = None) -> str:
         page = render_summary(result, reader_issues, rows, config, name, links, list_limit=limit, defaults=defaults,
                               web=True, group_limit=groups)
-        notices = ("<p><b>Rules applied.</b> The stuck list, the drafts and the Not stuck screen have been worked out again "
-                   "with the rules on the Rules screen.</p>" if applied else "")
+        notices = _applied_notice(total, before) if applied else ""
         if drafts_left_out:
             notices += ("<p><b>This file is too large for the web version to include email drafts; run the tool on "
                         "your computer to get them.</b></p>")
@@ -248,6 +249,16 @@ def _check(environ: dict, start_response: Callable, config_path: Optional[str]) 
         return page.replace(MAIN_OPEN, MAIN_OPEN + notes, 1).replace("</style>", WEB_CSS + "</style>", 1)
 
     return _respond(start_response, 200, _fit(render, total))
+
+
+def _applied_notice(n: int, before: str) -> str:
+    """Says the rules were applied and how the stuck count changed (if the count before is a plain number)."""
+    stuck = f"{n} {'candidate is' if n == 1 else 'candidates are'} stuck now"
+    if before.isdigit() and len(before) <= 9:
+        change = n - int(before)
+        stuck += (f", {abs(change)} {'more' if change > 0 else 'fewer'} than before" if change else
+                  ", the same as before")
+    return f"<p><b>Rules applied.</b> {stuck}.</p>"
 
 
 def _fit(render: Callable[..., str], total: int) -> str:
