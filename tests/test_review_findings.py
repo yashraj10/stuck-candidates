@@ -76,7 +76,8 @@ class S1OwnFilesOnlyTest(TempDirMixin, unittest.TestCase):
             result = run_cli(str(SAMPLE), "--as-of", "2026-11-30", "--out", str(out))
             self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(sorted(p.name for p in out.iterdir()),
-                         ["email-dana-wu.eml", "email-mike-torres.eml", "summary.html"])
+                         ["email-dana-wu.eml", "email-mike-torres.eml", "list-dana-wu.html", "list-mike-torres.html",
+                          "summary.html"])
         self.assertIn('<meta name="generator" content="stuck-candidates">',
                       (out / "summary.html").read_text(encoding="utf-8"))
 

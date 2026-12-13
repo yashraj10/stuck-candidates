@@ -98,10 +98,11 @@ EMAIL_COLUMNS = ("Candidate", "Job", "Waiting", "Why", "Next step")
 def write_outputs(
     result: Result, reader_issues: list[Issue], rows: list[Row], out_dir, config: dict, source_name: str
 ) -> list[Path]:
-    """Write summary.html and one email-<slug>.eml per named manager. Returns the paths, summary first.
+    """Write summary.html, one email-<slug>.eml and one list-<slug>.html per named manager. Returns the paths:
+    summary first, then the drafts, then the list pages, each in the order of the result.
 
-    Only files this tool wrote are replaced: a draft name taken by someone else's file moves to the next
-    free name, and a summary.html the tool did not write stops the run (OutputError) before anything is written.
+    Only files this tool wrote are replaced: a name taken by someone else's file moves the draft and its page to the
+    next free name, and a summary.html the tool did not write stops the run (OutputError) before anything is written.
     """
     out = Path(out_dir)
     summary = out / "summary.html"
@@ -111,21 +112,27 @@ def write_outputs(
             "please choose another folder with --out."
         )
     out.mkdir(parents=True, exist_ok=True)
-    slugs: set[str] = set()  # draft names in use; someone else's email-*.eml keeps its name
-    for old in out.glob("email-*.eml"):
-        if _is_own_draft(old):
-            old.unlink()
-        else:
-            slugs.add(old.name[len("email-"):-len(".eml")])
+    slugs: set[str] = set()  # names in use; someone else's email-*.eml or list-*.html keeps its name
+    for pattern, own in (("email-*.eml", _is_own_draft), ("list-*.html", _is_own_page)):
+        for old in out.glob(pattern):
+            if own(old):
+                old.unlink()
+            else:
+                slugs.add(old.stem.split("-", 1)[1])
 
-    eml_paths, links = [], {}
-    for manager, data in drafts_for(result, config, source_name):
-        path = out / f"email-{_unique_slug(manager, slugs)}.eml"
-        path.write_bytes(data)
-        eml_paths.append(path)
-        links[manager] = path.name
-    summary.write_text(render_summary(result, reader_issues, rows, config, source_name, links), encoding="utf-8")
-    return [summary, *eml_paths]
+    eml_paths, page_paths, links, pages = [], [], {}, {}
+    for (manager, data), (_, page) in zip(drafts_for(result, config, source_name),
+                                          list_pages_for(result, config, source_name)):
+        slug = _unique_slug(manager, slugs)
+        eml, html_page = out / f"email-{slug}.eml", out / f"list-{slug}.html"
+        eml.write_bytes(data)
+        html_page.write_text(page, encoding="utf-8")
+        eml_paths.append(eml)
+        page_paths.append(html_page)
+        links[manager], pages[manager] = eml.name, html_page.name
+    summary.write_text(render_summary(result, reader_issues, rows, config, source_name, links, page_links=pages),
+                       encoding="utf-8")
+    return [summary, *eml_paths, *page_paths]
 
 
 # ---------- email drafts ----------
@@ -144,6 +151,15 @@ def drafts_for(result: Result, config: dict, source_name: str = "the export") ->
         draft = _draft(manager, items, result.as_of, to, sender, config, source_name)
         drafts.append((manager, draft.as_bytes(policy=EML_POLICY)))
     return drafts
+
+
+def list_pages_for(result: Result, config: dict, source_name: str = "the export") -> list[tuple[str, str]]:
+    """(hiring manager, page) for each manager drafts_for writes a draft for: the list alone, to print or attach."""
+    return [
+        (manager, _list_page(_wording(manager, items, result.as_of)[0],
+                             manager_list_html(manager, items, result.as_of, config, source_name)))
+        for manager, items in result.by_manager.items() if manager and items
+    ]
 
 
 def _address_problem(manager: str, config: dict) -> str:
@@ -284,14 +300,26 @@ def _made_from(source_name: str, as_of: date) -> str:
     return f"This list was made from {_one_line(source_name)} on {_day(as_of)}."
 
 
+def _list_page(title: str, fragment: str) -> str:
+    """A manager's list on its own page, to print or attach. Rows are not split across printed pages."""
+    return (
+        f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">{GENERATOR_META}'
+        '<meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        f"<title>{escape(title)}</title><style>body{{margin:24px;background:#ffffff}}"
+        "@media print{body{margin:0}tr{break-inside:avoid;page-break-inside:avoid}}</style></head>\n"
+        f"<body>\n{fragment}\n</body></html>\n"
+    )
+
+
 # ---------- summary page ----------
 
 def render_summary(
     result: Result, reader_issues: list[Issue], rows: list[Row], config: dict, source_name: str,
     draft_links: dict[str, str], list_limit: Optional[int] = None, defaults: Optional[dict] = None,
-    web: bool = False, group_limit: Optional[int] = None,
+    web: bool = False, group_limit: Optional[int] = None, page_links: Optional[dict[str, str]] = None,
 ) -> str:
-    """The summary page as text. `draft_links` maps each hiring manager to the href of their draft.
+    """The summary page as text. `draft_links` maps each hiring manager to the href of their draft, and
+    `page_links` to the href of their list as a page (offered only beside a draft).
 
     `list_limit` keeps only that many of the longest-stuck rows in the list (the web version uses it to
     keep a page small); every number on the page still counts the whole file. `config` is the settings the
@@ -310,7 +338,7 @@ def render_summary(
         stuck = [
             _stuck_head(len(items), config),
             _numbers_html(items, result, config),
-            _drafts_html(result, config, draft_links, source_name),
+            _drafts_html(result, config, draft_links, page_links or {}, source_name),
             _controls_html(items, result),
             _no_manager_lede(result, rows),
             _list_html(items if list_limit is None else items[:list_limit], config),
@@ -423,9 +451,11 @@ def _numbers_html(items: list[StuckItem], result: Result, config: dict) -> str:
     ) + "</ul>"
 
 
-def _drafts_html(result: Result, config: dict, draft_links: dict[str, str], source_name: str) -> str:
+def _drafts_html(result: Result, config: dict, draft_links: dict[str, str], page_links: dict[str, str],
+                 source_name: str) -> str:
     """One entry per hiring manager with a draft: name, count, any address problem, "Download draft" and
-    "Write in Gmail" (with the email text in a hidden box for the script to copy)."""
+    "Write in Gmail" (with the email text in a hidden box for the script to copy), and a menu that also offers the
+    list as a page when there is one."""
     parts = ['<div class="drafts"><span class="h">Drafts to send</span>']
     taken: set[str] = set()
     managers = [m for m, items in result.by_manager.items() if m and items]
@@ -439,14 +469,18 @@ def _drafts_html(result: Result, config: dict, draft_links: dict[str, str], sour
         name = escape(manager)
         href = draft_links.get(manager)
         # a data: link has no file name of its own, so the browser is given one to save it under
-        save_as = f' download="email-{_unique_slug(manager, taken)}.eml"' if href and href.startswith("data:") else ""
+        slug = _unique_slug(manager, taken)
+        save_as = f' download="email-{slug}.eml"' if href and href.startswith("data:") else ""
+        page = page_links.get(manager) if href else None  # the page goes with the draft
+        page_item = (f'<a href="{escape(page)}"' + (f' download="list-{slug}.html"' if page.startswith("data:") else "")
+                     + ">Download as a page</a>") if page else ""
         parts.append(
             f'<span class="d"><span class="nm">{name}</span><span class="ct">{escape(count)}</span>'
             + (f'<span class="warn">{escape(problem)}</span>' if problem else "")
             + (_draft_buttons(manager, items, result.as_of, config, href, save_as, f"gm{n_manager}", source_name)
                if href
                else '<span class="ct">Draft not included</span>')
-            + f'<details class="more"><summary aria-label="More for {name}">&#8943;</summary><div class="menu">'
+            + f'<details class="more"><summary aria-label="More for {name}">&#8943;</summary><div class="menu">{page_item}'
             f'<button type="button" class="copym" data-m="{name}">Copy {name}\'s list as text</button>'
             f'<button type="button" class="showm" data-m="{name}">Show only {name}</button></div></details></span>'
         )
@@ -458,7 +492,8 @@ def _drafts_html(result: Result, config: dict, draft_links: dict[str, str], sour
 def _draft_buttons(manager: str, items: list[StuckItem], as_of: date, config: dict, href: str, save_as: str,
                    box: str, source_name: str) -> str:
     """"Download draft" (the one orange button), then "Write in Gmail", hidden until the script shows it. Its click
-    copies the email text (kept in a hidden text box) and opens the box `box`: how to paste it, and "Open Gmail"."""
+    copies the list as a table and as plain text (the table kept in a <template>, the text in a hidden text box) and
+    opens the box `box`: how to paste it, and "Open Gmail"."""
     link = _gmail_link(manager, items, as_of, config)
     copied = GMAIL_COPIED.format(name=manager) + ("" if "&to=" in link else GMAIL_NO_ADDRESS)
     failed = GMAIL_FAILED + ("" if "&to=" in link else GMAIL_NO_ADDRESS)
@@ -470,6 +505,7 @@ def _draft_buttons(manager: str, items: list[StuckItem], as_of: date, config: di
         f'<span class="gmfail" id="{box}fail" hidden>{escape(failed)}</span>'
         f'<textarea class="gmtext" readonly hidden aria-label="Email text for {escape(manager)}">'
         f'{escape(_plain_body(manager, items, as_of, config, source_name).rstrip(chr(10)))}</textarea>'
+        f'<template class="gmhtml">{manager_list_html(manager, items, as_of, config, source_name)}</template>'
         f'<a class="btn t gmopen" href="{escape(link)}" target="_blank" rel="noopener noreferrer">Open Gmail</a>'
         '<button type="button" class="gmx" aria-label="Close">&times;</button></span>'
     )
@@ -847,6 +883,14 @@ def _is_own_draft(path: Path) -> bool:
     return str(headers.get(DRAFT_HEADER, "")).strip() == "draft"
 
 
+def _is_own_page(path: Path) -> bool:
+    """True when the file is a list page this tool wrote (it carries the generator mark)."""
+    try:
+        return GENERATOR_META in path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+
+
 def _manager_addresses(config: dict) -> dict[str, str]:
     emails = config.get("manager_emails", {})
     if not isinstance(emails, dict):
@@ -1034,10 +1078,14 @@ $('.gm').forEach(function(btn){btn.hidden=false;var box=id(btn.getAttribute('ari
  t=box.querySelector('.gmtext'),ok=box.querySelector('.gmok'),bad=box.querySelector('.gmfail'),go=box.querySelector('.gmopen');
  function show(copied){ok.hidden=!copied;bad.hidden=copied;t.hidden=copied;box.setAttribute('aria-labelledby',(copied?ok:bad).id);
   box.hidden=false;btn.setAttribute('aria-expanded','true');if(copied)go.focus();else{t.focus();t.select()}}
- btn.addEventListener('click',function(){if(gmOpen)gmHide(gmOpen);gmOpen=me;var c=D.createElement('textarea'),done=false;
+ function plain(){var c=D.createElement('textarea'),done=false;
   c.value=t.value;c.setAttribute('readonly','');c.style.position='fixed';c.style.opacity='0';
   D.body.appendChild(c);c.select();try{done=D.execCommand('copy')}catch(e){}D.body.removeChild(c);
-  if(done)show(true);else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(function(){show(true)},function(){show(false)});else show(false)});
+  if(done)show(true);else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(function(){show(true)},function(){show(false)});else show(false)}
+ // the list as a table and as plain text in one go, so Gmail pastes the table; the text alone if that is refused
+ btn.addEventListener('click',function(){if(gmOpen)gmHide(gmOpen);gmOpen=me;var h=box.querySelector('.gmhtml');
+  if(h&&window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){try{navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([h.innerHTML],{type:'text/html'}),'text/plain':new Blob([t.value],{type:'text/plain'})})]).then(function(){show(true)},plain)}catch(e){plain()}}
+  else plain()});
  box.querySelector('.gmx').addEventListener('click',gmClose)});
 D.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&gmOpen){ev.preventDefault();gmClose()}});
 // Info icons: the text shows on hover, focus or tap, beside the icon; Escape, moving away or tapping elsewhere closes

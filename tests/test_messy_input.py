@@ -89,7 +89,9 @@ class SamePersonTwoJobsTest(PipelineTestCase):
         run = self.run_fixture("two_jobs.csv")
         self.assertIn("Also applying for: Electrician (Interview Requested)", run.drafts["email-dana-wu.eml"])
         self.assertIn("Also applying for: Plumber (Offer Sent)", run.drafts["email-mike-torres.eml"])
-        page = re.sub(r'<textarea class="gmtext".*?</textarea>', "", run.summary, flags=re.S)  # the emails' text
+        # the emails' text and the table "Write in Gmail" copies
+        page = re.sub(r'<textarea class="gmtext".*?</textarea>|<template class="gmhtml">.*?</template>', "",
+                      run.summary, flags=re.S)
         self.assertEqual(page.count("Electrician (Interview Requested)"), 1)  # Dana's list on the page
 
 

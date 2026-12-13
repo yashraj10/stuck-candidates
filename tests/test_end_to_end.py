@@ -37,7 +37,7 @@ class SampleRunTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             sorted(p.name for p in out.iterdir()),
-            ["email-dana-wu.eml", "email-mike-torres.eml", "summary.html"]
+            ["email-dana-wu.eml", "email-mike-torres.eml", "list-dana-wu.html", "list-mike-torres.html", "summary.html"]
         )
 
         msg, plain = plain_body(out / "email-dana-wu.eml")
@@ -58,6 +58,9 @@ class SampleRunTest(unittest.TestCase):
 
         self.assertIn(f"Files written to {out}", result.stdout)
         self.assertIn(f"Summary page: {out / 'summary.html'}", result.stdout)
+        # prompt 12b: each manager's list as a page, listed after the drafts
+        self.assertIn(f"  Email draft:  {out / 'email-mike-torres.eml'}\n  List page:    {out / 'list-dana-wu.html'}\n"
+                      f"  List page:    {out / 'list-mike-torres.html'}\n", result.stdout)
         self.assertIn(f"Email draft:  {out / 'email-dana-wu.eml'}", result.stdout)
         self.assertIn(f"Email draft:  {out / 'email-mike-torres.eml'}", result.stdout)
         self.assertTrue(result.stdout.rstrip().endswith(

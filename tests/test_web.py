@@ -327,6 +327,45 @@ class WebFixesTest(unittest.TestCase):
         self.assertNotIn("Draft not included", page)
         self.assertNotIn("include email drafts", page)
 
+    # prompt 12b: each manager's list as a table, copied for Gmail and offered as a page
+    def test_each_included_manager_has_one_html_copy_and_one_page_link(self):
+        from stuck_candidates.output import list_pages_for, manager_list_html
+        config = load_config(None)
+        rows = read_export(SAMPLE, config)[0]
+        from stuck_candidates.rules import find_stuck
+        result = find_stuck(rows, config, date(2026, 11, 30))
+        _, _, page = check(SAMPLE.read_bytes())
+        self.assertEqual(page.count('<template class="gmhtml">'), 2)
+        links = re.findall(r'<a href="data:text/html;base64,([^"]+)" download="(list-[a-z-]+\.html)">'
+                           r'Download as a page</a>', page)
+        self.assertEqual([name for _, name in links], ["list-dana-wu.html", "list-mike-torres.html"])
+        pages = dict(list_pages_for(result, config, "sample_export.csv"))
+        for (data, _), manager in zip(links, ("Dana Wu", "Mike Torres")):
+            self.assertEqual(base64.b64decode(data).decode("utf-8"), pages[manager])
+            fragment = manager_list_html(manager, result.by_manager[manager], result.as_of, config,
+                                         "sample_export.csv")
+            self.assertIn(f'<template class="gmhtml">{fragment}</template>', page)
+        self.assertIn("This list was made from sample_export.csv on 30 Nov 2026.", page)
+
+    def test_html_copies_and_page_links_go_with_the_drafts(self):
+        with mock.patch.object(web, "MAX_INLINE_DRAFT_BYTES", 100):
+            _, _, page = check(SAMPLE.read_bytes())
+        self.assertNotIn('<template class="gmhtml">', page)
+        self.assertNotIn("data:text/html", page)
+        self.assertNotIn("Download as a page", page)
+
+    def test_twelve_thousand_rows_stay_under_the_limit_without_copies_or_pages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            export = Path(tmp) / "big.csv"
+            generate(export, 12_000, seed=1)
+            status, _, page = check(export.read_bytes(), name="big.csv")
+        self.assertEqual(status, 200)
+        self.assertLessEqual(len(page.encode()), web.MAX_PAGE_BYTES)
+        self.assertIn("too large for the web version to include email drafts", page)
+        for gone in ('<template class="gmhtml">', "data:text/html", "Download as a page", "Write in Gmail"):
+            self.assertNotIn(gone, page)
+        self.assertGreater(len(list_rows(page)), 0)
+
     def test_list_is_trimmed_only_after_the_drafts_are_gone(self):
         with mock.patch.object(web, "MAX_INLINE_DRAFT_BYTES", 100):
             full = check(SAMPLE.read_bytes())[2]
@@ -380,9 +419,9 @@ class WebFixesTest(unittest.TestCase):
 
     def test_post_to_the_root_paths_runs_the_check(self):
         """The host may pass on the rewrite's destination instead of /check, so a POST there is a check too."""
-        def same(page):  # each draft has a random MIME boundary and names the file, so compare with the draft links
-            # blanked out
-            return re.sub(r'data:message/rfc822;base64,[^"]*', "DRAFT",
+        def same(page):  # each draft has a random MIME boundary, and each draft and list page names the file, so
+            # compare with their links blanked out
+            return re.sub(r'data:(message/rfc822|text/html);base64,[^"]*', "DRAFT",
                           page.replace("root post.csv", "sample_export.csv"))
 
         expected = check(SAMPLE.read_bytes(), path="/check")

@@ -90,9 +90,11 @@ class OutputTests(unittest.TestCase):
     def test_two_managers_and_unassigned_give_two_drafts_and_summary(self):
         paths, _ = self.run_outputs(self.two_managers())
         self.assertEqual(paths, [self.out / "summary.html", self.out / "email-dana-wu.eml",
-                                 self.out / "email-mike-torres.eml"])
+                                 self.out / "email-mike-torres.eml", self.out / "list-dana-wu.html",
+                                 self.out / "list-mike-torres.html"])
         self.assertEqual(sorted(p.name for p in self.out.iterdir()),
-                         ["email-dana-wu.eml", "email-mike-torres.eml", "summary.html"])
+                         ["email-dana-wu.eml", "email-mike-torres.eml", "list-dana-wu.html", "list-mike-torres.html",
+                          "summary.html"])
 
     # 2
     def test_drafts_parse_back_with_headers_and_every_candidate(self):
@@ -225,7 +227,8 @@ class OutputTests(unittest.TestCase):
             "Dana-Wu": [make_item(make_row(3, "Bo Chan", "Dana-Wu"))],
         })
         paths, _ = self.run_outputs(result)
-        self.assertEqual([p.name for p in paths[1:]], ["email-dana-wu.eml", "email-dana-wu-2.eml"])
+        self.assertEqual([p.name for p in paths[1:]], ["email-dana-wu.eml", "email-dana-wu-2.eml",
+                                                        "list-dana-wu.html", "list-dana-wu-2.html"])
 
     # 8
     def test_stale_drafts_removed_other_files_kept(self):

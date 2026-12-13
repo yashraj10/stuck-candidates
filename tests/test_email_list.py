@@ -9,7 +9,8 @@ import unittest
 from html.parser import HTMLParser
 from pathlib import Path
 
-from stuck_candidates.output import drafts_for, manager_list_html, write_outputs
+from stuck_candidates.output import (drafts_for, list_pages_for, manager_list_html, render_summary,
+                                     write_outputs)
 from tests.test_output import AS_OF, make_item, make_result, make_row, parse, rows_of
 
 CONFIG = {"manager_emails": {"dana wu": "dana@example.com"}, "office_manager_email": "office@example.com"}
@@ -135,10 +136,13 @@ class EscapingTest(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def test_hostile_values_are_text_in_the_draft(self):
+    def test_hostile_values_are_text_in_the_draft_the_page_and_the_gmail_copy(self):
         write_outputs(self.result, [], rows_of(self.result), self.out, CONFIG, "<i>export</i>.csv")
         _, plain, draft_html = parse(self.out / "email-dana-wu.eml")
-        for where, text in (("draft", draft_html),):
+        page = (self.out / "list-dana-wu.html").read_text(encoding="utf-8")
+        summary = (self.out / "summary.html").read_text(encoding="utf-8")
+        copy = re.search(r'<template class="gmhtml">(.*?)</template>', summary, re.S).group(1)
+        for where, text in (("draft", draft_html), ("page", page), ("gmail copy", copy)):
             with self.subTest(where):
                 self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", text)
                 self.assertIn("&lt;b&gt;Plumber&lt;/b&gt;", text)
@@ -168,6 +172,79 @@ class DraftFileTest(unittest.TestCase):
         body = msg.get_body(("html",)).get_content()
         self.assertNotIn("<style", body)
         self.assertIn(manager_list_html("Dana Wu", mixed().by_manager["Dana Wu"], AS_OF, CONFIG, "export.csv"), body)
+
+
+class ListPageFileTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.out = Path(self._tmp.name)
+        self.result = make_result({
+            "Dana Wu": [make_item(make_row(2, "Ann Bell", "Dana Wu"), days=20)],
+            "Mike Torres": [make_item(make_row(3, "Bo Chan", "Mike Torres"), days=9)],
+            "": [make_item(make_row(4, "Cy Dore", ""), days=9)],
+        })
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def write(self):
+        return write_outputs(self.result, [], rows_of(self.result), self.out, CONFIG, "export.csv")
+
+    def test_one_page_per_manager_next_to_the_drafts(self):
+        paths = self.write()
+        self.assertEqual([p.name for p in paths], ["summary.html", "email-dana-wu.eml", "email-mike-torres.eml",
+                                                   "list-dana-wu.html", "list-mike-torres.html"])
+        page = (self.out / "list-dana-wu.html").read_text(encoding="utf-8")
+        self.assertTrue(page.startswith("<!DOCTYPE html>"))
+        for part in ('<meta charset="utf-8">', '<meta name="generator" content="stuck-candidates">',
+                     '<meta name="robots" content="noindex">',
+                     "<title>Stuck candidates: 1 needs your attention (as of 30 Nov 2026)</title>",
+                     "page-break-inside:avoid", "break-inside:avoid"):
+            self.assertIn(part, page)
+        self.assertIn(manager_list_html("Dana Wu", self.result.by_manager["Dana Wu"], AS_OF, CONFIG, "export.csv"),
+                      page)
+        self.assertEqual(dict(list_pages_for(self.result, CONFIG, "export.csv"))["Dana Wu"], page)
+        self.assertNotIn("Cy Dore", page + (self.out / "list-mike-torres.html").read_text(encoding="utf-8"))
+
+    def test_own_pages_are_replaced_and_other_files_left_alone(self):
+        self.write()
+        (self.out / "list-dana-wu.html").rename(self.out / "list-old-manager.html")  # from an earlier run
+        (self.out / "list-mike-torres.html").write_text("someone else's page", encoding="utf-8")
+        paths = self.write()
+        self.assertFalse((self.out / "list-old-manager.html").exists())
+        self.assertEqual((self.out / "list-mike-torres.html").read_text(encoding="utf-8"), "someone else's page")
+        self.assertIn("list-mike-torres-2.html", [p.name for p in paths])
+        self.assertIn("email-mike-torres-2.eml", [p.name for p in paths])  # a draft and its page share a name
+
+    def test_summary_offers_the_page_in_each_managers_menu_and_the_html_copy(self):
+        self.write()
+        summary = (self.out / "summary.html").read_text(encoding="utf-8")
+        self.assertIn('<a href="list-dana-wu.html">Download as a page</a>', summary)
+        self.assertIn('<a href="list-mike-torres.html">Download as a page</a>', summary)
+        self.assertEqual(summary.count('<template class="gmhtml">'), 2)
+        copy = re.search(r'<template class="gmhtml">(.*?)</template>', summary, re.S).group(1)
+        self.assertEqual(copy, manager_list_html("Dana Wu", self.result.by_manager["Dana Wu"], AS_OF, CONFIG,
+                                                 "export.csv"))
+
+    def test_page_without_drafts_offers_neither(self):
+        page = render_summary(self.result, [], rows_of(self.result), CONFIG, "export.csv", {})
+        self.assertNotIn('<template class="gmhtml">', page)
+        self.assertNotIn("Download as a page", page)
+
+
+class GmailCopyScriptTest(unittest.TestCase):
+    def test_click_copies_html_and_plain_text_in_one_go_then_falls_back(self):
+        from stuck_candidates.output import SUMMARY_SCRIPT
+        gm = SUMMARY_SCRIPT.split("$('.gm').forEach")[1].split("D.addEventListener('keydown'")[0]
+        self.assertIn("navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([h.innerHTML],"
+                      "{type:'text/html'}),'text/plain':new Blob([t.value],{type:'text/plain'})})])", gm)
+        self.assertIn("window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write", gm)
+        # fallback 1: the plain text alone; fallback 2: the text box, selected
+        self.assertIn("navigator.clipboard.writeText(t.value)", gm)
+        self.assertIn("t.focus();t.select()", gm)
+        # the click tries both formats first; the text alone only when that is missing or refused
+        self.assertIn("{type:'text/plain'})})]).then(function(){show(true)},plain)}catch(e){plain()}}\n  else plain()",
+                      gm)
 
 
 if __name__ == "__main__":

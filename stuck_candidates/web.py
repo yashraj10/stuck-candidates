@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, unquote
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 from .config import ConfigError, apply_rules, load_config, rules_of
-from .output import MAIN_OPEN, SUMMARY_CSS, WRAP_OPEN, drafts_for, render_summary
+from .output import MAIN_OPEN, SUMMARY_CSS, WRAP_OPEN, drafts_for, list_pages_for, render_summary
 from .reader import ExportError, read_export_bytes
 from .rules import find_stuck
 
@@ -221,14 +221,18 @@ def _check(environ: dict, start_response: Callable, config_path: Optional[str]) 
     before = query.get("before", [""])[0]  # how many were stuck before, sent by the Rules screen
     links = {manager: "data:message/rfc822;base64," + base64.b64encode(eml).decode("ascii")
              for manager, eml in drafts_for(result, config, name)}
-    drafts_left_out = sum(len(link) for link in links.values()) > MAX_INLINE_DRAFT_BYTES
+    pages = {manager: "data:text/html;base64," + base64.b64encode(page.encode("utf-8")).decode("ascii")
+             for manager, page in list_pages_for(result, config, name)}
+    # each manager's draft, list page and the table "Write in Gmail" copies (about the page's size again) go together
+    inline = sum(len(link) for link in links.values()) + 2 * sum(len(link) for link in pages.values())
+    drafts_left_out = inline > MAX_INLINE_DRAFT_BYTES
     if drafts_left_out:  # drafts go first, so the list keeps as many stuck candidates as possible
-        links = {}
+        links, pages = {}, {}
     total = sum(len(items) for items in result.by_manager.values())
 
     def render(limit: Optional[int], groups: Optional[int] = None) -> str:
         page = render_summary(result, reader_issues, rows, config, name, links, list_limit=limit, defaults=defaults,
-                              web=True, group_limit=groups)
+                              web=True, group_limit=groups, page_links=pages)
         notices = _applied_notice(total, before) if applied else ""
         if drafts_left_out:
             notices += ("<p><b>This file is too large for the web version to include email drafts; run the tool on "

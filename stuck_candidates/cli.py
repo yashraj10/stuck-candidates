@@ -130,10 +130,12 @@ def format_summary(path: Path, rows: list[Row], issues: list[Issue]) -> str:
 
 
 def format_written(out_dir: Path, written: list[Path]) -> str:
-    """Where the files went and what to do next. `written` is the summary page, then the drafts."""
-    summary, drafts = written[0], written[1:]
+    """Where the files went and what to do next. `written` is the summary page, the drafts, then the list pages."""
+    summary = written[0]
+    drafts = [p for p in written[1:] if p.suffix == ".eml"]
     out = [f"Files written to {out_dir}", f"  Summary page: {summary}"]
     out += [f"  Email draft:  {draft}" for draft in drafts]
+    out += [f"  List page:    {page}" for page in written[1:] if page.suffix == ".html"]
     if drafts:
         out += ["", f"Open {summary} in your browser, check it, then send each draft."]
     else:
