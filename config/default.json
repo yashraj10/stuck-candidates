@@ -8,5 +8,15 @@
     "status_date": ["Status Date", "Date"],
     "score": ["Assessment Score", "Score"]
   },
-  "date_formats": ["%Y-%m-%d", "%d %b %Y", "%m/%d/%Y", "%d %B %Y", "%b %d, %Y", "%B %d, %Y", "%m/%d/%y"]
+  "date_formats": ["%Y-%m-%d", "%d %b %Y", "%m/%d/%Y", "%d %B %Y", "%b %d, %Y", "%B %d, %Y", "%m/%d/%y"],
+  "default_min_days": 8,
+  "stages": [
+    {"status": "New candidate", "min_days": 8, "reason": "New candidate, not reviewed for more than a week", "action": "Review the application and send the assessment"},
+    {"status": "Send Assessment", "min_days": 8, "reason": "Assessment not completed after more than a week", "action": "Check the assessment was sent and remind the candidate"},
+    {"status": "Assessment Completed", "min_days": 3, "flag_without_date": true, "reason": "Finished the assessment but nobody has called", "action": "Call the candidate"},
+    {"status": "Interview Requested", "min_days": 3, "flag_without_date": true, "reason": "Invited to interview but has not booked", "action": "Chase the interview booking"},
+    {"status": "Interview Scheduled", "min_days": 8, "reason": "Interview scheduled more than a week ago, no update since", "action": "Confirm the interview happened and update the status"},
+    {"status": "Offer Sent", "min_days": 8, "reason": "Offer sent more than a week ago, no answer recorded", "action": "Follow up on the offer"},
+    {"status": "Rejected", "closed": true}
+  ]
 }

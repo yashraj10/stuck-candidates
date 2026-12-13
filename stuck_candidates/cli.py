@@ -1,14 +1,17 @@
-"""Command line: python3 stuck.py <export.csv> [--config PATH]."""
+"""Command line: python3 stuck.py <export.csv> [--config PATH] [--as-of YYYY-MM-DD]."""
 from __future__ import annotations
 
 import argparse
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
+from datetime import date, datetime
 from pathlib import Path
 from typing import Optional
 
 from .config import ConfigError, load_config
+from .models import DISPOSITIONS, Result
 from .reader import ExportError, Issue, Row, read_export
+from .rules import find_stuck
 
 # Order and wording of the issue groups in the printed summary.
 HEADINGS = {
@@ -25,6 +28,22 @@ HEADINGS = {
     "blank_date": "Candidates with no status date",
     "bad_date": "Candidates whose status date could not be read",
     "bad_score": "Candidates whose assessment score is not a whole number",
+    "duplicate_row": "Rows that appear twice (counted once)",
+    "status_conflict": "Candidates with two statuses for the same job (the latest was used)",
+    "ambiguous_job": "Job titles used by more than one hiring manager (treated as separate jobs)",
+    "unknown_status": "Statuses the tool does not know (general rule used)",
+    "future_date": "Candidates whose status date is in the future (not checked)",
+}
+# Plain-English label per disposition, in DISPOSITIONS order.
+DISPOSITION_LABELS = {
+    "stuck": "Stuck",
+    "on_track": "On track",
+    "closed": "Closed (rejected)",
+    "duplicate": "Duplicate rows (counted once)",
+    "superseded": "Older statuses replaced by a newer one",
+    "no_date": "No status date, so cannot tell how long",
+    "no_status": "No status",
+    "future_date": "Status date in the future",
 }
 SKIP_CODES = {"blank_row", "no_identity"}
 MAX_SHOWN = 10
@@ -36,7 +55,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     )
     parser.add_argument("export", help="the CSV file exported from Discovered")
     parser.add_argument("--config", help="settings file to use instead of config/default.json")
+    parser.add_argument("--as-of", help="check as if today were this date, written YYYY-MM-DD (default: today)")
     args = parser.parse_args(argv)
+
+    as_of = date.today()
+    if args.as_of is not None:
+        try:
+            as_of = datetime.strptime(args.as_of, "%Y-%m-%d").date()
+        except ValueError:
+            return _fail(f"The --as-of date '{args.as_of}' could not be read; write it like 2026-11-30.")
 
     path = Path(args.export)
     if not path.exists():
@@ -51,7 +78,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     except OSError:
         return _fail(f"Could not open the file {path}, so nothing was checked.")
 
-    print(format_summary(path, rows, issues))
+    result = find_stuck(rows, config, as_of)
+    print(format_summary(path, rows, issues + result.issues))
+    print()
+    print(format_result(result))
     return 0
 
 
@@ -81,5 +111,24 @@ def format_summary(path: Path, rows: list[Row], issues: list[Issue]) -> str:
         lines = [str(i.line) for i in group if i.line is not None]
         if lines:
             more = f" and {len(lines) - MAX_SHOWN} more" if len(lines) > MAX_SHOWN else ""
-            out.append(f"  Lines {', '.join(lines[:MAX_SHOWN])}{more}")
+            out.append(f"  {'Line' if len(lines) == 1 else 'Lines'} {', '.join(lines[:MAX_SHOWN])}{more}")
+    return "\n".join(out)
+
+
+def format_result(result: Result) -> str:
+    """The as-of date, what happened to each row, then each manager's stuck list."""
+    counts = Counter(result.dispositions.values())
+    out = [f"Checked as of {result.as_of:%Y-%m-%d}", "", "What happened to each row"]
+    out += [f"  {DISPOSITION_LABELS[d]}: {counts[d]}" for d in DISPOSITIONS if counts[d]]
+    for manager, items in result.by_manager.items():
+        out += ["", f"{manager or 'No hiring manager'} ({len(items)} stuck)"]
+        for item in items:
+            row = item.row
+            days = "date missing" if item.days is None else f"{item.days} day{'' if item.days == 1 else 's'}"
+            line = f"  {row.name or row.email} | {row.job_title or 'no job title'} | {item.reason} | {days} | {item.action}"
+            if item.also_applying:
+                line += f" | also applying for {', '.join(item.also_applying)}"
+            out.append(line)
+    if not result.by_manager:
+        out += ["", "Nobody is stuck."]
     return "\n".join(out)
