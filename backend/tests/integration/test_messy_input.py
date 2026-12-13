@@ -10,10 +10,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.pipeline_check import AS_OF, Run, assert_accounted, assert_told, fold, list_rows, run_pipeline
+from tests.support.pipeline_check import AS_OF, Run, assert_accounted, assert_told, fold, list_rows, run_pipeline
 
-ROOT = Path(__file__).resolve().parent.parent
-FIXTURES = ROOT / "tests" / "fixtures"
+ROOT = Path(__file__).resolve().parents[3]  # the repository root
+FIXTURES = ROOT / "backend" / "tests" / "fixtures"
 
 
 class PipelineTestCase(unittest.TestCase):

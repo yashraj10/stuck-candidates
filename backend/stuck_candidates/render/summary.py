@@ -1,31 +1,21 @@
-"""Write one email draft per hiring manager and one summary page for the office manager."""
+"""The summary page for the office manager: four screens (Stuck, Data problems, Not stuck, Rules)."""
 from __future__ import annotations
 
-import email.policy
 import json
-import re
-import unicodedata
-from datetime import date, datetime
-from email.errors import HeaderParseError
-from email.headerregistry import Address
-from email.message import EmailMessage
-from email.parser import BytesHeaderParser
+from datetime import date
 from html import escape
-from pathlib import Path
 from typing import Optional
-from urllib.parse import quote
 
-from .config import open_reason, rules_of, text_key
-from .models import DISPOSITIONS, Result, StuckItem, outcome_label
-from .reader import SKIP_CODES, Issue, Row
-from .rules import DEFAULT_ACTION, _with_first_spellings, candidate_key
+from ..core.config import open_reason, rules_of, text_key
+from ..core.models import DISPOSITIONS, Result, StuckItem, outcome_label
+from ..core.reader import SKIP_CODES, Issue, Row
+from ..core.rules import DEFAULT_ACTION, _with_first_spellings, candidate_key
+from .common import (GENERATOR_META, SEVERITY, _band, _count, _day, _days, _general_limit, _one_line,
+                     _unique_slug)
+from .drafts import _address_problem, _gmail_link, _plain_body, manager_list_html
 
-MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-EML_POLICY = email.policy.default.clone(linesep="\r\n")  # .eml files use CRLF line endings
-DRAFT_HEADER = "X-Stuck-Candidates"  # value "draft": marks a draft this tool wrote, so a rerun may replace it
-GENERATOR_META = '<meta name="generator" content="stuck-candidates">'  # the same mark on summary.html
-WRAP_OPEN = '<div class="wrap">'  # the body of the web version's own pages (upload page, messages)
 MAIN_OPEN = "<main>"  # the summary page's screens start here; the web version adds its notices after it
+
 
 # Plain-English heading per issue code, in the order the groups are shown.
 ISSUE_HEADINGS = {
@@ -53,11 +43,9 @@ ISSUE_HEADINGS = {
     "unknown_status": "Statuses the tool does not know (general rule used)",
     "future_date": "Candidates whose status date is in the future (not checked)",
 }
-class OutputError(Exception):
-    """The output folder cannot be used. The message is shown to the user."""
-
-
 NO_DECISION = "no_decision"  # a row the rules gave no disposition; should not happen, but never hide it
+
+
 # "Not stuck": one group per outcome, in this order, each with a short name and a one-sentence reason.
 ELSE_GROUPS = {
     "on_track": ("On track", "They have moved recently enough under the rules in use."),
@@ -74,8 +62,6 @@ ELSE_GROUPS = {
     NO_DECISION: ("No decision", "The tool gave these rows no decision. This is a fault in the tool; please report "
                                  "it."),
 }
-SEVERITY = {"b3": "Very late", "b2": "Late", "b1": "Due", "none": "No date"}  # always shown as words, not colour alone
-GMAIL_COMPOSE = "https://mail.google.com/mail/"  # Gmail's new-message page; ?view=cm&fs=1 opens it full size
 GMAIL_COPIED = "{name}'s list is copied. In Gmail, click in the message and press Cmd+V (Ctrl+V on Windows)."
 GMAIL_FAILED = ("Copying did not work. The text below is selected: press Cmd+C (Ctrl+C on Windows) to copy it, then "
                 "open Gmail, click in the message and paste it.")
@@ -86,232 +72,7 @@ DRAFTS_INFO = ('"Download draft" saves that email draft, for you to open in your
 PAGE_SIZE = 100  # list rows the script shows before "Show 100 more"; the same number is PAGE in SUMMARY_SCRIPT
 CHANGED_MARK = '<span class="chg" hidden>Changed</span>'  # on a Rules row the script finds changed
 SETTINGS_FILE = "stuck-settings.json"  # the name the Rules screen saves a settings file under; also in SUMMARY_SCRIPT
-FALLBACK_MIN_DAYS = 8  # only hand-made settings in tests lack default_min_days; load_config requires it
 
-# Each manager's list as email-safe HTML: tables and inline styles only, readable with every style stripped.
-EMAIL_FONT = "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif"
-EMAIL_INK, EMAIL_SOFT, EMAIL_LINE, EMAIL_HEAD = "#1d2b2e", "#5d6b6f", "#d5e3e2", "#0F3833"
-BAND_COLOURS = {"b3": "#b3261e", "b2": "#b4500b", "b1": "#8a6100", "none": EMAIL_SOFT}  # the page's --b3/--b2/--b1
-EMAIL_COLUMNS = ("Candidate", "Job", "Waiting", "Why", "Next step")
-
-
-def write_outputs(
-    result: Result, reader_issues: list[Issue], rows: list[Row], out_dir, config: dict, source_name: str
-) -> list[Path]:
-    """Write summary.html, one email-<slug>.eml and one list-<slug>.html per named manager. Returns the paths:
-    summary first, then the drafts, then the list pages, each in the order of the result.
-
-    Only files this tool wrote are replaced: a name taken by someone else's file moves the draft and its page to the
-    next free name, and a summary.html the tool did not write stops the run (OutputError) before anything is written.
-    """
-    out = Path(out_dir)
-    summary = out / "summary.html"
-    if summary.is_file() and GENERATOR_META not in summary.read_text(encoding="utf-8", errors="replace"):
-        raise OutputError(
-            f"The folder {out} already has a summary.html that this tool did not write, so nothing was saved; "
-            "please choose another folder with --out."
-        )
-    out.mkdir(parents=True, exist_ok=True)
-    slugs: set[str] = set()  # names in use; someone else's email-*.eml or list-*.html keeps its name
-    for pattern, own in (("email-*.eml", _is_own_draft), ("list-*.html", _is_own_page)):
-        for old in out.glob(pattern):
-            if own(old):
-                old.unlink()
-            else:
-                slugs.add(old.stem.split("-", 1)[1])
-
-    eml_paths, page_paths, links, pages = [], [], {}, {}
-    for (manager, data), (_, page) in zip(drafts_for(result, config, source_name),
-                                          list_pages_for(result, config, source_name)):
-        slug = _unique_slug(manager, slugs)
-        eml, html_page = out / f"email-{slug}.eml", out / f"list-{slug}.html"
-        eml.write_bytes(data)
-        html_page.write_text(page, encoding="utf-8")
-        eml_paths.append(eml)
-        page_paths.append(html_page)
-        links[manager], pages[manager] = eml.name, html_page.name
-    summary.write_text(render_summary(result, reader_issues, rows, config, source_name, links, page_links=pages),
-                       encoding="utf-8")
-    return [summary, *eml_paths, *page_paths]
-
-
-# ---------- email drafts ----------
-
-def drafts_for(result: Result, config: dict, source_name: str = "the export") -> list[tuple[str, bytes]]:
-    """(hiring manager, .eml bytes) for each named manager with a stuck candidate, in the order of the result."""
-    addresses = _manager_addresses(config)
-    sender_text = config.get("office_manager_email", "")
-    sender = _address("", sender_text) if isinstance(sender_text, str) and sender_text.strip() else None
-    drafts = []
-    for manager, items in result.by_manager.items():
-        if not manager or not items:
-            continue
-        raw_address = addresses.get(_key(manager), "")
-        to = _address(manager, raw_address) if raw_address else None
-        draft = _draft(manager, items, result.as_of, to, sender, config, source_name)
-        drafts.append((manager, draft.as_bytes(policy=EML_POLICY)))
-    return drafts
-
-
-def list_pages_for(result: Result, config: dict, source_name: str = "the export") -> list[tuple[str, str]]:
-    """(hiring manager, page) for each manager drafts_for writes a draft for: the list alone, to print or attach."""
-    return [
-        (manager, _list_page(_wording(manager, items, result.as_of)[0],
-                             manager_list_html(manager, items, result.as_of, config, source_name)))
-        for manager, items in result.by_manager.items() if manager and items
-    ]
-
-
-def _address_problem(manager: str, config: dict) -> str:
-    """What is wrong with a manager's address in the settings, or "" when it can be used."""
-    raw_address = _manager_addresses(config).get(_key(manager), "")
-    if not raw_address:
-        return "No email address on file; add one to the settings file"
-    if _address(manager, raw_address) is None:
-        return f"The email address on file ({raw_address}) is not valid; fix it in the settings file"
-    return ""
-
-
-def _draft(
-    manager: str, items: list[StuckItem], as_of: date, to: Optional[Address], sender: Optional[Address],
-    config: dict, source_name: str,
-) -> EmailMessage:
-    msg = EmailMessage()
-    if to:
-        msg["To"] = to
-    if sender:
-        msg["From"] = sender
-    subject = _wording(manager, items, as_of)[0]
-    msg["Subject"] = subject
-    msg["X-Unsent"] = "1"
-    msg[DRAFT_HEADER] = "draft"
-    msg.set_content(_plain_body(manager, items, as_of, config, source_name))
-    fragment = manager_list_html(manager, items, as_of, config, source_name)
-    msg.add_alternative(
-        f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>{escape(subject)}</title></head>'
-        f'<body style="margin:0;padding:16px;background:#ffffff">\n{fragment}\n</body></html>\n', subtype="html")
-    return msg
-
-
-def _wording(manager: str, items: list[StuckItem], as_of: date) -> tuple[str, str, str, str]:
-    """Subject, greeting name, opening and closing of a manager's email: one wording for every way it is sent."""
-    n, people = len(items), len({candidate_key(i.row) for i in items})
-    count = str(n) if people == n else f"{n} applications from {_count(people, 'candidate')}"
-    subject = f"Stuck candidates: {count} {'needs' if n == 1 else 'need'} your attention (as of {_day(as_of)})"
-    who = f"{n} of your candidates" if people == n else f"{n} applications from {people} of your candidates"
-    opening = (
-        f"{who} {'has' if n == 1 else 'have'} been waiting longer than they should "
-        f"as of {_day(as_of)}. The longest wait is first."
-    )
-    closing = "Please update their status in Discovered once you have acted. Thank you."
-    return subject, _one_line(manager), opening, closing
-
-
-def _plain_body(manager: str, items: list[StuckItem], as_of: date, config: dict, source_name: str) -> str:
-    """The plain-text email: the draft's text part, and the text "Write in Gmail" copies. The same candidates in the
-    same order as the table in manager_list_html, so the two never disagree."""
-    _, name, opening, closing = _wording(manager, items, as_of)
-    lines = [f"Hello {name},", "", opening]
-    for item in _email_order(items):
-        lines += ["", *_plain_item(item, config)]
-    lines += ["", closing, _made_from(source_name, as_of), ""]
-    return "\n".join(lines)
-
-
-def _gmail_link(manager: str, items: list[StuckItem], as_of: date, config: dict) -> str:
-    """A link that opens a new Gmail message with the address and subject filled in and an empty body, ready for the
-    paste. It never carries the email text or anything about a candidate: links end up in browser history and server
-    logs."""
-    raw_address = _manager_addresses(config).get(_key(manager), "")
-    to = _address(manager, raw_address) if raw_address else None
-    query = "view=cm&fs=1" + (f"&to={quote(to.addr_spec, safe='')}" if to else "")
-    return f"{GMAIL_COMPOSE}?{query}&su={quote(_wording(manager, items, as_of)[0], safe='')}"
-
-
-def _plain_item(item: StuckItem, config: dict) -> list[str]:
-    row = item.row
-    who = _one_line(row.name or row.email)
-    days, word = _waiting_words(item, config)
-    lines = [f"- {who}" + (f" <{_one_line(row.email)}>" if row.name and row.email else ""),
-             f"  Job: {_one_line(row.job_title) or 'No job title'}",
-             f"  Waiting: {days} ({word})",
-             f"  Why: {_one_line(item.reason)}",
-             f"  Next step: {_one_line(item.action)}"]
-    if item.also_applying:
-        lines.append(f"  Also applying for: {_one_line(', '.join(item.also_applying))}")
-    return lines
-
-
-def manager_list_html(manager: str, items: list[StuckItem], as_of: date, config: dict, source_name: str) -> str:
-    """One manager's list as email-safe HTML: the greeting, one table with a row per stuck candidate (longest wait
-    first, no date last), and where the list came from. Used as the draft's HTML body, the formatted text "Write in
-    Gmail" copies and the downloadable page. Tables and inline styles only: no classes, links, images or styles
-    block, and every value from the file is escaped. With every style stripped it still reads as a table."""
-    _, name, opening, closing = _wording(manager, items, as_of)
-    cell = f"padding:10px 12px;border-bottom:1px solid {EMAIL_LINE};text-align:left;vertical-align:top"
-    head = "".join(f'<th scope="col" style="{cell};background:{EMAIL_HEAD};color:#ffffff;font-weight:600">{h}</th>'
-                   for h in EMAIL_COLUMNS)
-    body = "".join(_email_row(item, config, cell) for item in _email_order(items))
-    para = "margin:0 0 14px"
-    return (
-        f'<div style="max-width:680px;font-family:{EMAIL_FONT};font-size:14px;line-height:1.45;color:{EMAIL_INK};'
-        f'background:#ffffff"><p style="{para}">Hello {escape(name)},</p><p style="{para}">{escape(opening)}</p>'
-        '<table cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:680px;border-collapse:'
-        f'collapse;margin:0 0 16px"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>'
-        f'<p style="{para}">{escape(closing)}</p>'
-        f'<p style="margin:0;color:{EMAIL_SOFT};font-size:12px">{escape(_made_from(source_name, as_of))}</p></div>'
-    )
-
-
-def _email_row(item: StuckItem, config: dict, cell: str) -> str:
-    row = item.row
-    small = f"color:{EMAIL_SOFT};font-size:12px"
-    who = [f"<b>{escape(_one_line(row.name or row.email))}</b>"]
-    if row.name and row.email:
-        who.append(f'<span style="{small}">{escape(_one_line(row.email))}</span>')
-    if item.also_applying:
-        who.append(f'<span style="{small}">Also applying for: {escape(_one_line(", ".join(item.also_applying)))}'
-                   "</span>")
-    days, word = _waiting_words(item, config)
-    colour = BAND_COLOURS[_band(item.days, config)]
-    cells = (
-        "<br>".join(who),
-        escape(_one_line(row.job_title) or "No job title"),
-        f'<b>{escape(days)}</b><br><span style="color:{colour};font-size:12px;font-weight:600">{escape(word)}</span>',
-        escape(_one_line(item.reason)),
-        escape(_one_line(item.action)),
-    )
-    return "<tr>" + "".join(f'<td style="{cell}">{c}</td>' for c in cells) + "</tr>"
-
-
-def _email_order(items: list[StuckItem]) -> list[StuckItem]:
-    """Longest wait first across every job, no date last; ties keep the order they came in."""
-    return sorted(items, key=lambda i: (i.days is None, -(i.days or 0)))
-
-
-def _waiting_words(item: StuckItem, config: dict) -> tuple[str, str]:
-    """("41 days", "Very late"), or ("No date", why) when the wait cannot be worked out."""
-    if item.days is None:
-        return "No date", waiting(item)
-    return waiting(item), SEVERITY[_band(item.days, config)]
-
-
-def _made_from(source_name: str, as_of: date) -> str:
-    return f"This list was made from {_one_line(source_name)} on {_day(as_of)}."
-
-
-def _list_page(title: str, fragment: str) -> str:
-    """A manager's list on its own page, to print or attach. Rows are not split across printed pages."""
-    return (
-        f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">{GENERATOR_META}'
-        '<meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        f"<title>{escape(title)}</title><style>body{{margin:24px;background:#ffffff}}"
-        "@media print{body{margin:0}tr{break-inside:avoid;page-break-inside:avoid}}</style></head>\n"
-        f"<body>\n{fragment}\n</body></html>\n"
-    )
-
-
-# ---------- summary page ----------
 
 def render_summary(
     result: Result, reader_issues: list[Issue], rows: list[Row], config: dict, source_name: str,
@@ -362,23 +123,6 @@ def _longest_first(result: Result) -> list[StuckItem]:
     items = [i for group in result.by_manager.values() for i in group]
     return sorted(items, key=lambda i: (i.days is None, -(i.days or 0), text_key(i.row.name or i.row.email),
                                         i.row.line))
-
-
-def _general_limit(config: dict) -> int:
-    return config.get("default_min_days", FALLBACK_MIN_DAYS)
-
-
-def _band(days: Optional[int], config: dict) -> str:
-    """Severity band: "b3" Very late, "b2" Late, "b1" Due, "none" No date. Limits come from the settings."""
-    if days is None:
-        return "none"
-    general = _general_limit(config)
-    return "b3" if days >= 2 * general - 1 else "b2" if days >= general else "b1"
-
-
-def _days(n: int) -> str:
-    """'8 or more days', for sentences."""
-    return f"{n} or more days"
 
 
 def _definition(config: dict) -> str:
@@ -871,81 +615,6 @@ def _summary_page(title: str, body: str) -> str:
     )
 
 
-# ---------- shared pieces ----------
-
-def _is_own_draft(path: Path) -> bool:
-    """True when the file is a draft this tool wrote (it carries the X-Stuck-Candidates header)."""
-    try:
-        with open(path, "rb") as f:
-            headers = BytesHeaderParser(policy=email.policy.default).parse(f)
-    except OSError:
-        return False
-    return str(headers.get(DRAFT_HEADER, "")).strip() == "draft"
-
-
-def _is_own_page(path: Path) -> bool:
-    """True when the file is a list page this tool wrote (it carries the generator mark)."""
-    try:
-        return GENERATOR_META in path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return False
-
-
-def _manager_addresses(config: dict) -> dict[str, str]:
-    emails = config.get("manager_emails", {})
-    if not isinstance(emails, dict):
-        return {}
-    return {_key(str(name)): value.strip() for name, value in emails.items() if isinstance(value, str)}
-
-
-def _address(name: str, addr: str) -> Optional[Address]:
-    """A header-safe address, or None when the address cannot be used."""
-    try:
-        return Address(display_name=_one_line(name), addr_spec=_one_line(addr))
-    except (ValueError, IndexError, HeaderParseError):  # the parser raises any of these on a bad address
-        return None
-
-
-def _unique_slug(manager: str, taken: set[str]) -> str:
-    ascii_name = unicodedata.normalize("NFKD", manager).encode("ascii", "ignore").decode()
-    base = re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-") or "manager"
-    slug, n = base, 1
-    while slug in taken:
-        n += 1
-        slug = f"{base}-{n}"
-    taken.add(slug)
-    return slug
-
-
-def _one_line(text: str) -> str:
-    """Collapse all whitespace, CR and LF included, so a value cannot break a header or a line."""
-    return " ".join(text.split())
-
-
-def _key(name: str) -> str:
-    return _one_line(name).casefold()
-
-
-def _count(n: int, noun: str) -> str:
-    return f"{n} {noun}{'' if n == 1 else 's'}"
-
-
-def waiting(item: StuckItem) -> str:
-    """How long the candidate has waited, or why that is not known."""
-    if item.days is None:
-        return f"status date unreadable: {item.row.raw_date}" if item.row.raw_date else "date missing"
-    return _count(item.days, "day")
-
-
-def _day(day: date) -> str:
-    return f"{day.day} {MONTHS[day.month - 1]} {day.year}"
-
-
-# ---------- summary page styling and script ----------
-# Taken from the approved design. The script only shows one screen at a time and adds filtering, sorting,
-# selection, "show 100 more" and remembering "done" ticks; the page is complete without it, with every screen
-# shown one after another. Nothing from the CSV is ever put in the script, and it never decides who is stuck.
-
 SUMMARY_CSS = r'''
 :root{--ink:#1d2b2e;--text:#3a474a;--soft:#5d6b6f;--line:#d5e3e2;--wash:#f1f8f8;--mint:#e7f4f4;--deep:#0f3833;--teal:#17705f;--teal2:#33b29c;--cta:#ff9f2c;--ctad:#f08a0b;--b1:#8a6100;--b2:#b4500b;--b3:#b3261e;--s:14px;--m:16px;--l:30px}
 *{box-sizing:border-box} @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -1065,7 +734,6 @@ table.p{border-collapse:collapse;width:100%;font-size:var(--s)} .p td,.p th{padd
  tr.dt{display:table-row!important}tbody.c{break-inside:avoid}.hide{display:revert!important}h1,h2{break-after:avoid}
  .panel,.drafts,.grp,table.list,.sum button{box-shadow:none;border:1px solid #bbb}}
 '''
-
 SUMMARY_SCRIPT = r'''
 (function(){var D=document,$=function(s,r){return [].slice.call((r||D).querySelectorAll(s))},id=function(i){return D.getElementById(i)};
 // The Gmail button: copy the email text at once, inside the click (a later copy could be refused), then show the

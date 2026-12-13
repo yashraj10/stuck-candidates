@@ -10,9 +10,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.pipeline_check import list_rows, section, visible
+from tests.support.pipeline_check import list_rows, section, visible
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[3]  # the repository root
 SAMPLE = ROOT / "data" / "sample_export.csv"
 
 
@@ -98,7 +98,7 @@ class SampleRunTest(unittest.TestCase):
 
     def test_internal_outcome_names_never_shown(self):
         # Prompt 06 item 2: page, drafts and terminal use plain words only
-        for fixture in (SAMPLE, ROOT / "tests" / "fixtures" / "kitchen_sink.csv"):
+        for fixture in (SAMPLE, ROOT / "backend" / "tests" / "fixtures" / "kitchen_sink.csv"):
             out = self.tmp / fixture.stem
             result = run_cli(str(fixture), "--as-of", "2026-11-30", "--out", str(out))
             self.assertEqual(result.returncode, 0, result.stderr)

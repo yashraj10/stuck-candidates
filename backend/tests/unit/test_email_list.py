@@ -9,9 +9,10 @@ import unittest
 from html.parser import HTMLParser
 from pathlib import Path
 
-from stuck_candidates.output import (drafts_for, list_pages_for, manager_list_html, render_summary,
-                                     write_outputs)
-from tests.test_output import AS_OF, make_item, make_result, make_row, parse, rows_of
+from stuck_candidates.render.drafts import drafts_for, list_pages_for, manager_list_html
+from stuck_candidates.render.summary import render_summary
+from stuck_candidates.render.writer import write_outputs
+from tests.unit.test_output import AS_OF, make_item, make_result, make_row, parse, rows_of
 
 CONFIG = {"manager_emails": {"dana wu": "dana@example.com"}, "office_manager_email": "office@example.com"}
 HOSTILE_NAME, HOSTILE_JOB = "<script>alert(1)</script>", "<b>Plumber</b>"
@@ -234,7 +235,7 @@ class ListPageFileTest(unittest.TestCase):
 
 class GmailCopyScriptTest(unittest.TestCase):
     def test_click_copies_html_and_plain_text_in_one_go_then_falls_back(self):
-        from stuck_candidates.output import SUMMARY_SCRIPT
+        from stuck_candidates.render.summary import SUMMARY_SCRIPT
         gm = SUMMARY_SCRIPT.split("$('.gm').forEach")[1].split("D.addEventListener('keydown'")[0]
         self.assertIn("navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([h.innerHTML],"
                       "{type:'text/html'}),'text/plain':new Blob([t.value],{type:'text/plain'})})])", gm)

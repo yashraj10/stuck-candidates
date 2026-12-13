@@ -11,11 +11,11 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
-from stuck_candidates.config import ConfigError, load_config
-from stuck_candidates.reader import ExportError, Issue, Row, read_export, read_export_bytes
+from stuck_candidates.core.config import ConfigError, load_config
+from stuck_candidates.core.reader import ExportError, Issue, Row, read_export, read_export_bytes
 
-ROOT = Path(__file__).resolve().parent.parent
-FIXTURES = ROOT / "tests" / "fixtures"
+ROOT = Path(__file__).resolve().parents[3]  # the repository root
+FIXTURES = ROOT / "backend" / "tests" / "fixtures"
 SAMPLE = ROOT / "data" / "sample_export.csv"
 CONFIG = load_config(None)
 

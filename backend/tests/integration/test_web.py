@@ -19,15 +19,17 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import quote
 
-from stuck_candidates import web
-from stuck_candidates.config import apply_rules, load_config, rules_of
-from stuck_candidates.reader import ExportError, read_export, read_export_bytes
-from tests.pipeline_check import list_rows, settings_file, visible
-from tests.test_large_file import generate
+from stuck_candidates.render import upload
+from stuck_candidates.web import app as web
+from stuck_candidates.web.server import local_server
+from stuck_candidates.core.config import apply_rules, load_config, rules_of
+from stuck_candidates.core.reader import ExportError, read_export, read_export_bytes
+from tests.support.pipeline_check import list_rows, settings_file, visible
+from tests.integration.test_large_file import generate
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[3]  # the repository root
 SAMPLE = ROOT / "data" / "sample_export.csv"
-FIXTURES = ROOT / "tests" / "fixtures"
+FIXTURES = ROOT / "backend" / "tests" / "fixtures"
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
                                "img-src data:; connect-src 'self'; form-action 'self'; base-uri 'none'",
@@ -265,8 +267,8 @@ class VercelEntryPointTest(unittest.TestCase):
         config = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
         self.assertEqual(config["rewrites"], [{"source": "/(.*)", "destination": "/api/index"}])
         # the function reads these at run time, so they must be in the project (Vercel bundles every file)
-        self.assertTrue(web.SAMPLE.is_file())
-        self.assertTrue((ROOT / "config" / "default.json").is_file())
+        self.assertTrue(upload.SAMPLE.is_file())
+        self.assertTrue((ROOT / "backend" / "config" / "default.json").is_file())
 
 
 class WebFixesTest(unittest.TestCase):
@@ -279,7 +281,7 @@ class WebFixesTest(unittest.TestCase):
             export = Path(tmp) / "big.csv"
             generate(export, 10_000, seed=1)
             config = load_config(None)
-            from stuck_candidates.rules import find_stuck
+            from stuck_candidates.core.rules import find_stuck
             result = find_stuck(*[read_export(export, config)[0]], config, date(2026, 11, 30))
             total = sum(len(items) for items in result.by_manager.values())
             managers = [m for m, items in result.by_manager.items() if m and items]
@@ -329,10 +331,10 @@ class WebFixesTest(unittest.TestCase):
 
     # prompt 12b: each manager's list as a table, copied for Gmail and offered as a page
     def test_each_included_manager_has_one_html_copy_and_one_page_link(self):
-        from stuck_candidates.output import list_pages_for, manager_list_html
+        from stuck_candidates.render.drafts import list_pages_for, manager_list_html
         config = load_config(None)
         rows = read_export(SAMPLE, config)[0]
-        from stuck_candidates.rules import find_stuck
+        from stuck_candidates.core.rules import find_stuck
         result = find_stuck(rows, config, date(2026, 11, 30))
         _, _, page = check(SAMPLE.read_bytes())
         self.assertEqual(page.count('<template class="gmhtml">'), 2)
@@ -594,8 +596,8 @@ class RulesOnTheWebTest(unittest.TestCase):
     def test_upload_page_sends_saved_rules_and_keeps_small_files_for_the_rules_screen(self):
         page = call()[2]
         self.assertIn("r=rules();if(r)h['X-Rules']=encodeURIComponent(r);", page)
-        self.assertIn(f"if(u.length>{web.MAX_KEPT_FILE_BYTES})", page)
-        self.assertEqual(web.MAX_KEPT_FILE_BYTES, 1_500_000)
+        self.assertIn(f"if(u.length>{upload.MAX_KEPT_FILE_BYTES})", page)
+        self.assertEqual(upload.MAX_KEPT_FILE_BYTES, 1_500_000)
         saved = escape(json.dumps(rules_of(load_config(None))))
         self.assertIn(f'<p class="saved" id="saved" data-rules="{saved}" hidden>This browser has its own rules, saved '
                       "from the Rules screen. They will be used for this check. "
@@ -637,7 +639,7 @@ class RulesOnTheWebTest(unittest.TestCase):
 
 class RealServerTest(unittest.TestCase):
     def test_local_server_serves_the_page_and_logs_nothing(self):
-        server = web.local_server(0)
+        server = local_server(0)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         log = io.StringIO()
         with redirect_stderr(log):

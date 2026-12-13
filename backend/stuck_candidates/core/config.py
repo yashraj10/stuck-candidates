@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Optional
 
-DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config" / "default.json"
+DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "config" / "default.json"  # backend/config/default.json
 RULE_KEYS = ("status", "min_days", "closed", "flag_without_date", "action")  # what the Rules screen may send per stage
 RULES_SOURCE = "The Rules screen"  # how messages about rules sent from the page name where they came from
 

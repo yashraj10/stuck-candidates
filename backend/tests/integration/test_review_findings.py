@@ -13,14 +13,14 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from stuck_candidates.config import load_config
-from stuck_candidates.reader import read_export
-from tests.pipeline_check import Run, section
-from tests.test_end_to_end import plain_body
-from tests.test_messy_input import PipelineTestCase
+from stuck_candidates.core.config import load_config
+from stuck_candidates.core.reader import read_export
+from tests.support.pipeline_check import Run, section
+from tests.integration.test_end_to_end import plain_body
+from tests.integration.test_messy_input import PipelineTestCase
 
-ROOT = Path(__file__).resolve().parent.parent
-FIXTURES = ROOT / "tests" / "fixtures"
+ROOT = Path(__file__).resolve().parents[3]  # the repository root
+FIXTURES = ROOT / "backend" / "tests" / "fixtures"
 SAMPLE = ROOT / "data" / "sample_export.csv"
 CONFIG = load_config(None)
 HEADER = "Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score\n"

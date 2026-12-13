@@ -11,13 +11,14 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from stuck_candidates.config import apply_rules, load_config, open_reason, rules_of
-from stuck_candidates.models import DISPOSITIONS, OUTCOME_WORDS, Result, StuckItem
+from stuck_candidates.core.config import apply_rules, load_config, open_reason, rules_of
+from stuck_candidates.core.models import DISPOSITIONS, OUTCOME_WORDS, Result, StuckItem
 from stuck_candidates.cli import format_result
-from stuck_candidates.output import (DRAFTS_INFO, ELSE_GROUPS, PAGE_SIZE, SUMMARY_CSS, SUMMARY_SCRIPT, drafts_for, render_summary,
-                                     write_outputs)
-from stuck_candidates.reader import Issue, Row
-from tests.pipeline_check import fold, info, list_rows, rules_form, section, settings_file, tip_text, visible
+from stuck_candidates.render.drafts import drafts_for
+from stuck_candidates.render.summary import DRAFTS_INFO, ELSE_GROUPS, PAGE_SIZE, SUMMARY_CSS, SUMMARY_SCRIPT, render_summary
+from stuck_candidates.render.writer import write_outputs
+from stuck_candidates.core.reader import Issue, Row
+from tests.support.pipeline_check import fold, info, list_rows, rules_form, section, settings_file, tip_text, visible
 
 AS_OF = date(2026, 11, 30)
 
@@ -745,7 +746,7 @@ class SummaryPageTests(OutputTests):
         self.assertEqual((row["status"], row["action"]), ('Odd "<b>" Stage', "Say </script> & go"))
 
     def test_rules_and_definition_follow_a_changed_settings_file(self):
-        settings = json.loads((Path(__file__).resolve().parent.parent / "config" / "default.json").read_text())
+        settings = json.loads((Path(__file__).resolve().parents[2] / "config" / "default.json").read_text())
         settings["default_min_days"] = 10
         settings["stages"] = [
             {"status": "Phone Screen", "min_days": 1, "reason": "r", "action": "Ring them"},
@@ -790,10 +791,10 @@ class SummaryPageTests(OutputTests):
 class ScreensTests(OutputTests):
     """Prompt 11: a left menu and four screens (stuck, data problems, everyone else, rules), and a score filter."""
 
-    SAMPLE = Path(__file__).resolve().parent.parent / "data" / "sample_export.csv"
+    SAMPLE = Path(__file__).resolve().parents[3] / "data" / "sample_export.csv"
 
     def sample(self):
-        from tests.pipeline_check import run_pipeline
+        from tests.support.pipeline_check import run_pipeline
         return run_pipeline(self.SAMPLE, self.out)
 
     def test_without_script_every_screen_shows_in_order_and_the_menu_jumps_to_it(self):
@@ -881,7 +882,7 @@ class ScreensTests(OutputTests):
             col = header.index("Assessment Score")
             export.write_text("\n".join(",".join(c for i, c in enumerate(line.split(",")) if i != col)
                                          for line in text) + "\n", encoding="utf-8")
-            from tests.pipeline_check import run_pipeline
+            from tests.support.pipeline_check import run_pipeline
             run = run_pipeline(export, Path(tmp) / "out")
         self.assertEqual(len(list_rows(run.summary)), 23)
         self.assertEqual(run.summary.count('data-score=""'), 23)
@@ -1051,10 +1052,10 @@ class GmailTests(OutputTests):
 class InfoIconTests(OutputTests):
     """Prompt 12: each screen says a thing once; explanations sit behind small info icons."""
 
-    SAMPLE = Path(__file__).resolve().parent.parent / "data" / "sample_export.csv"
+    SAMPLE = Path(__file__).resolve().parents[3] / "data" / "sample_export.csv"
 
     def sample(self):
-        from tests.pipeline_check import run_pipeline
+        from tests.support.pipeline_check import run_pipeline
         return run_pipeline(self.SAMPLE, self.out).summary
 
     def page(self, result, links=None):

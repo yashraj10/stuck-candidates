@@ -12,13 +12,13 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Optional
 
-from stuck_candidates.config import RULES_SOURCE, ConfigError, apply_rules, load_config, open_reason, rules_of
-from stuck_candidates.models import DISPOSITIONS
-from stuck_candidates.reader import ExportError, Row, read_export
-from stuck_candidates.rules import find_stuck
+from stuck_candidates.core.config import RULES_SOURCE, ConfigError, apply_rules, load_config, open_reason, rules_of
+from stuck_candidates.core.models import DISPOSITIONS
+from stuck_candidates.core.reader import ExportError, Row, read_export
+from stuck_candidates.core.rules import find_stuck
 
-ROOT = Path(__file__).resolve().parent.parent
-FIXTURES = ROOT / "tests" / "fixtures"
+ROOT = Path(__file__).resolve().parents[3]  # the repository root
+FIXTURES = ROOT / "backend" / "tests" / "fixtures"
 SAMPLE = ROOT / "data" / "sample_export.csv"
 CONFIG = load_config(None)
 AS_OF = date(2026, 11, 30)

@@ -10,11 +10,13 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Optional
 
-from .config import ConfigError, load_config
-from .models import DISPOSITIONS, SKIPPED_LABEL, Result, outcome_label
-from .output import ISSUE_HEADINGS, OutputError, waiting, write_outputs
-from .reader import SKIP_CODES, ExportError, Issue, Row, read_export
-from .rules import find_stuck
+from .core.config import ConfigError, load_config
+from .core.models import DISPOSITIONS, SKIPPED_LABEL, Result, outcome_label
+from .core.reader import SKIP_CODES, ExportError, Issue, Row, read_export
+from .core.rules import find_stuck
+from .render.common import waiting
+from .render.summary import ISSUE_HEADINGS
+from .render.writer import OutputError, write_outputs
 
 HEADINGS = ISSUE_HEADINGS  # same order and wording as the summary page
 MAX_SHOWN = 10
@@ -75,7 +77,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 def serve(port: int, config_path: Optional[str] = None) -> int:
     """Run the upload page on this computer only, with the given settings file, and open it in the browser.
     Ctrl+C stops it."""
-    from .web import local_server  # only needed here
+    from .web.server import local_server  # only needed here
 
     try:
         load_config(config_path)  # a broken settings file is reported now, not on every upload

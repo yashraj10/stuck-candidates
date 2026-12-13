@@ -9,10 +9,10 @@ import time
 import unittest
 from pathlib import Path
 
-from tests.pipeline_check import assert_accounted, assert_told, run_pipeline
+from tests.support.pipeline_check import assert_accounted, assert_told, run_pipeline
 
-ROOT = Path(__file__).resolve().parent.parent
-GENERATOR = ROOT / "tools" / "make_big_export.py"
+ROOT = Path(__file__).resolve().parents[3]  # the repository root
+GENERATOR = ROOT / "backend" / "tools" / "make_big_export.py"
 ROWS = 10_000
 TIME_LIMIT = 5  # seconds; measured times are in evidence/large-file.txt
 
