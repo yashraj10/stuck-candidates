@@ -64,11 +64,13 @@ Files written to out/2026-11-30
   Summary page: out/2026-11-30/summary.html
   Email draft:  out/2026-11-30/email-dana-wu.eml
   Email draft:  out/2026-11-30/email-mike-torres.eml
+  List page:    out/2026-11-30/list-dana-wu.html
+  List page:    out/2026-11-30/list-mike-torres.html
 
 Open out/2026-11-30/summary.html in your browser, check it, then send each draft.
 ```
 
-So: 47 rows read, 23 candidates stuck, and 2 email drafts written.
+So: 47 rows read, 23 candidates stuck, and 2 email drafts written, each with a list page to print or attach.
 
 **3. Open the summary page.** Double-click `summary.html` in the `out/2026-11-30` folder. Or type this:
 
@@ -96,7 +98,7 @@ The results go into a folder named after the date, inside `out`. For example, a 
 python3 stuck.py path/to/export.csv --out results/acme
 ```
 
-The tool only replaces its own files in that folder: the summary page and drafts from an earlier run. Your other files are left alone. If one of your own files is already called, say, `email-dana-wu.eml`, the new draft is saved as `email-dana-wu-2.eml`. If the folder has a `summary.html` that the tool did not write, it stops, writes nothing, and asks you to choose another folder.
+The tool only replaces its own files in that folder: the summary page, drafts and list pages from an earlier run. Your other files are left alone. If one of your own files is already called, say, `email-dana-wu.eml`, the new draft is saved as `email-dana-wu-2.eml` (and its list page as `list-dana-wu-2.html`). If the folder has a `summary.html` that the tool did not write, it stops, writes nothing, and asks you to choose another folder.
 
 Then:
 
@@ -106,7 +108,7 @@ Then:
 
 If your mail program shows a draft as a received email instead, use Forward, or copy the text into a new email.
 
-If you run the tool twice on the same day, the second run replaces that day's summary page and drafts. To keep the first set, rename or move that folder before running again.
+If you run the tool twice on the same day, the second run replaces that day's summary page, drafts and list pages. To keep the first set, rename or move that folder before running again.
 
 ## Use it in your browser
 
@@ -129,9 +131,9 @@ The results are the same summary page as above, with the same two buttons for ea
 
 ## What you get
 
-**One email draft per hiring manager** (`email-dana-wu.eml`, `email-mike-torres.eml`). Each lists that manager's stuck candidates, grouped by job, with the job that has the longest wait first. Each candidate has the reason, the days waiting and a suggested next step.
+**One email draft per hiring manager** (`email-dana-wu.eml`, `email-mike-torres.eml`). Each shows that manager's stuck candidates as one table, the longest wait first across all their jobs, with no date last. The columns are Candidate (name, email and any other job they applied for), Job, Waiting (the days and "Very late", "Late", "Due" or "No date"), Why and Next step. The draft also has a plain-text part with the same rows in the same order, for mail programs that do not show tables. It ends by naming the file and date the list was made from.
 
-Here is the start of Mike Torres's draft from the sample. Lena Lee has two stuck applications with him, so it counts 5 applications from 4 people:
+Here is the plain-text part of Mike Torres's draft from the sample. Lena Lee has two stuck applications with him, so it counts 5 applications from 4 people:
 
 ```
 To: Mike Torres <mike.torres@example.com>
@@ -141,19 +143,21 @@ Hello Mike Torres,
 
 5 applications from 4 of your candidates have been waiting longer than they should as of 30 Nov 2026. The longest wait is first.
 
-Plumber
--------
 - Kai Brown <kai.brown@example.com>
+  Job: Plumber
+  Waiting: 19 days (Very late)
   Why: Invited to interview but has not booked
-  Waiting: 19 days
   Next step: Chase the interview booking
-- Lena Lee <lena.lee@example.com>
-  Why: Invited to interview but has not booked
-  Waiting: 15 days
-  Next step: Chase the interview booking
-  Assessment score: 64
-  Also applying for: Electrician (Interview Scheduled), HVAC Technician (Interview Requested)
+
+- Hana Lee <hana.lee@example.com>
+  Job: HVAC Technician
+  Waiting: 18 days (Very late)
+  Why: Assessment sent, not yet completed
+  Next step: Check the assessment was sent and remind the candidate
+...
 ```
+
+**One list page per hiring manager** (`list-dana-wu.html`, `list-mike-torres.html`). The same table as the email, as a page on its own, to print or attach. It prints without splitting a candidate across two pages.
 
 **One summary page for you** (`summary.html`). A menu on the left (a bar across the top on a phone) shows the file name and the date it was checked for, then four screens, each with its count: **Stuck**, **Data problems**, **Not stuck** and **Rules**. "Rules" carries a "Changed" tag when the rules in use differ from the settings' own. The browser's back button goes back to the screen before. In the browser version, "Check another file" sits under the file name and takes you back to the upload page.
 
@@ -162,7 +166,8 @@ Each screen says each thing once. Explanations sit behind a small "i" beside a h
 **Stuck candidates.** The heading gives the count; its "i" says what counts as stuck, with a link to the rules. Three numbers follow: the longest wait, how many have waited twice the usual limit, and how many have no hiring manager. Click a number to show only those candidates; click it again to show everyone. Next comes "Drafts to send", with two buttons for each hiring manager (the "i" beside it explains them):
 
 - **Download draft** opens the email draft file in your mail program (Outlook, Apple Mail and others), ready to check and send.
-- **Write in Gmail** is for Gmail in your browser. It copies the email text and opens a small box beside the button: "Dana Wu's list is copied. In Gmail, click in the message and press Cmd+V (Ctrl+V on Windows)." Press **Open Gmail** in the box for a new Gmail message in a new tab, with the manager's address and the subject filled in and the message empty. Click in the message, paste, check it and send. If copying is blocked, the box shows the text already selected instead: copy it (Cmd+C, or Ctrl+C on Windows), then press Open Gmail and paste it in. Press Escape or × to close the box. The Gmail link carries only the address and subject, never the candidates' details. If a manager has no address on file, the box says so: type it in the "To" line yourself.
+- **Write in Gmail** is for Gmail in your browser. It copies the email, table and all, and opens a small box beside the button: "Dana Wu's list is copied. In Gmail, click in the message and press Cmd+V (Ctrl+V on Windows)." Press **Open Gmail** in the box for a new Gmail message in a new tab, with the manager's address and the subject filled in and the message empty. Click in the message, paste, check it and send. If the browser cannot copy the table, it copies the plain text instead. If copying is blocked altogether, the box shows the text already selected instead: copy it (Cmd+C, or Ctrl+C on Windows), then press Open Gmail and paste it in. Press Escape or × to close the box. The Gmail link carries only the address and subject, never the candidates' details. If a manager has no address on file, the box says so: type it in the "To" line yourself.
+- The **⋯** button beside them holds **Download as a page** (that manager's list page, to print or attach), **Copy … list as text** and **Show only …** for that manager.
 
 Below that is one list of every stuck candidate, the longest wait first, including those with no hiring manager ("Assign a hiring manager first"). Each row shows the stage, why they are stuck, the days waiting with a label ("Very late", "Late", "Due" or "No date"), the assessment score (a dash when there is none) and the next step. The arrow at the end of a row opens the details: email, assessment score, status date, spreadsheet row and any other jobs. You can search, filter by hiring manager, stage or assessment score (80 and above, 60 to 79, below 60, or no score), sort (including "Highest score first") and tick candidates as done. Ticks are kept in your browser only.
 
@@ -207,6 +212,7 @@ The reason shown for each stage (such as "New candidate, not yet reviewed") name
 ## Why email drafts and a summary page
 
 - **Drafts match what you do today.** You already email each hiring manager. Now the email is written for you, and there is nothing new to learn.
+- **The list goes in the email itself.** Each manager reads it where they already work, in their inbox, with nothing to open or download. The summary page is for you, the person running the tool, not for the managers. The list page is only for when someone wants it printed or attached.
 - **You stay in control.** The tool never sends anything. You read each draft and decide what goes out.
 - **The summary page is the one place to see everything.** One list, longest wait first, shows who needs chasing across all hiring managers, including candidates with no hiring manager, which no single email would show. It also lists every problem in the spreadsheet.
 - **It is one file.** It opens in any browser with nothing to install, and it works offline. Without JavaScript it still shows every candidate and every detail; JavaScript only adds the filters, sorting and ticks.
@@ -246,7 +252,7 @@ Capital letters and extra spaces do not matter. "interview requested" and "Inter
 | A file separated by semicolons or tabs | Reads it the same as a comma file. A first line such as `sep=;` is understood and skipped. | Nothing to see |
 | The same row twice | Counts it once. | Summary page: "Rows that appear twice" |
 | Same person, same job, two statuses | Uses the row with the latest date and tells you. | Summary page: "two statuses for the same job" |
-| Same person on two jobs | Lists them under each job, with "Also applying for" naming the other job. | The email drafts and the summary page |
+| Same person on two jobs | Lists each application with its job, and "Also applying for" names the other job. | The email drafts and the summary page |
 | Columns in a different order | Finds each column by its heading, so the order does not matter. | Nothing to see |
 | A column the tool does not know | Leaves it out and names it. | Summary page: "Columns the tool does not know" |
 | An empty file | Finishes normally and writes no drafts. | Summary page says the file had no candidates |
@@ -335,7 +341,7 @@ When the tool cannot run, it prints one message and writes nothing.
 - **A row with a stray quotation mark and a line break inside a value can make one extra row.** That row is reported, so you can check it.
 - **"Interview Scheduled" is flagged after a week.** The export has no interview date, so the tool cannot tell whether the interview has happened yet.
 - **The tool does not send email.** You send each draft yourself.
-- **"Write in Gmail" pastes plain text.** Gmail cannot be handed the message itself, so you paste the email text in after Gmail opens. It is the same text as the draft, without the draft's table layout. It needs the page's script, so it does not appear when scripts are turned off.
+- **"Write in Gmail" needs a paste.** Gmail cannot be handed the message itself, so you paste the copied table in after Gmail opens. Some browsers can only copy plain text; then the paste is the plain-text version of the same list. It needs the page's script, so it does not appear when scripts are turned off.
 - **The tool does not remember last week's run.** Each run looks only at the file you give it, so there is no week-over-week comparison.
 - **"Done" ticks on the summary page are kept in your browser only.** Another computer or browser will not see them, and clearing the browser's data removes them.
 - **Rules changed on the page are kept per browser, not per company.** Another computer or browser uses the original rules until you give it the settings file. Clearing the browser's data removes them.

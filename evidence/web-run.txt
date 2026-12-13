@@ -15,6 +15,10 @@ Updated for prompt 12: each screen says each thing once and explanations sit beh
 screen is now called "Not stuck"; "Check another file" sits in the menu under the file name (the button over the
 screens and "Nothing has been sent." are gone); and the Rules screen responds as you type, with a bar that shows
 only when something changed and an applied notice that says how the stuck count moved.
+Updated for prompt 12b: each manager's list is one table, longest wait first across jobs, in the email draft;
+"Write in Gmail" copies that table as formatted text (plain text alongside); and each manager has a list page
+to print or attach ("Download as a page" in the manager's "..." menu). Formatted copies and page links are left
+out together with the drafts when a page is too big.
 
 $ python3 -m unittest tests.test_web -v
   test_local_server_serves_the_page_and_logs_nothing (tests.test_web.RealServerTest.test_local_server_serves_the_page_and_logs_nothing) ... ok
@@ -51,27 +55,30 @@ $ python3 -m unittest tests.test_web -v
   test_api_prefixes_are_stripped_before_routing (tests.test_web.WebFixesTest.test_api_prefixes_are_stripped_before_routing) ... ok
   test_drafts_over_the_limit_are_left_out_and_the_list_is_kept_whole (tests.test_web.WebFixesTest.test_drafts_over_the_limit_are_left_out_and_the_list_is_kept_whole) ... ok
   test_drafts_under_the_limit_are_kept (tests.test_web.WebFixesTest.test_drafts_under_the_limit_are_kept) ... ok
+  test_each_included_manager_has_one_html_copy_and_one_page_link (tests.test_web.WebFixesTest.test_each_included_manager_has_one_html_copy_and_one_page_link) ... ok
   test_file_name_comes_from_the_header_not_the_query (tests.test_web.WebFixesTest.test_file_name_comes_from_the_header_not_the_query) ... ok
+  test_html_copies_and_page_links_go_with_the_drafts (tests.test_web.WebFixesTest.test_html_copies_and_page_links_go_with_the_drafts) ... ok
   test_list_is_trimmed_only_after_the_drafts_are_gone (tests.test_web.WebFixesTest.test_list_is_trimmed_only_after_the_drafts_are_gone) ... ok
   test_post_to_the_root_paths_runs_the_check (tests.test_web.WebFixesTest.test_post_to_the_root_paths_runs_the_check)
   The host may pass on the rewrite's destination instead of /check, so a POST there is a check too. ... ok
   test_root_paths_take_get_and_post_only (tests.test_web.WebFixesTest.test_root_paths_take_get_and_post_only) ... ok
   test_ten_thousand_rows_leave_out_drafts_and_still_show_stuck_candidates (tests.test_web.WebFixesTest.test_ten_thousand_rows_leave_out_drafts_and_still_show_stuck_candidates) ... ok
+  test_twelve_thousand_rows_stay_under_the_limit_without_copies_or_pages (tests.test_web.WebFixesTest.test_twelve_thousand_rows_stay_under_the_limit_without_copies_or_pages) ... ok
   test_upload_page_checks_the_size_before_sending (tests.test_web.WebFixesTest.test_upload_page_checks_the_size_before_sending) ... ok
   test_upload_page_sends_the_name_in_a_header (tests.test_web.WebFixesTest.test_upload_page_sends_the_name_in_a_header) ... ok
   
   ----------------------------------------------------------------------
-  Ran 40 tests in 2.721s
+  Ran 43 tests in 3.871s
   
   OK
 
 Calls to the WSGI app directly (no network):
 $ POST /check?as_of=2026-11-30  (header X-File-Name: sample_export.csv; body: data/sample_export.csv, 4,083 bytes)
   status: 200 OK
-  size: 123,457 bytes
+  size: 185,829 bytes
   headers:
     Content-Type: text/html; charset=utf-8
-    Content-Length: 123457
+    Content-Length: 185829
     Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; form-action 'self'; base-uri 'none'
     X-Content-Type-Options: nosniff
     Referrer-Policy: no-referrer
@@ -86,7 +93,10 @@ $ POST /check?as_of=2026-11-30  (header X-File-Name: sample_export.csv; body: da
     https://mail.google.com/mail/?view=cm&fs=1&to=mike.torres%40example.com&su=Stuck%20candidates%3A%205%20applications%20from%204%20candidates%20need%20your%20attention%20%28as%20of%2030%20Nov%202026%29
   box messages: "Dana Wu's list is copied. In Gmail, click in the message and press Cmd+V (Ctrl+V on Windows)."
                 "Mike Torres's list is copied. In Gmail, click in the message and press Cmd+V (Ctrl+V on Windows)."
-  hidden email-text boxes: 2
+  hidden email-text boxes: 2, each with a hidden <template class="gmhtml"> holding the formatted table that
+  "Write in Gmail" copies as text/html (the plain text goes alongside as text/plain)
+  "Download as a page" in each manager's "..." menu: 2 data:text/html;base64 links, with
+  download="list-dana-wu.html" and download="list-mike-torres.html"
   left menu: the file name and "As of 30 Nov 2026", "Check another file" (href="/"), then Stuck 23, Data
   problems 18, Not stuck 24 and Rules (no "Changed" tag: the rules in use are the settings' own)
 
@@ -114,16 +124,24 @@ $ POST /check with X-Rules over 8,000 bytes (a next step 8,000 characters long)
 $ POST /api/index/check?as_of=2026-11-30  (header X-File-Name: big-10000.csv; body: the 10,000-row test file
   made by tools/make_big_export.py --rows 10000 --seed 1, 856,706 bytes)
   status: 200 OK
-  size: 3,999,402 bytes (limit 4,000,000)
+  size: 3,999,872 bytes (limit 4,000,000)
   stuck count in the header: 7257
   list rows shown: 2766
-  "Draft not included": 8 hiring managers; data: links: 0; "Write in Gmail" buttons: 0; paste boxes: 0
+  "Draft not included": 8 hiring managers; data: links: 0 (no drafts, no list pages); "Write in Gmail" buttons:
+  0; paste boxes: 0; formatted copies (gmhtml templates): 0
   notice: This file is too large for the web version to include email drafts; run the tool on your computer to get them.
   notice: This file is too big to show every row on one web page. Each group on the Data problems and Not stuck
   screens shows its first 200; the command-line tool shows all of them.
   notice: This file has too many stuck candidates for one web page. The list shows the 2766 longest stuck of 7257, and leaves out 4491. Every number counts all 7257. To see the whole list, run the tool on your computer.
   (2,766 rows fit, five fewer than before prompt 12, as the info icons add a little to each page. The problem and
   Not stuck groups are cut to 200 rows each before the list is trimmed. Before that fix, 2,304.)
+
+$ POST /check?as_of=2026-11-30  (header X-File-Name: big-12000.csv; body: tools/make_big_export.py --rows 12000
+  --seed 1, 1,030,403 bytes; the test test_twelve_thousand_rows_stay_under_the_limit_without_copies_or_pages)
+  status: 200 OK
+  size: 3,630,782 bytes (limit 4,000,000)
+  "Draft not included": 8 hiring managers; draft links 0, list-page links 0, formatted copies 0
+  list rows shown: 2466
 
 $ POST /check?as_of=2026-11-30  (header X-File-Name: many-problems.csv; body: the sample's 46 data rows repeated
   700 times, 2,801,482 bytes; the test test_a_file_with_tens_of_thousands_of_problems_keeps_its_stuck_list)
@@ -158,6 +176,32 @@ Content-Security-Policy: unchanged, and nothing was added to it. "Open Gmail" is
 target="_blank" (opening a page by link is not something this policy controls), the copy happens inside the
 page, and no request goes to Gmail from the page itself. The browser console showed no policy errors during
 the checks below.
+
+By hand for prompt 12b (2026-12-12; python3 stuck.py --serve on port 8767, and the sample written to a local
+folder with python3 stuck.py data/sample_export.csv --as-of 2026-11-30):
+  - Web, "Try the sample file", a real click on Dana Wu's "Write in Gmail" in a Chrome window: the page called
+    navigator.clipboard.write with one item of two types, text/html and text/plain; it succeeded, and the box
+    read "Dana Wu's list is copied. In Gmail, click in the message and press Cmd+V (Ctrl+V on Windows)." The
+    Mac's clipboard then held HTML (12,183 bytes, a table of 14 rows: the header and 13 candidates) and plain
+    text (2,807 bytes). In the browser pane, where the page may not write to the clipboard, the same click was
+    refused ("Write permission denied") and the page fell back to the plain-text copy; the box still opened.
+  - Plain-text paste: the plain text on the clipboard is the draft's plain-text part, starting "Hello Dana Wu,"
+    and listing "- Kai Lopez <kai.lopez@example.com> / Job: Office Assistant / Waiting: 20 days (Very late)".
+  - Rich-text paste: the clipboard HTML, converted by macOS's own rich-text reader (the one TextEdit uses),
+    stays a table of 14 rows with 5 columns.
+  - Gmail paste: not checked. The Chrome window that was signed in to Gmail could not reach this computer
+    (localhost did not load in it), and what it pasted was not this computer's clipboard, so the test could not
+    be done there. The paste was undone and the new message closed without sending.
+  - Apple Mail: email-dana-wu.eml opened as a message with the table: a header row (Candidate, Job, Waiting,
+    Why, Next step), then Kai Lopez 20 days "Very late", Ana Kim 19, Pia Patel 19, Nia Brown 18, Sam Santos 16.
+    In dark mode Mail lightened the header band and kept the text readable.
+  - List page, printed to PDF by Chrome: 2 pages; the break falls between rows (after Tara Lee), the table
+    header repeats on page 2, and the page ends "This list was made from sample_export.csv on 30 Nov 2026."
+  - test1_people_and_statuses.csv (55 lines): 3 drafts (Dana Wu 17, Mike Torres 11, Priya Shah 1) and 3 list
+    pages; in every draft the plain and HTML parts list the same people in the same order, longest wait first,
+    with candidates who have no email shown by name only. The web upload of the same file gave 3 formatted
+    copies and 3 page links.
+  - No console errors; the Content-Security-Policy header is unchanged.
 
 By hand for prompt 12 (browser pane, 2026-12-12; python3 stuck.py --serve, and the written summary.html of the
 sample served from a local folder; 1400 x 900 and 390 x 800):

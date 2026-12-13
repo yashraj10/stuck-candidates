@@ -5,9 +5,9 @@ X-Unsent: 1
 X-Stuck-Candidates: draft
 MIME-Version: 1.0
 Content-Type: multipart/alternative;
- boundary="===============4622631138540227319=="
+ boundary="===============5984594100327685169=="
 
---===============4622631138540227319==
+--===============5984594100327685169==
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 
@@ -16,90 +16,132 @@ Hello Mike Torres,
 5 applications from 4 of your candidates have been waiting longer than they s=
 hould as of 30 Nov 2026. The longest wait is first.
 
-Plumber
--------
 - Kai Brown <kai.brown@example.com>
+  Job: Plumber
+  Waiting: 19 days (Very late)
   Why: Invited to interview but has not booked
-  Waiting: 19 days
   Next step: Chase the interview booking
+
+- Hana Lee <hana.lee@example.com>
+  Job: HVAC Technician
+  Waiting: 18 days (Very late)
+  Why: Assessment sent, not yet completed
+  Next step: Check the assessment was sent and remind the candidate
+
+- Rosa Lopez <rosa.lopez@example.com>
+  Job: HVAC Technician
+  Waiting: 18 days (Very late)
+  Why: Finished the assessment but nobody has called
+  Next step: Call the candidate
+  Also applying for: Plumber (New candidate)
+
 - Lena Lee <lena.lee@example.com>
+  Job: Plumber
+  Waiting: 15 days (Very late)
   Why: Invited to interview but has not booked
-  Waiting: 15 days
   Next step: Chase the interview booking
-  Assessment score: 64
   Also applying for: Electrician (Interview Scheduled), HVAC Technician (Inte=
 rview Requested)
 
-HVAC Technician
----------------
-- Hana Lee <hana.lee@example.com>
-  Why: Assessment sent, not yet completed
-  Waiting: 18 days
-  Next step: Check the assessment was sent and remind the candidate
-- Rosa Lopez <rosa.lopez@example.com>
-  Why: Finished the assessment but nobody has called
-  Waiting: 18 days
-  Next step: Call the candidate
-  Also applying for: Plumber (New candidate)
 - Lena Lee <lena.lee@example.com>
+  Job: HVAC Technician
+  Waiting: No date (date missing)
   Why: Invited to interview but has not booked (status date missing)
-  Waiting: date missing
   Next step: Chase the interview booking
-  Assessment score: 64
   Also applying for: Electrician (Interview Scheduled), Plumber (Interview Re=
 quested)
 
 Please update their status in Discovered once you have acted. Thank you.
+This list was made from sample_export.csv on 30 Nov 2026.
 
---===============4622631138540227319==
+--===============5984594100327685169==
 Content-Type: text/html; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 MIME-Version: 1.0
 
 <!DOCTYPE html>
-<html lang=3D"en"><head><meta charset=3D"utf-8"><meta name=3D"generator" cont=
-ent=3D"stuck-candidates"><title>Stuck candidates: 5 applications from 4 candi=
-dates need your attention (as of 30 Nov 2026)</title><style>
-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ar=
-ial, sans-serif;
-       max-width: 1100px; margin: 2em auto; padding: 0 1em; color: #222; line=
--height: 1.4; }
-h1 { font-size: 1.6em; } h2 { margin-top: 2em; border-bottom: 1px solid #ccc;=
- }
-table { border-collapse: collapse; width: 100%; margin: 0.5em 0 1.5em; }
-th, td { border: 1px solid #bbb; padding: 0.35em 0.5em; text-align: left; ver=
-tical-align: top; }
-th { background: #f0f0f0; }
-.warn { color: #a40000; font-weight: bold; }
-.muted { color: #666; }
-</style></head>
-<body>
-<p>Hello Mike Torres,</p>
-<p>5 applications from 4 of your candidates have been waiting longer than the=
-y should as of 30 Nov 2026. The longest wait is first.</p>
-<h3>Plumber</h3>
-<table><tr><th>Candidate</th><th>Email</th><th>Why</th><th>Waiting</th><th>Ne=
-xt step</th><th>Score</th><th>Also applying for</th></tr><tr><td>Kai Brown</t=
-d><td>kai.brown@example.com</td><td>Invited to interview but has not booked</=
-td><td>19 days</td><td>Chase the interview booking</td><td></td><td></td></tr=
-><tr><td>Lena Lee</td><td>lena.lee@example.com</td><td>Invited to interview b=
-ut has not booked</td><td>15 days</td><td>Chase the interview booking</td><td=
->64</td><td>Electrician (Interview Scheduled), HVAC Technician (Interview Req=
-uested)</td></tr></table>
-<h3>HVAC Technician</h3>
-<table><tr><th>Candidate</th><th>Email</th><th>Why</th><th>Waiting</th><th>Ne=
-xt step</th><th>Score</th><th>Also applying for</th></tr><tr><td>Hana Lee</td=
-><td>hana.lee@example.com</td><td>Assessment sent, not yet completed</td><td>=
-18 days</td><td>Check the assessment was sent and remind the candidate</td><t=
-d></td><td></td></tr><tr><td>Rosa Lopez</td><td>rosa.lopez@example.com</td><t=
-d>Finished the assessment but nobody has called</td><td>18 days</td><td>Call =
-the candidate</td><td></td><td>Plumber (New candidate)</td></tr><tr><td>Lena =
-Lee</td><td>lena.lee@example.com</td><td>Invited to interview but has not boo=
-ked (status date missing)</td><td>date missing</td><td>Chase the interview bo=
-oking</td><td>64</td><td>Electrician (Interview Scheduled), Plumber (Intervie=
-w Requested)</td></tr></table>
-<p>Please update their status in Discovered once you have acted. Thank you.</=
-p>
+<html lang=3D"en"><head><meta charset=3D"utf-8"><title>Stuck candidates: 5 ap=
+plications from 4 candidates need your attention (as of 30 Nov 2026)</title><=
+/head><body style=3D"margin:0;padding:16px;background:#ffffff">
+<div style=3D"max-width:680px;font-family:-apple-system,BlinkMacSystemFont,Se=
+goe UI,Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.45;colo=
+r:#1d2b2e;background:#ffffff"><p style=3D"margin:0 0 14px">Hello Mike Torres,=
+</p><p style=3D"margin:0 0 14px">5 applications from 4 of your candidates hav=
+e been waiting longer than they should as of 30 Nov 2026. The longest wait is=
+ first.</p><table cellpadding=3D"0" cellspacing=3D"0" border=3D"0" style=3D"w=
+idth:100%;max-width:680px;border-collapse:collapse;margin:0 0 16px"><thead><t=
+r><th scope=3D"col" style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e=
+2;text-align:left;vertical-align:top;background:#0F3833;color:#ffffff;font-we=
+ight:600">Candidate</th><th scope=3D"col" style=3D"padding:10px 12px;border-b=
+ottom:1px solid #d5e3e2;text-align:left;vertical-align:top;background:#0F3833=
+;color:#ffffff;font-weight:600">Job</th><th scope=3D"col" style=3D"padding:10=
+px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top;ba=
+ckground:#0F3833;color:#ffffff;font-weight:600">Waiting</th><th scope=3D"col"=
+ style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;v=
+ertical-align:top;background:#0F3833;color:#ffffff;font-weight:600">Why</th><=
+th scope=3D"col" style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;t=
+ext-align:left;vertical-align:top;background:#0F3833;color:#ffffff;font-weigh=
+t:600">Next step</th></tr></thead><tbody><tr><td style=3D"padding:10px 12px;b=
+order-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top"><b>Kai Bro=
+wn</b><br><span style=3D"color:#5d6b6f;font-size:12px">kai.brown@example.com<=
+/span></td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;tex=
+t-align:left;vertical-align:top">Plumber</td><td style=3D"padding:10px 12px;b=
+order-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top"><b>19 days=
+</b><br><span style=3D"color:#b3261e;font-size:12px;font-weight:600">Very lat=
+e</span></td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;t=
+ext-align:left;vertical-align:top">Invited to interview but has not booked</t=
+d><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:l=
+eft;vertical-align:top">Chase the interview booking</td></tr><tr><td style=3D=
+"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-a=
+lign:top"><b>Hana Lee</b><br><span style=3D"color:#5d6b6f;font-size:12px">han=
+a.lee@example.com</span></td><td style=3D"padding:10px 12px;border-bottom:1px=
+ solid #d5e3e2;text-align:left;vertical-align:top">HVAC Technician</td><td st=
+yle=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vert=
+ical-align:top"><b>18 days</b><br><span style=3D"color:#b3261e;font-size:12px=
+;font-weight:600">Very late</span></td><td style=3D"padding:10px 12px;border-=
+bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Assessment sent,=
+ not yet completed</td><td style=3D"padding:10px 12px;border-bottom:1px solid=
+ #d5e3e2;text-align:left;vertical-align:top">Check the assessment was sent an=
+d remind the candidate</td></tr><tr><td style=3D"padding:10px 12px;border-bot=
+tom:1px solid #d5e3e2;text-align:left;vertical-align:top"><b>Rosa Lopez</b><b=
+r><span style=3D"color:#5d6b6f;font-size:12px">rosa.lopez@example.com</span><=
+br><span style=3D"color:#5d6b6f;font-size:12px">Also applying for: Plumber (N=
+ew candidate)</span></td><td style=3D"padding:10px 12px;border-bottom:1px sol=
+id #d5e3e2;text-align:left;vertical-align:top">HVAC Technician</td><td style=
+=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertica=
+l-align:top"><b>18 days</b><br><span style=3D"color:#b3261e;font-size:12px;fo=
+nt-weight:600">Very late</span></td><td style=3D"padding:10px 12px;border-bot=
+tom:1px solid #d5e3e2;text-align:left;vertical-align:top">Finished the assess=
+ment but nobody has called</td><td style=3D"padding:10px 12px;border-bottom:1=
+px solid #d5e3e2;text-align:left;vertical-align:top">Call the candidate</td><=
+/tr><tr><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-a=
+lign:left;vertical-align:top"><b>Lena Lee</b><br><span style=3D"color:#5d6b6f=
+;font-size:12px">lena.lee@example.com</span><br><span style=3D"color:#5d6b6f;=
+font-size:12px">Also applying for: Electrician (Interview Scheduled), HVAC Te=
+chnician (Interview Requested)</span></td><td style=3D"padding:10px 12px;bord=
+er-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Plumber</td><=
+td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left=
+;vertical-align:top"><b>15 days</b><br><span style=3D"color:#b3261e;font-size=
+:12px;font-weight:600">Very late</span></td><td style=3D"padding:10px 12px;bo=
+rder-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Invited to =
+interview but has not booked</td><td style=3D"padding:10px 12px;border-bottom=
+:1px solid #d5e3e2;text-align:left;vertical-align:top">Chase the interview bo=
+oking</td></tr><tr><td style=3D"padding:10px 12px;border-bottom:1px solid #d5=
+e3e2;text-align:left;vertical-align:top"><b>Lena Lee</b><br><span style=3D"co=
+lor:#5d6b6f;font-size:12px">lena.lee@example.com</span><br><span style=3D"col=
+or:#5d6b6f;font-size:12px">Also applying for: Electrician (Interview Schedule=
+d), Plumber (Interview Requested)</span></td><td style=3D"padding:10px 12px;b=
+order-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">HVAC Techn=
+ician</td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text=
+-align:left;vertical-align:top"><b>No date</b><br><span style=3D"color:#5d6b6=
+f;font-size:12px;font-weight:600">date missing</span></td><td style=3D"paddin=
+g:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:to=
+p">Invited to interview but has not booked (status date missing)</td><td styl=
+e=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertic=
+al-align:top">Chase the interview booking</td></tr></tbody></table><p style=
+=3D"margin:0 0 14px">Please update their status in Discovered once you have a=
+cted. Thank you.</p><p style=3D"margin:0;color:#5d6b6f;font-size:12px">This l=
+ist was made from sample_export.csv on 30 Nov 2026.</p></div>
 </body></html>
 
---===============4622631138540227319==--
+--===============5984594100327685169==--

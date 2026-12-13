@@ -90,5 +90,7 @@ Files written to out/kitchen-sink
   Summary page: out/kitchen-sink/summary.html
   Email draft:  out/kitchen-sink/email-dana-wu.eml
   Email draft:  out/kitchen-sink/email-mike-torres.eml
+  List page:    out/kitchen-sink/list-dana-wu.html
+  List page:    out/kitchen-sink/list-mike-torres.html
 
 Open out/kitchen-sink/summary.html in your browser, check it, then send each draft.
