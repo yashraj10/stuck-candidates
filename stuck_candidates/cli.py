@@ -1,5 +1,5 @@
 """Command line: python3 stuck.py <export.csv> [--config PATH] [--as-of YYYY-MM-DD] [--out DIR],
-or python3 stuck.py --serve [--port N] for the upload page in the browser."""
+or python3 stuck.py --serve [--port N] [--config PATH] for the upload page in the browser."""
 from __future__ import annotations
 
 import argparse
@@ -32,7 +32,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--port", type=int, default=8000, help="port for --serve (default: 8000)")
     args = parser.parse_args(argv)
     if args.serve:
-        return serve(args.port)
+        return serve(args.port, args.config)
     if args.export is None:
         return _fail("Give the CSV file to check, for example: python3 stuck.py data/sample_export.csv")
 
@@ -72,12 +72,17 @@ def main(argv: Optional[list[str]] = None) -> int:
     return 0
 
 
-def serve(port: int) -> int:
-    """Run the upload page on this computer only, and open it in the browser. Ctrl+C stops it."""
+def serve(port: int, config_path: Optional[str] = None) -> int:
+    """Run the upload page on this computer only, with the given settings file, and open it in the browser.
+    Ctrl+C stops it."""
     from .web import local_server  # only needed here
 
     try:
-        server = local_server(port)
+        load_config(config_path)  # a broken settings file is reported now, not on every upload
+    except ConfigError as e:
+        return _fail(str(e))
+    try:
+        server = local_server(port, config_path)
     except OSError:
         return _fail(f"Could not start the page on port {port}; it may be in use. Try another, like --port 8001.")
     url = f"http://127.0.0.1:{server.server_port}/"

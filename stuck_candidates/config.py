@@ -1,11 +1,14 @@
 """Load the settings file: column names, date formats and the stuck rules per status."""
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 from typing import Optional
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config" / "default.json"
+RULE_KEYS = ("status", "min_days", "closed", "flag_without_date", "action")  # what the Rules screen may send per stage
+RULES_SOURCE = "The Rules screen"  # how messages about rules sent from the page name where they came from
 
 
 class ConfigError(Exception):
@@ -27,9 +30,75 @@ def load_config(path: Optional[str] = None) -> dict:
     except (OSError, UnicodeDecodeError):
         raise ConfigError(f"Could not read the settings file {config_path}.") from None
     _check_shape(config, config_path)
-    _check_stages(config, config_path)
+    _check_stages(config, f"The settings file {config_path}")
     _check_emails(config, config_path)
     return config
+
+
+def apply_rules(config: dict, rules: object) -> dict:
+    """The settings with rules from the Rules screen laid over them, checked like a settings file.
+
+    `rules` is {"stages": [{"status", "min_days", "closed", "flag_without_date", "action"}, ...],
+    "default_min_days": N}; either part may be left out. Each stage is matched to the settings by name (case and
+    spacing ignored), or added when it is new. Stages not sent, each stage's reason, and everything else keep their
+    settings. Raises ConfigError with a plain message.
+    """
+    if not isinstance(rules, dict) or not set(rules) <= {"stages", "default_min_days"}:
+        raise ConfigError(f"{RULES_SOURCE} sent rules in a form the tool does not know; open it and try again.")
+    merged = copy.deepcopy(config)
+    if "default_min_days" in rules:
+        merged["default_min_days"] = rules["default_min_days"]
+    sent = rules.get("stages", [])
+    if not isinstance(sent, list):
+        raise ConfigError(f"{RULES_SOURCE} needs a 'stages' list, one entry per status.")
+    where = {text_key(stage["status"]): n for n, stage in enumerate(merged["stages"])}
+    seen: set[str] = set()
+    for n, stage in enumerate(sent, start=1):
+        if not isinstance(stage, dict) or not isinstance(stage.get("status"), str) or not stage["status"].strip():
+            raise ConfigError(f"Stage {n} on the Rules screen needs a 'status' name.")
+        key, unknown = text_key(stage["status"]), sorted(set(stage) - set(RULE_KEYS))
+        if unknown:
+            problem = f"'{unknown[0]}' is not a rule the tool knows"
+        elif key in seen:
+            problem = "it is listed more than once"
+        elif not isinstance(stage.get("closed", False), bool):
+            problem = "'closed' must be true or false"
+        else:
+            problem = ""
+        if problem:
+            raise ConfigError(f"{RULES_SOURCE} has a problem with the '{stage['status'].strip()}' stage: {problem}.")
+        seen.add(key)
+        base = merged["stages"][where[key]] if key in where else {"status": " ".join(stage["status"].split())}
+        if stage.get("closed"):
+            new = {"status": base["status"], "closed": True}
+        else:  # the reason sentence stays the settings' own; a stage that had none gets a plain one
+            new = {k: v for k, v in base.items() if k != "closed"}
+            new.setdefault("reason", open_reason(new["status"]))
+            new.update({k: stage[k] for k in ("min_days", "flag_without_date", "action") if k in stage})
+        if key in where:
+            merged["stages"][where[key]] = new
+        else:
+            merged["stages"].append(new)
+    _check_stages(merged, RULES_SOURCE)
+    return merged
+
+
+def open_reason(status: str) -> str:
+    """The reason given for a stage that has no reason sentence in the settings (new, or no longer finished)."""
+    return f"In '{status}' for longer than the rules allow"
+
+
+def rules_of(config: dict) -> dict:
+    """The rules part of the settings, in the form the Rules screen sends (see apply_rules)."""
+    return {
+        "stages": [
+            {"status": stage["status"], "closed": True} if stage.get("closed") else
+            {"status": stage["status"], "min_days": stage["min_days"], "closed": False,
+             "flag_without_date": bool(stage.get("flag_without_date")), "action": stage["action"]}
+            for stage in config["stages"]
+        ],
+        "default_min_days": config["default_min_days"],
+    }
 
 
 def text_key(text: str) -> str:
@@ -74,27 +143,26 @@ def _is_whole(value: object, minimum: int) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= minimum
 
 
-def _check_stages(config: dict, config_path: Path) -> None:
-    """Check the stuck rules, naming the stage at fault so the file is easy to fix."""
+def _check_stages(config: dict, source: str) -> None:
+    """Check the stuck rules, naming the stage at fault so the file is easy to fix.
+
+    `source` begins each message: "The settings file <path>", or RULES_SOURCE for rules sent from the page.
+    """
     if not _is_whole(config.get("default_min_days"), 1):
-        raise ConfigError(
-            f"The settings file {config_path} needs 'default_min_days' to be a whole number of days, 1 or more."
-        )
+        raise ConfigError(f"{source} needs 'default_min_days' to be a whole number of days, 1 or more.")
     stages = config.get("stages")
     if not isinstance(stages, list) or not stages:
-        raise ConfigError(f"The settings file {config_path} needs a 'stages' list, one entry per status.")
+        raise ConfigError(f"{source} needs a 'stages' list, one entry per status.")
     seen = set()
     for n, stage in enumerate(stages, start=1):
         if not isinstance(stage, dict) or not isinstance(stage.get("status"), str) or not stage["status"].strip():
-            raise ConfigError(f"Stage {n} in the settings file {config_path} needs a 'status' name.")
+            raise ConfigError(f"Stage {n} in {source[:1].lower()}{source[1:]} needs a 'status' name.")
         problem = _stage_problem(stage)
         if text_key(stage["status"]) in seen:
             problem = "it is listed more than once"
         seen.add(text_key(stage["status"]))
         if problem:
-            raise ConfigError(
-                f"The settings file {config_path} has a problem with the '{stage['status']}' stage: {problem}."
-            )
+            raise ConfigError(f"{source} has a problem with the '{stage['status']}' stage: {problem}.")
 
 
 def _stage_problem(stage: dict) -> str:

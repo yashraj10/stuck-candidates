@@ -11,13 +11,13 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from stuck_candidates.config import load_config
+from stuck_candidates.config import apply_rules, load_config, open_reason, rules_of
 from stuck_candidates.models import DISPOSITIONS, OUTCOME_WORDS, Result, StuckItem
 from stuck_candidates.cli import format_result
 from stuck_candidates.output import (ELSE_GROUPS, PAGE_SIZE, SUMMARY_CSS, SUMMARY_SCRIPT, drafts_for, render_summary,
                                      write_outputs)
 from stuck_candidates.reader import Issue, Row
-from tests.pipeline_check import fold, list_rows, section
+from tests.pipeline_check import fold, list_rows, rules_form, section, settings_file, visible
 
 AS_OF = date(2026, 11, 30)
 
@@ -544,7 +544,7 @@ class SummaryPageTests(OutputTests):
                              extra_dispositions=dict(zip(range(3, 10), DISPOSITIONS[1:])))
         _, summary = self.run_outputs(result, rows=rows)
         terminal = format_result(result)
-        for page in (summary, terminal):
+        for page in (visible(summary), terminal):  # what a person reads, not the script or attributes
             for word in ("superseded", "closed", "disposition"):
                 self.assertNotIn(word, page.lower())
         for disposition, words in OUTCOME_WORDS.items():
@@ -626,23 +626,84 @@ class SummaryPageTests(OutputTests):
         self.assertIn('<tr><td class="r">Row 4</td><td>No date.</td></tr>', section(summary, "problems"))
         self.assertNotIn("Line", summary)
 
+    # prompt 11: the Rules screen is a form she can change; the written page cannot apply it, only save a settings file
     def test_rules_table_comes_from_settings(self):
         config = {**load_config(None), **self.config}
         _, summary = self.run_outputs(self.two_managers(), config=config)
         rules = section(summary, "rules")
-        self.assertIn("<thead><tr><th>Stage</th><th>Stuck after</th><th>Next step</th></tr></thead>", rules)
-        self.assertIn("<tr><td>New candidate</td><td>8 days or more</td>"
-                      "<td>Review the application and send the assessment</td></tr>", rules)
-        self.assertIn("<tr><td>Assessment Completed</td><td>3 days or more, or no status date</td>"
-                      "<td>Call the candidate</td></tr>", rules)
-        self.assertIn("<tr><td>Rejected</td><td>Never. The application is finished.</td><td></td></tr>", rules)
-        self.assertIn("<tr><td>Any other stage</td><td>8 days or more</td>"
-                      "<td>Review and move forward or close out</td></tr>", rules)
-        self.assertIn("These rules live in the settings file.", rules)
+        self.assertIn("<thead><tr><th>Stage</th><th>Stuck after</th><th>Finished stage</th><th>List even with no date"
+                      "</th><th>Next step shown to the hiring manager</th></tr></thead>", rules)
+        settings, rows, other = rules_form(summary)
+        self.assertEqual(settings, config)  # the whole settings, for the downloaded file
+        self.assertEqual([r["status"] for r in rows], [s["status"] for s in config["stages"]])
+        first = rows[0]
+        self.assertEqual((first["status"], first["days"], first["finished"], first["no_date"], first["action"]),
+                         ("New candidate", 8, False, False, "Review the application and send the assessment"))
+        assessed = next(r for r in rows if r["status"] == "Assessment Completed")
+        self.assertEqual((assessed["days"], assessed["no_date"], assessed["action"]), (3, True, "Call the candidate"))
+        rejected = next(r for r in rows if r["status"] == "Rejected")
+        self.assertEqual((rejected["finished"], rejected["days_disabled"], rejected["days"], rejected["action"]),
+                         (True, True, 8, "Review and move forward or close out"))
+        self.assertIn('<tr data-status="Rejected"', rules)
+        self.assertRegex(rules, r'<tr data-status="Rejected"[^>]* class="fin">')
+        self.assertEqual(other, 8)
+        self.assertIn("<th scope=\"row\">Any other stage", rules)
+        # switches are real checkboxes, each with its own words for a screen reader
+        self.assertIn('<label class="sw"><input type="checkbox" class="fn" checked><span class="tk" aria-hidden="true">'
+                      '</span><span class="sr">Rejected is a finished stage</span></label>', rules)
+        self.assertIn('<span class="sr">List Assessment Completed even with no date</span>', rules)
+        self.assertIn('aria-label="Days before New candidate counts as stuck"', rules)
+        # the written page: no Apply, a settings file instead, and it says the page will not change
+        self.assertIn('data-web="0"', rules)
+        self.assertNotIn('id="rapply"', rules)
+        self.assertIn('<button type="button" class="btn t" id="rdown">Download settings file</button>', rules)
+        self.assertIn("This page is a file on your computer: it will not change until the tool is run again.", rules)
+        self.assertIn("<code>python3 stuck.py your-export.csv --config stuck-settings.json</code>", rules)
         self.assertIn("The export has no job ID, so two openings with the same title and hiring manager are treated "
                       "as one.", rules)
-        self.assertEqual(rules.count("<tr>"), len(config["stages"]) + 2)  # header, each stage, general rule
+        self.assertEqual(rules.count("<tr"), len(config["stages"]) + 2)  # header, each stage, general rule
         self.assertTrue(summary.rstrip().endswith("</script></body></html>"))
+
+    def test_rules_screen_offers_the_original_rules_and_saves_a_working_settings_file(self):
+        defaults = {**load_config(None), **self.config}
+        config = apply_rules(defaults, {"stages": [{"status": "New candidate", "min_days": 2},
+                                                   {"status": "Offer Sent", "closed": True},
+                                                   {"status": "Trial Shift", "min_days": 4, "closed": False,
+                                                    "flag_without_date": True, "action": "Book it"}],
+                                        "default_min_days": 9})
+        page = self.page(self.two_managers(), config=config, defaults=defaults, web=True)
+        settings, rows, other = rules_form(page)
+        self.assertEqual(settings, defaults)
+        self.assertEqual(other, 9)
+        by = {r["status"]: r for r in rows}
+        self.assertEqual((by["New candidate"]["days"], by["New candidate"]["original"]["d"]), (2, 8))
+        self.assertEqual((by["Offer Sent"]["finished"], by["Offer Sent"]["original"]["c"]), (True, False))
+        self.assertEqual(by["Offer Sent"]["reason"], next(s["reason"] for s in defaults["stages"]
+                                                          if s["status"] == "Offer Sent"))
+        self.assertIsNone(by["Trial Shift"]["original"])  # not in the original rules: hidden by "Back to the original"
+        self.assertEqual(by["Trial Shift"]["reason"], open_reason("Trial Shift"))
+        # the web version: Apply, a live count against the number stuck now, and the buttons she needs
+        rules = section(page, "rules")
+        self.assertIn('data-web="1" data-stuck="4"', rules)  # two_managers() has 4 stuck
+        for button in ('id="rorig">Back to the original rules', 'id="rundo">Undo changes',
+                       'id="rdown">Download settings file', 'id="rapply">Apply rules'):
+            self.assertIn(button, rules)
+        self.assertIn("will be used the next time you upload a file.", rules)
+        # the file the page saves loads like any settings file and gives the same rules
+        path = Path(self._tmp.name) / "stuck-settings.json"
+        path.write_text(json.dumps(settings_file(page)), encoding="utf-8")
+        self.assertEqual(rules_of(load_config(str(path))), rules_of(config))
+
+    def test_rules_screen_escapes_what_it_shows(self):
+        config = {**load_config(None), **self.config}
+        config = apply_rules(config, {"stages": [{"status": 'Odd "<b>" Stage', "min_days": 3, "closed": False,
+                                                  "flag_without_date": False, "action": "Say </script> & go"}]})
+        page = self.page(self.two_managers(), config=config)
+        self.assertNotIn("<b>\" Stage", page)
+        self.assertNotIn("Say </script>", page)
+        self.assertEqual(page.count("<script"), 1)
+        row = rules_form(page)[1][-1]
+        self.assertEqual((row["status"], row["action"]), ('Odd "<b>" Stage', "Say </script> & go"))
 
     def test_rules_and_definition_follow_a_changed_settings_file(self):
         settings = json.loads((Path(__file__).resolve().parent.parent / "config" / "default.json").read_text())
@@ -662,10 +723,12 @@ class SummaryPageTests(OutputTests):
                       'Trial Shift or Offer Sent, or 10 or more days in any other stage. <a href="#rules">See or change '
                       "the rules</a></p>", page)
         rules = section(page, "rules")
-        self.assertIn("<tr><td>Phone Screen</td><td>1 day or more</td><td>Ring them</td></tr>", rules)
-        self.assertIn("<tr><td>Trial Shift</td><td>4 days or more, or no status date</td><td>Book it</td></tr>", rules)
-        self.assertIn("<tr><td>Any other stage</td><td>10 days or more</td>", rules)
-        self.assertEqual(rules.count("<tr>"), 7)
+        _, rows, other = rules_form(page)
+        self.assertEqual([(r["status"], r["days"], r["no_date"], r["action"]) for r in rows if not r["finished"]],
+                         [("Phone Screen", 1, False, "Ring them"), ("Trial Shift", 4, True, "Book it"),
+                          ("Offer Sent", 4, False, "Chase it"), ("Reference Check", 10, False, "Call referees")])
+        self.assertEqual(other, 10)
+        self.assertEqual(rules.count("<tr"), 7)
         self.assertNotIn("New candidate", rules)
         # the bands follow too: very late from 19 days (2 x 10 - 1), late from 10
         self.assertIn('data-label="Waiting 19 days or more"', page)

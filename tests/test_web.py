@@ -20,9 +20,9 @@ from unittest import mock
 from urllib.parse import quote
 
 from stuck_candidates import web
-from stuck_candidates.config import load_config
+from stuck_candidates.config import apply_rules, load_config, rules_of
 from stuck_candidates.reader import ExportError, read_export, read_export_bytes
-from tests.pipeline_check import list_rows
+from tests.pipeline_check import list_rows, settings_file
 from tests.test_large_file import generate
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -52,9 +52,20 @@ def call(method="GET", path="/", body=b"", query="", length=None, headers=None):
     return int(seen["status"].split()[0]), seen["headers"], page
 
 
-def check(body, query="as_of=2026-11-30", name="sample_export.csv", path="/check"):
-    """POST a file the way the upload page does: the file name percent-encoded in the X-File-Name header."""
-    return call("POST", path, body, query, headers={"HTTP_X_FILE_NAME": quote(name, safe="")})
+def check(body, query="as_of=2026-11-30", name="sample_export.csv", path="/check", rules=None):
+    """POST a file the way the upload page does: the file name percent-encoded in the X-File-Name header, and any
+    rules from the Rules screen as percent-encoded JSON in X-Rules (a str is sent as it is)."""
+    headers = {"HTTP_X_FILE_NAME": quote(name, safe="")}
+    if rules is not None:
+        headers["HTTP_X_RULES"] = quote(rules if isinstance(rules, str) else json.dumps(rules), safe="")
+    return call("POST", path, body, query, headers=headers)
+
+
+def stuck_after(days: int, status: str = "New candidate") -> dict:
+    """The default rules with one stage's days changed, as the Rules screen sends them."""
+    rules = rules_of(load_config(None))
+    next(s for s in rules["stages"] if s["status"] == status)["min_days"] = days
+    return rules
 
 
 class UploadPageTest(unittest.TestCase):
@@ -337,6 +348,147 @@ class WebFixesTest(unittest.TestCase):
                     self.assertEqual((status, headers["Allow"]), (405, "GET, POST"))
         status, headers, _ = call("POST", "/nope")
         self.assertEqual(status, 404)
+
+
+class RulesOnTheWebTest(unittest.TestCase):
+    """Prompt 11: rules changed on the Rules screen, sent in X-Rules, and the numbers-only /count."""
+
+    def dispositions(self, **kwargs):
+        """Run a check and return (status, page, the dispositions the engine gave)."""
+        seen = {}
+        real = web.find_stuck
+
+        def spy(*args):
+            seen["result"] = real(*args)
+            return seen["result"]
+
+        with mock.patch.object(web, "find_stuck", side_effect=spy):
+            status, _, page = check(SAMPLE.read_bytes(), **kwargs)
+        return status, page, seen.get("result") and seen["result"].dispositions
+
+    def test_rules_sent_match_a_settings_file_with_the_same_rules(self):
+        rules = stuck_after(2)
+        rules["stages"].append({"status": "Trial Shift", "min_days": 4, "closed": False, "flag_without_date": True,
+                                "action": "Book it"})
+        next(s for s in rules["stages"] if s["status"] == "Offer Sent").update(closed=True)
+        rules["default_min_days"] = 6
+        status, page, sent = self.dispositions(rules=rules)
+        self.assertEqual(status, 200)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "same.json"
+            path.write_text(json.dumps(apply_rules(load_config(None), rules)), encoding="utf-8")
+            config = load_config(str(path))
+        rows, _ = read_export(SAMPLE, config)
+        self.assertEqual(sent, web.find_stuck(rows, config, date(2026, 11, 30)).dispositions)
+        self.assertNotEqual(sent, self.dispositions()[2])
+        # the page shows the rules used, and the file the page saves gives the same result again
+        self.assertIn("A candidate is stuck after 2 or more days at New candidate", page)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "stuck-settings.json"
+            path.write_text(json.dumps(settings_file(page)), encoding="utf-8")
+            again = load_config(str(path))
+        self.assertEqual(web.find_stuck(read_export(SAMPLE, again)[0], again, date(2026, 11, 30)).dispositions, sent)
+
+    def test_new_candidate_at_two_days_makes_25_stuck(self):
+        status, page, _ = self.dispositions(rules=stuck_after(2))
+        self.assertEqual(status, 200)
+        self.assertIn('<h1>Stuck candidates<span class="c">25</span></h1>', page)
+        self.assertEqual(len(list_rows(page)), 25)
+        self.assertNotIn("Rules applied.", page)
+        _, page, _ = self.dispositions(rules=stuck_after(2), query="as_of=2026-11-30&applied=1")
+        self.assertIn("<b>Rules applied.</b>", page)
+        self.assertLess(page.index("Rules applied."), page.index('<section class="view" id="stuck">'))
+        status, _, body = check(SAMPLE.read_bytes(), path="/count", rules=stuck_after(2))
+        self.assertEqual((status, json.loads(body)["stuck"]), (200, 25))
+
+    def test_no_rules_means_the_settings_rules(self):
+        self.assertEqual(self.dispositions()[2], self.dispositions(rules=rules_of(load_config(None)))[2])
+
+    def test_bad_rules_get_400_with_the_checkers_message(self):
+        cases = {
+            "zero days": (stuck_after(0, "Offer Sent") | {"default_min_days": 0},
+                          "The Rules screen needs 'default_min_days' to be a whole number of days, 1 or more."),
+            "decimal": ({"stages": [{"status": "New candidate", "min_days": 2.5}]},
+                        "The Rules screen has a problem with the 'New candidate' stage: 'min_days' must be a whole "
+                        "number of days, 0 or more."),
+            "unknown key": ({"stages": [{"status": "New candidate", "colour": "red"}]},
+                            "'colour' is not a rule the tool knows"),
+            "not json": ("{stages:", "The changed rules could not be read."),
+            "bad percent-encoding": ("%FF", "The changed rules could not be read."),
+        }
+        for label, (rules, message) in cases.items():
+            for path in ("/check", "/count"):
+                with self.subTest(label, path=path):
+                    if label == "bad percent-encoding":
+                        status, _, page = call("POST", path, SAMPLE.read_bytes(), "as_of=2026-11-30",
+                                               headers={"HTTP_X_RULES": "%FF"})
+                    else:
+                        status, _, page = check(SAMPLE.read_bytes(), path=path, rules=rules)
+                    self.assertEqual(status, 400)
+                    self.assertIn(escape(message), page)
+                    self.assertNotIn("Traceback", page)
+
+    def test_rules_over_8000_bytes_get_400(self):
+        rules = rules_of(load_config(None))
+        rules["stages"][0]["action"] = "x" * web.MAX_RULES_BYTES
+        for path in ("/check", "/count"):
+            with self.subTest(path):
+                status, _, page = check(SAMPLE.read_bytes(), path=path, rules=rules)
+                self.assertEqual(status, 400)
+                self.assertIn("The changed rules are too long to use", page)
+
+    def test_count_gives_the_pages_numbers_and_nothing_else(self):
+        for rules in (None, stuck_after(2), stuck_after(30)):
+            with self.subTest(rules=rules and rules["stages"][0]["min_days"]):
+                _, page, sent = self.dispositions(rules=rules)
+                status, headers, body = check(SAMPLE.read_bytes(), path="/count", rules=rules)
+                self.assertEqual(status, 200)
+                self.assertEqual(headers["Content-Type"], "application/json")
+                counts = json.loads(body)
+                self.assertEqual(set(counts), {"stuck", "on_track", "finished"})
+                values = list(sent.values())
+                self.assertEqual(counts, {"stuck": values.count("stuck"), "on_track": values.count("on_track"),
+                                          "finished": values.count("closed")})
+                self.assertIn(f'<h1>Stuck candidates<span class="c">{counts["stuck"]}</span></h1>', page)
+                self.assertIn(f'On track<span class="k">{counts["on_track"]}</span>', page)
+                self.assertIn(f'Finished<span class="k">{counts["finished"]}</span>', page)
+                for leaked in ("@", "Kai", "Dana", "sample_export", "Office Assistant"):
+                    self.assertNotIn(leaked, body)
+
+    def test_count_has_the_security_headers_and_the_checks_limits_and_paths(self):
+        responses = {
+            "ok": check(SAMPLE.read_bytes(), path="/count"),
+            "api path": check(SAMPLE.read_bytes(), path="/api/count"),
+            "api index path": check(SAMPLE.read_bytes(), path="/api/index/count"),
+            "too big": check(b"x" * (web.MAX_UPLOAD_BYTES + 1), path="/count"),
+            "no date": check(SAMPLE.read_bytes(), path="/count", query=""),
+            "not a csv": check(b"a,b\n1,2\n", path="/count"),
+            "get": call("GET", "/count"),
+        }
+        self.assertEqual({k: v[0] for k, v in responses.items()},
+                         {"ok": 200, "api path": 200, "api index path": 200, "too big": 413, "no date": 400,
+                          "not a csv": 400, "get": 405})
+        for label, (status, headers, _) in responses.items():
+            for name, value in HEADERS.items():
+                self.assertEqual(headers.get(name), value, f"{label} {name}")
+
+    def test_upload_page_sends_saved_rules_and_keeps_small_files_for_the_rules_screen(self):
+        page = call()[2]
+        self.assertIn("r=rules();if(r)h['X-Rules']=encodeURIComponent(r);", page)
+        self.assertIn(f"if(u.length>{web.MAX_KEPT_FILE_BYTES})", page)
+        self.assertEqual(web.MAX_KEPT_FILE_BYTES, 1_500_000)
+        saved = escape(json.dumps(rules_of(load_config(None))))
+        self.assertIn(f'<p class="saved" id="saved" data-rules="{saved}" hidden>This browser has its own rules, saved '
+                      "from the Rules screen. They will be used for this check. "
+                      '<a href="#" id="orig">Use the original rules</a></p>', page)
+        self.assertIn("localStorage.removeItem('stuck-rules')", page)
+
+    def test_the_results_rules_screen_can_apply(self):
+        page = check(SAMPLE.read_bytes())[2]
+        self.assertIn('data-web="1" data-stuck="23"', page)
+        self.assertIn('id="rapply">Apply rules</button>', page)
+        self.assertNotIn("This page is a file on your computer", page)
+        self.assertEqual(page.count("<script"), 1)
 
 
 class RealServerTest(unittest.TestCase):

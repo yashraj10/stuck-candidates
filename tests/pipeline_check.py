@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import email
 import email.policy
+import html
 import io
+import json
 import re
 from collections import Counter
 from dataclasses import dataclass
@@ -124,3 +126,45 @@ def assert_told(test, run: Run, *codes: str) -> None:
         test.assertIn(code, run.codes)
     for issue in run.issues:
         test.assertIn(escape(issue.message), run.summary, issue.code)
+
+
+def rules_form(page: str) -> tuple[dict, list[dict], int]:
+    """The Rules screen's form as its script reads it: (the settings in data-settings, one dict per stage row with
+    status, reason, days, finished, no_date, action, original, days_disabled, and the "Any other stage" days)."""
+    form = re.search(r'<form class="rules" id="rform"[^>]*data-settings="([^"]*)"[^>]*>(.*?)</form>', page, re.S)
+    settings, body = json.loads(html.unescape(form.group(1))), form.group(2)
+    rows = []
+    for m in re.finditer(r'<tr data-status="([^"]*)" data-reason="([^"]*)" data-o="([^"]*)"[^>]*>(.*?)</tr>', body, re.S):
+        cells = m.group(4)
+        days = re.search(r'class="dy"[^>]*value="(\d+)"[^>]*>', cells)
+        rows.append({
+            "status": html.unescape(m.group(1)), "reason": html.unescape(m.group(2)),
+            "original": json.loads(html.unescape(m.group(3))), "days": int(days.group(1)),
+            "days_disabled": " disabled" in days.group(0),
+            "finished": bool(re.search(r'class="fn" checked', cells)),
+            "no_date": bool(re.search(r'class="nd" checked', cells)),
+            "action": html.unescape(re.search(r'class="ac" value="([^"]*)"', cells).group(1)),
+        })
+    other = int(re.search(r'id="dother"[^>]*value="(\d+)"', body).group(1))
+    return settings, rows, other
+
+
+def settings_file(page: str) -> dict:
+    """The settings file "Download settings file" saves, built from the form the way the page's script builds it."""
+    settings, rows, other = rules_form(page)
+    stages = []
+    for r in rows:
+        if r["finished"]:
+            stages.append({"status": r["status"], "closed": True})
+            continue
+        stage = {"status": r["status"], "min_days": r["days"], "reason": r["reason"], "action": r["action"].strip()}
+        if r["no_date"]:
+            stage["flag_without_date"] = True
+        stages.append(stage)
+    return {**settings, "stages": stages, "default_min_days": other}
+
+
+def visible(page: str) -> str:
+    """The words a person reads: the script, the tags and their attributes (such as the settings file the Rules
+    screen saves, whose keys include "closed") left out."""
+    return re.sub(r"<[^>]*>", " ", re.sub(r"<script>.*?</script>", " ", page, flags=re.S))

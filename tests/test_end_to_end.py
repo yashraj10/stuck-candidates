@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.pipeline_check import visible
+
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLE = ROOT / "data" / "sample_export.csv"
 
@@ -69,6 +71,7 @@ class SampleRunTest(unittest.TestCase):
             result = run_cli(str(fixture), "--as-of", "2026-11-30", "--out", str(out))
             self.assertEqual(result.returncode, 0, result.stderr)
             shown = [result.stdout, *(p.read_text(encoding="utf-8") for p in out.iterdir())]
+            shown = [visible(t) for t in shown]  # what a person reads, not the script or attributes
             for text in shown:
                 for word in ("superseded", "closed", "disposition"):
                     self.assertNotIn(word, text.lower(), fixture.name)

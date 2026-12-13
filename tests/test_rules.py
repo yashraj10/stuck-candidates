@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Optional
 
-from stuck_candidates.config import ConfigError, load_config
+from stuck_candidates.config import RULES_SOURCE, ConfigError, apply_rules, load_config, open_reason, rules_of
 from stuck_candidates.models import DISPOSITIONS
 from stuck_candidates.reader import ExportError, Row, read_export
 from stuck_candidates.rules import find_stuck
@@ -324,6 +324,103 @@ class StageConfigTest(unittest.TestCase):
                 self.load_with(**change)
 
 
+class RulesOverlayTest(unittest.TestCase):
+    """Prompt 11: rules from the Rules screen laid over the settings, then run through the same engine."""
+
+    def stage(self, config, status):
+        return next(s for s in config["stages"] if s["status"] == status)
+
+    def test_the_settings_own_rules_change_nothing(self):
+        self.assertEqual(apply_rules(CONFIG, {}), CONFIG)
+        same = apply_rules(CONFIG, rules_of(CONFIG))  # may spell out "flag_without_date": false; same rules
+        self.assertEqual(rules_of(same), rules_of(CONFIG))
+        self.assertEqual([s["reason"] for s in same["stages"] if "reason" in s],
+                         [s["reason"] for s in CONFIG["stages"] if "reason" in s])
+        rows, _ = read_export(SAMPLE, CONFIG)
+        self.assertEqual(find_stuck(rows, same, AS_OF).dispositions, find_stuck(rows, CONFIG, AS_OF).dispositions)
+
+    def test_changed_days_keep_the_name_reason_and_the_rest(self):
+        merged = apply_rules(CONFIG, {"stages": [{"status": "  new CANDIDATE ", "min_days": 2}]})
+        self.assertEqual(self.stage(merged, "New candidate"),
+                         {**self.stage(CONFIG, "New candidate"), "min_days": 2})
+        self.assertEqual(merged["columns"], CONFIG["columns"])
+        self.assertEqual(len(merged["stages"]), len(CONFIG["stages"]))
+        self.assertEqual(find_stuck([row(2, "Ann Bell", days_ago=2)], merged, AS_OF).dispositions, {2: "stuck"})
+        self.assertEqual(run(row(2, "Ann Bell", days_ago=2)).dispositions, {2: "on_track"})
+        self.assertEqual(self.stage(CONFIG, "New candidate")["min_days"], 8)  # the settings are not changed
+
+    def test_a_stage_switched_to_finished(self):
+        merged = apply_rules(CONFIG, {"stages": [{"status": "Offer Sent", "closed": True}]})
+        self.assertEqual(self.stage(merged, "Offer Sent"), {"status": "Offer Sent", "closed": True})
+        late = row(2, "Ann Bell", "Offer Sent", days_ago=40)
+        self.assertEqual(find_stuck([late], merged, AS_OF).dispositions, {2: "closed"})
+        self.assertEqual(run(late).dispositions, {2: "stuck"})
+
+    def test_a_finished_stage_switched_back_gets_a_plain_reason(self):
+        merged = apply_rules(CONFIG, {"stages": [{"status": "Rejected", "min_days": 3, "closed": False,
+                                                  "flag_without_date": False, "action": "Call them"}]})
+        self.assertEqual(self.stage(merged, "Rejected"), {"status": "Rejected", "min_days": 3, "flag_without_date": False,
+                                                          "action": "Call them", "reason": open_reason("Rejected")})
+        self.assertEqual(find_stuck([row(2, "Ann Bell", "Rejected", days_ago=3)], merged, AS_OF).dispositions,
+                         {2: "stuck"})
+
+    def test_a_new_stage_is_added(self):
+        merged = apply_rules(CONFIG, {"stages": [{"status": "Trial  Shift", "min_days": 4, "closed": False,
+                                                  "flag_without_date": True, "action": "Book it"}]})
+        self.assertEqual(merged["stages"][-1], {"status": "Trial Shift", "reason": open_reason("Trial Shift"),
+                                                "min_days": 4, "flag_without_date": True, "action": "Book it"})
+        result = find_stuck([row(2, "Ann Bell", "Trial Shift", days_ago=4), row(3, "Bo Chan", "trial shift", None)],
+                            merged, AS_OF)
+        self.assertEqual(result.dispositions, {2: "stuck", 3: "stuck"})
+
+    def test_the_general_limit_changed(self):
+        merged = apply_rules(CONFIG, {"default_min_days": 10})
+        self.assertEqual(merged["default_min_days"], 10)
+        result = find_stuck([row(2, "Ann Bell", "Odd Stage", days_ago=9), row(3, "Bo Chan", "Odd Stage", days_ago=10)],
+                            merged, AS_OF)
+        self.assertEqual(result.dispositions, {2: "on_track", 3: "stuck"})
+
+    def test_unknown_keys_are_refused(self):
+        cases = {
+            "stage key": ({"stages": [{"status": "Offer Sent", "colour": "red"}]},
+                          "The Rules screen has a problem with the 'Offer Sent' stage: 'colour' is not a rule the "
+                          "tool knows."),
+            "reason not sendable": ({"stages": [{"status": "Offer Sent", "reason": "x"}]},
+                                    "'reason' is not a rule the tool knows"),
+            "top key": ({"stages": [], "columns": {}}, "The Rules screen sent rules in a form the tool does not know"),
+            "not an object": ([], "The Rules screen sent rules in a form the tool does not know"),
+        }
+        for label, (rules, message) in cases.items():
+            with self.subTest(label), self.assertRaises(ConfigError) as caught:
+                apply_rules(CONFIG, rules)
+            self.assertIn(message, str(caught.exception))
+
+    def test_bad_values_get_the_settings_files_messages(self):
+        cases = {
+            "days as text": ({"stages": [{"status": "New candidate", "min_days": "3"}]},
+                             "The Rules screen has a problem with the 'New candidate' stage: 'min_days' must be a "
+                             "whole number of days, 0 or more."),
+            "days a decimal": ({"stages": [{"status": "New candidate", "min_days": 2.5}]},
+                               "'min_days' must be a whole number of days, 0 or more"),
+            "blank action": ({"stages": [{"status": "New candidate", "action": " "}]}, "it needs a 'action' sentence"),
+            "flag not true or false": ({"stages": [{"status": "New candidate", "flag_without_date": "yes"}]},
+                                       "'flag_without_date' must be true or false"),
+            "closed not true or false": ({"stages": [{"status": "New candidate", "closed": "yes"}]},
+                                         "'closed' must be true or false"),
+            "general limit zero": ({"default_min_days": 0},
+                                   "The Rules screen needs 'default_min_days' to be a whole number of days, 1 or more."),
+            "stages not a list": ({"stages": {}}, "The Rules screen needs a 'stages' list"),
+            "no name": ({"stages": [{"min_days": 3}]}, "Stage 1 on the Rules screen needs a 'status' name."),
+            "twice": ({"stages": [{"status": "Offer Sent", "closed": True}, {"status": "offer sent", "closed": True}]},
+                      "'offer sent' stage: it is listed more than once"),
+        }
+        for label, (rules, message) in cases.items():
+            with self.subTest(label), self.assertRaises(ConfigError) as caught:
+                apply_rules(CONFIG, rules)
+            self.assertIn(message, str(caught.exception))
+            self.assertTrue(str(caught.exception).startswith(RULES_SOURCE) or "Rules screen" in str(caught.exception))
+
+
 class CliTest(unittest.TestCase):
     def run_cli(self, *args):
         with tempfile.TemporaryDirectory() as out:
@@ -353,6 +450,13 @@ class CliTest(unittest.TestCase):
         self.assertNotIn("Traceback", result.stdout + result.stderr)
         self.assertEqual(len(result.stderr.strip().splitlines()), 1)
         self.assertIn("banana", result.stderr)
+
+    def test_serve_checks_its_settings_file_first(self):
+        result = subprocess.run([sys.executable, str(ROOT / "stuck.py"), "--serve", "--config", "no-such.json"],
+                                capture_output=True, text=True, cwd=ROOT, timeout=20)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("Traceback", result.stdout + result.stderr)
+        self.assertIn("no-such.json", result.stderr)
 
 
 if __name__ == "__main__":
