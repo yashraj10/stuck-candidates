@@ -84,8 +84,9 @@ def apply_rules(config: dict, rules: object) -> dict:
 
 
 def open_reason(status: str) -> str:
-    """The reason given for a stage that has no reason sentence in the settings (new, or no longer finished)."""
-    return f"In '{status}' for longer than the rules allow"
+    """The reason for a stage with no reason sentence of its own: a status the settings do not list, or one added or
+    switched back on from the Rules screen. It names no length of time; the days are shown beside it."""
+    return f"Still in '{status}'"
 
 
 def rules_of(config: dict) -> dict:

@@ -198,7 +198,7 @@ python3 stuck.py your-export.csv --config stuck-settings.json
 
 **To use your rules on another computer or browser,** download the settings file and use it with `--config` (or `python3 stuck.py --serve --config stuck-settings.json` for the web version). The settings file is the only way to share rules: what the page keeps stays in that one browser.
 
-The reason shown for each stage (such as "not reviewed for more than a week") comes from the settings and does not change with the days. If you change the days a lot, change the reason in the settings file too (see "Changing the settings").
+The reason shown for each stage (such as "New candidate, not yet reviewed") names the situation, not a length of time, so it stays true whatever days you choose. The days waiting are shown beside it. A stage the settings do not list, or one you switch back from finished, shows "Still in" and the stage name.
 
 ## Why email drafts and a summary page
 
@@ -268,10 +268,10 @@ The name must match the Hiring Manager column. If a manager has no address, thei
 **Change a number of days.** Find the status and change `min_days`. This makes "Offer Sent" stuck after 5 days:
 
 ```json
-{"status": "Offer Sent", "min_days": 5, "reason": "Offer sent 5 or more days ago, no answer recorded", "action": "Follow up on the offer"},
+{"status": "Offer Sent", "min_days": 5, "reason": "Offer sent, no answer recorded", "action": "Follow up on the offer"},
 ```
 
-Change the `reason` too, because the old one says "more than a week". `min_days` means "this many days or more", so 8 means "more than a week".
+`min_days` means "this many days or more", so 8 means "more than a week". Keep the `reason` free of a length of time, as above: the days waiting are shown next to it, so it stays true if you change the days later.
 
 **Add a status.** Add a line to the `stages` list, like the others, straight after a line that ends with a comma:
 

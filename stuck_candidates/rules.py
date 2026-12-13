@@ -6,11 +6,10 @@ from collections import Counter, defaultdict
 from datetime import date
 from typing import Optional
 
-from .config import text_key
+from .config import open_reason, text_key
 from .models import Result, StuckItem
 from .reader import Issue, Row
 
-DEFAULT_REASON = "In '{status}' for more than a week"
 DEFAULT_ACTION = "Review and move forward or close out"
 TEXT_FIELDS = ("name", "email", "job_title", "hiring_manager", "status")
 NAME_ONLY = "Matched by name only (no email), so check these are the same person."
@@ -218,7 +217,7 @@ def _evaluate(
     if stage is None:
         stage = {
             "min_days": default_min_days,
-            "reason": DEFAULT_REASON.format(status=row.status),
+            "reason": open_reason(row.status),
             "action": DEFAULT_ACTION,
         }
     if row.status_date is None:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -160,7 +161,7 @@ class UnknownStatusTest(unittest.TestCase):
         result = run(row(2, "A", "On Hold", 8), row(3, "B", "on hold", 7), row(4, "C", "Parked", 30))
         self.assertEqual(result.dispositions, {2: "stuck", 3: "on_track", 4: "stuck"})
         item = result.by_manager["Jo Park"][1]
-        self.assertEqual(item.reason, "In 'On Hold' for more than a week")
+        self.assertEqual(item.reason, "Still in 'On Hold'")
         self.assertEqual(item.action, "Review and move forward or close out")
         messages = [i.message for i in result.issues if i.code == "unknown_status"]
         self.assertEqual(len(messages), 2)
@@ -324,6 +325,29 @@ class StageConfigTest(unittest.TestCase):
                 self.load_with(**change)
 
 
+DURATION = re.compile(r"\d|\bweeks?\b|\bdays?\b", re.I)  # a reason that names a length of time
+
+
+class ReasonWordingTest(unittest.TestCase):
+    """A reason names the situation only; the days are shown beside it, so a changed rule cannot make it untrue."""
+
+    def test_no_default_reason_states_a_duration(self):
+        reasons = {s["status"]: s["reason"] for s in CONFIG["stages"] if "reason" in s}
+        self.assertEqual(reasons, {
+            "New candidate": "New candidate, not yet reviewed",
+            "Send Assessment": "Assessment sent, not yet completed",
+            "Assessment Completed": "Finished the assessment but nobody has called",
+            "Interview Requested": "Invited to interview but has not booked",
+            "Interview Scheduled": "Interview scheduled, no update since",
+            "Offer Sent": "Offer sent, no answer recorded",
+        })
+        general = run(row(2, "A", "On Hold", 30)).by_manager["Jo Park"][0].reason
+        self.assertEqual(general, "Still in 'On Hold'")
+        for reason in [*reasons.values(), general, open_reason("Trial Shift")]:
+            with self.subTest(reason):
+                self.assertIsNone(DURATION.search(reason))
+
+
 class RulesOverlayTest(unittest.TestCase):
     """Prompt 11: rules from the Rules screen laid over the settings, then run through the same engine."""
 
@@ -438,7 +462,7 @@ class CliTest(unittest.TestCase):
             "Dana Wu (13 stuck)", "Mike Torres (5 stuck)", "No hiring manager (5 stuck)",
             "Rows that appear twice (counted once) (1)",
             "Candidates with two statuses for the same job (the latest was used) (2)",
-            "  Kai Lopez | Office Assistant | Interview scheduled more than a week ago, no update since | 20 days",
+            "  Kai Lopez | Office Assistant | Interview scheduled, no update since | 20 days",
             "| date missing | Chase the interview booking",
         ):
             self.assertIn(text, out)

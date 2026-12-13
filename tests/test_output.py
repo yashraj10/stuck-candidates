@@ -28,7 +28,7 @@ def make_row(line, name, manager, job="Plumber", email_addr=None, score=None, st
     return Row(line, name, email_addr, job, manager, status, date(2026, 11, 1), score, "2026-11-01")
 
 
-def make_item(row, days=10, reason="Offer sent more than a week ago", action="Follow up on the offer", also=()):
+def make_item(row, days=10, reason="Offer sent, no answer recorded", action="Follow up on the offer", also=()):
     return StuckItem(row, days, reason, action, tuple(also))
 
 

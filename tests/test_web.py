@@ -401,6 +401,18 @@ class RulesOnTheWebTest(unittest.TestCase):
         status, _, body = check(SAMPLE.read_bytes(), path="/count", rules=stuck_after(2))
         self.assertEqual((status, json.loads(body)["stuck"]), (200, 25))
 
+    def test_a_stage_changed_to_two_days_keeps_a_true_reason(self):
+        _, page, _ = self.dispositions(rules=stuck_after(2))
+        rows = re.findall(r'data-stage="New candidate" data-band="[^"]*" data-days="(\d+)".*?class="cl why" '
+                          r'title="([^"]*)"', page, re.S)
+        self.assertTrue(rows)
+        self.assertIn("2", [days for days, _ in rows])  # stuck at 2 days: a "more than a week" reason would be false
+        self.assertEqual({reason for _, reason in rows}, {"New candidate, not yet reviewed"})
+        reasons = re.findall(r'class="cl why" title="([^"]*)"', page)
+        self.assertEqual(len(reasons), 25)
+        for reason in reasons:
+            self.assertNotRegex(reason, r"\d|\bweeks?\b|\bdays?\b")
+
     def test_no_rules_means_the_settings_rules(self):
         self.assertEqual(self.dispositions()[2], self.dispositions(rules=rules_of(load_config(None)))[2])
 
