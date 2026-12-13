@@ -10,7 +10,7 @@ from datetime import date, datetime
 from html import escape
 from pathlib import Path
 from typing import Callable, Optional
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, unquote
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 from .config import ConfigError, load_config
@@ -20,9 +20,13 @@ from .rules import find_stuck
 
 MAX_UPLOAD_BYTES = 4_000_000  # Vercel refuses request bodies over 4.5 MB, so stay under that
 MAX_PAGE_BYTES = 4_000_000    # a bigger results page is shortened to the longest-stuck rows that fit
+MAX_INLINE_DRAFT_BYTES = 1_000_000  # drafts bigger than this in all are left out of the page, before the list is cut
 SAMPLE = Path(__file__).resolve().parent.parent / "data" / "sample_export.csv"
 SAMPLE_AS_OF = "2026-11-30"
 NOTICE = "Demo. Use made-up data only. Your file is checked in memory and is not stored."
+TOO_BIG = ("The web version takes files up to 4 MB. For a larger file, run the tool on your computer: download it "
+           "from GitHub, then run python3 stuck.py your-export.csv (the README explains each step). It has no size "
+           "limit.")
 
 HEADERS = [
     ("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
@@ -35,6 +39,7 @@ HEADERS = [
 STATUS = {200: "200 OK", 400: "400 Bad Request", 404: "404 Not Found", 405: "405 Method Not Allowed",
           413: "413 Payload Too Large", 500: "500 Internal Server Error"}
 ROUTES = {"/": "GET", "/check": "POST"}
+API_PREFIXES = ("/api/index", "/api")  # Vercel's rewrite may pass the function's own path instead of the original
 
 # Extra styling for the upload page and the web-only notices, on top of the summary page's.
 WEB_CSS = """
@@ -59,8 +64,8 @@ UPLOAD_SCRIPT = r"""
 function say(t){msg.textContent=t}
 function choose(f){chosen=f||null;if(chosen)say('')}
 function send(body,name,day){say('Checking '+name+'...');
- fetch('/check?as_of='+encodeURIComponent(day)+'&name='+encodeURIComponent(name),
-  {method:'POST',body:body,headers:{'Content-Type':'text/csv'}})
+ fetch('/check?as_of='+encodeURIComponent(day),
+  {method:'POST',body:body,headers:{'Content-Type':'text/csv','X-File-Name':encodeURIComponent(name)}})
  .then(function(r){return r.text()})
  .then(function(page){D.open();D.write(page);D.close();window.scrollTo(0,0)},
   function(){say('The file could not be sent. Check your internet connection and try again.')})}
@@ -72,7 +77,8 @@ file.addEventListener('change',function(){choose(file.files[0])});
 drop.addEventListener('drop',function(ev){var fs=ev.dataTransfer.files;if(fs.length){file.files=fs;choose(fs[0])}});
 id('go').onclick=function(){if(!chosen){say('Choose a CSV file first, or try the sample file.');return}
  if(!id('asof').value){say('Choose the date to check as of.');return}
- var f=chosen;f.arrayBuffer().then(function(b){send(b,f.name,id('asof').value)},
+ var f=chosen;if(f.size>""" + str(MAX_UPLOAD_BYTES) + r"""){say(id('toobig').textContent);return}
+ f.arrayBuffer().then(function(b){send(b,f.name,id('asof').value)},
   function(){say('That file could not be read. Try saving it again as CSV.')})};
 id('try').onclick=function(){send(id('sample').value,'sample_export.csv','""" + SAMPLE_AS_OF + r"""')};
 })();
@@ -81,8 +87,8 @@ id('try').onclick=function(){send(id('sample').value,'sample_export.csv','""" + 
 
 def app(environ: dict, start_response: Callable) -> list[bytes]:
     """The WSGI entry point: GET / is the upload page, POST /check checks the uploaded CSV."""
-    path, method = environ.get("PATH_INFO") or "/", environ.get("REQUEST_METHOD", "GET")
-    if path not in ROUTES:
+    path, method = _route(environ.get("PATH_INFO") or "/"), environ.get("REQUEST_METHOD", "GET")
+    if path is None:
         return _respond(start_response, 404, _message_page("Page not found", "There is nothing at this address."))
     if method != ROUTES[path]:
         return _respond(start_response, 405, _message_page("Not allowed", "This address does not take that kind of "
@@ -97,6 +103,17 @@ def app(environ: dict, start_response: Callable) -> list[bytes]:
                                     "please try again, or run the tool on your computer."))
 
 
+def _route(path: str) -> Optional[str]:
+    """ "/" or "/check" for a known page, else None. A leading /api/index or /api is ignored."""
+    for prefix in API_PREFIXES:
+        if path == prefix or path.startswith(prefix + "/"):
+            path = path[len(prefix):]
+            break
+    if path in ("", "/"):
+        return "/"
+    return "/check" if path.endswith("/check") else None
+
+
 def _check(environ: dict, start_response: Callable) -> list[bytes]:
     try:
         length = int(environ.get("CONTENT_LENGTH") or 0)
@@ -109,7 +126,8 @@ def _check(environ: dict, start_response: Callable) -> list[bytes]:
         return _too_big(start_response)
 
     query = parse_qs(environ.get("QUERY_STRING", ""))
-    name = " ".join((query.get("name") or ["upload.csv"])[0].split())[:200] or "upload.csv"
+    # the name comes in a header, so it stays out of the address and out of request logs
+    name = " ".join(unquote(environ.get("HTTP_X_FILE_NAME", "")).split())[:200] or "upload.csv"
     as_of_text = (query.get("as_of") or [""])[0]
     try:
         as_of = datetime.strptime(as_of_text, "%Y-%m-%d").date() if as_of_text else date.today()
@@ -126,12 +144,18 @@ def _check(environ: dict, start_response: Callable) -> list[bytes]:
     result = find_stuck(rows, config, as_of)
     links = {manager: "data:message/rfc822;base64," + base64.b64encode(eml).decode("ascii")
              for manager, eml in drafts_for(result, config)}
+    drafts_left_out = sum(len(link) for link in links.values()) > MAX_INLINE_DRAFT_BYTES
+    if drafts_left_out:  # drafts go first, so the list keeps as many stuck candidates as possible
+        links = {}
     total = sum(len(items) for items in result.by_manager.values())
 
     def render(limit: Optional[int]) -> str:
         page = render_summary(result, reader_issues, rows, config, name, links, list_limit=limit)
         notices = ('<p>Each "Open draft" saves that email draft, for you to open in your mail program and send.</p>'
                    if links else "")
+        if drafts_left_out:
+            notices += ("<p><b>This file is too large for the web version to include email drafts; run the tool on "
+                        "your computer to get them.</b></p>")
         if limit is not None:
             notices += (f"<p><b>This file has too many stuck candidates for one web page.</b> The list shows the "
                         f"{limit} longest stuck of {total}, and leaves out {total - limit}. Every number counts all "
@@ -164,10 +188,7 @@ def _size(page: str) -> int:
 
 def _too_big(start_response: Callable) -> list[bytes]:
     return _respond(start_response, 413, _message_page(
-        "This file is too big for the web version",
-        "The web version takes files up to 4 MB. For a larger file, run the tool on your computer: download it "
-        "from GitHub, then run python3 stuck.py your-export.csv (the README explains each step). It has no size "
-        "limit.", back=True))
+        "This file is too big for the web version", TOO_BIG, back=True))
 
 
 def upload_page(today: date) -> str:
@@ -183,7 +204,7 @@ def upload_page(today: date) -> str:
         f'<div class="go"><label for="asof">Check as of <input type="date" id="asof" value="{today.isoformat()}">'
         '</label><button type="button" class="btn cta" id="go">Check the file</button>'
         '<button type="button" class="btn q" id="try">Try the sample file</button></div>'
-        '<p id="msg" aria-live="polite"></p>'
+        f'<p id="msg" aria-live="polite"></p><p id="toobig" hidden>{escape(TOO_BIG)}</p>'
         "<noscript><p>This page needs JavaScript to send the file. You can also run the tool on your computer: "
         "python3 stuck.py your-export.csv</p></noscript></div>"
         f'<textarea id="sample" hidden aria-hidden="true">{sample}</textarea>'

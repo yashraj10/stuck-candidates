@@ -452,6 +452,12 @@ class SummaryPageTests(OutputTests):
         self.assertIn('<a class="btn cta" href="data:message/rfc822;base64,AAAA" download="email-dana-wu.eml">',
                       page)
 
+    def test_manager_without_a_link_says_draft_not_included(self):
+        page = self.page(self.two_managers(), links={"Dana Wu": "email-dana-wu.eml"})
+        self.assertIn('<span class="nm">Mike Torres</span><span class="ct">1</span>'
+                      '<span class="ct">Draft not included</span><details class="more">', page)
+        self.assertEqual(page.count(">Open draft</a>"), 1)
+
     def test_only_unassigned_stuck_says_no_drafts(self):
         result = make_result({"": [make_item(make_row(2, "Ann Bell", ""))]})
         self.assertIn("No drafts were written, because no stuck candidate has a hiring manager.", self.page(result))

@@ -320,7 +320,8 @@ def _drafts_html(result: Result, config: dict, draft_links: dict[str, str]) -> s
         parts.append(
             f'<span class="d"><span class="nm">{name}</span><span class="ct">{escape(count)}</span>'
             + (f'<span class="warn">{escape(problem)}</span>' if problem else "")
-            + (f'<a class="btn cta" href="{escape(href)}"{save_as}>Open draft</a>' if href else "")
+            + (f'<a class="btn cta" href="{escape(href)}"{save_as}>Open draft</a>' if href
+               else '<span class="ct">Draft not included</span>')
             + f'<details class="more"><summary aria-label="More for {name}">&#8943;</summary><div class="menu">'
             f'<button type="button" class="copym" data-m="{name}">Copy {name}\'s list as text</button>'
             f'<button type="button" class="showm" data-m="{name}">Show only {name}</button></div></details></span>'

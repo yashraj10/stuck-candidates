@@ -58,6 +58,7 @@ test_left_out_lists_name_each_candidate (test_output.SummaryPageTests.test_left_
 test_list_limit_keeps_the_longest_and_the_numbers_true (test_output.SummaryPageTests.test_list_limit_keeps_the_longest_and_the_numbers_true) ... ok
 test_long_data_problem_groups_keep_every_entry (test_output.SummaryPageTests.test_long_data_problem_groups_keep_every_entry) ... ok
 test_longest_wait_says_none_when_every_date_is_missing (test_output.SummaryPageTests.test_longest_wait_says_none_when_every_date_is_missing) ... ok
+test_manager_without_a_link_says_draft_not_included (test_output.SummaryPageTests.test_manager_without_a_link_says_draft_not_included) ... ok
 test_manager_without_address_gets_draft_without_to_and_summary_warns (test_output.SummaryPageTests.test_manager_without_address_gets_draft_without_to_and_summary_warns) ... ok
 test_missing_days_and_single_day (test_output.SummaryPageTests.test_missing_days_and_single_day) ... ok
 test_no_hiring_manager_none_stuck (test_output.SummaryPageTests.test_no_hiring_manager_none_stuck) ... ok
@@ -204,8 +205,16 @@ test_sample_post_gives_the_summary_page (test_web.UploadPageTest.test_sample_pos
 test_script_in_the_file_name_is_escaped (test_web.UploadPageTest.test_script_in_the_file_name_is_escaped) ... ok
 test_unknown_path_404_and_wrong_method_405 (test_web.UploadPageTest.test_unknown_path_404_and_wrong_method_405) ... ok
 test_api_index_exposes_the_app_and_every_path_goes_to_it (test_web.VercelEntryPointTest.test_api_index_exposes_the_app_and_every_path_goes_to_it) ... ok
+test_api_prefixes_are_stripped_before_routing (test_web.WebFixesTest.test_api_prefixes_are_stripped_before_routing) ... ok
+test_drafts_over_the_limit_are_left_out_and_the_list_is_kept_whole (test_web.WebFixesTest.test_drafts_over_the_limit_are_left_out_and_the_list_is_kept_whole) ... ok
+test_drafts_under_the_limit_are_kept (test_web.WebFixesTest.test_drafts_under_the_limit_are_kept) ... ok
+test_file_name_comes_from_the_header_not_the_query (test_web.WebFixesTest.test_file_name_comes_from_the_header_not_the_query) ... ok
+test_list_is_trimmed_only_after_the_drafts_are_gone (test_web.WebFixesTest.test_list_is_trimmed_only_after_the_drafts_are_gone) ... ok
+test_ten_thousand_rows_leave_out_drafts_and_still_show_stuck_candidates (test_web.WebFixesTest.test_ten_thousand_rows_leave_out_drafts_and_still_show_stuck_candidates) ... ok
+test_upload_page_checks_the_size_before_sending (test_web.WebFixesTest.test_upload_page_checks_the_size_before_sending) ... ok
+test_upload_page_sends_the_name_in_a_header (test_web.WebFixesTest.test_upload_page_sends_the_name_in_a_header) ... ok
 
 ----------------------------------------------------------------------
-Ran 206 tests in 4.064s
+Ran 215 tests in 4.719s
 
 OK

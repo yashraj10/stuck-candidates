@@ -17,11 +17,13 @@ from datetime import date
 from html import escape
 from pathlib import Path
 from unittest import mock
+from urllib.parse import quote
 
 from stuck_candidates import web
 from stuck_candidates.config import load_config
 from stuck_candidates.reader import ExportError, read_export, read_export_bytes
 from tests.pipeline_check import list_rows
+from tests.test_large_file import generate
 
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLE = ROOT / "data" / "sample_export.csv"
@@ -36,21 +38,23 @@ HEADERS = {
 }
 
 
-def call(method="GET", path="/", body=b"", query="", length=None):
-    """Run the app once; returns (status code, headers, page text)."""
+def call(method="GET", path="/", body=b"", query="", length=None, headers=None):
+    """Run the app once; returns (status code, headers, page text). `headers` are extra environ entries."""
     seen = {}
 
     def start_response(status, headers):
         seen["status"], seen["headers"] = status, dict(headers)
 
     environ = {"REQUEST_METHOD": method, "PATH_INFO": path, "QUERY_STRING": query,
-               "CONTENT_LENGTH": str(len(body) if length is None else length), "wsgi.input": io.BytesIO(body)}
+               "CONTENT_LENGTH": str(len(body) if length is None else length), "wsgi.input": io.BytesIO(body),
+               **(headers or {})}
     page = b"".join(web.app(environ, start_response)).decode("utf-8")
     return int(seen["status"].split()[0]), seen["headers"], page
 
 
-def check(body, query="as_of=2026-11-30&name=sample_export.csv"):
-    return call("POST", "/check", body, query)
+def check(body, query="as_of=2026-11-30", name="sample_export.csv", path="/check"):
+    """POST a file the way the upload page does: the file name percent-encoded in the X-File-Name header."""
+    return call("POST", path, body, query, headers={"HTTP_X_FILE_NAME": quote(name, safe="")})
 
 
 class UploadPageTest(unittest.TestCase):
@@ -114,7 +118,7 @@ class UploadPageTest(unittest.TestCase):
         self.assertIn("The file has no &#x27;Status&#x27; column", page)
 
     def test_bad_date_gets_400(self):
-        status, _, page = check(SAMPLE.read_bytes(), "as_of=30/11/2026&name=x.csv")
+        status, _, page = check(SAMPLE.read_bytes(), "as_of=30/11/2026")
         self.assertEqual(status, 400)
         self.assertIn("The as-of date could not be read", page)
 
@@ -136,7 +140,7 @@ class UploadPageTest(unittest.TestCase):
                 self.assertEqual(headers.get(name), value, f"{status} {name}")
 
     def test_script_in_the_file_name_is_escaped(self):
-        status, _, page = check(SAMPLE.read_bytes(), "as_of=2026-11-30&name=%3Cscript%3Ealert(1)%3C/script%3E.csv")
+        status, _, page = check(SAMPLE.read_bytes(), name="<script>alert(1)</script>.csv")
         self.assertEqual(status, 200)
         self.assertNotIn("<script>alert", page)
         self.assertIn("Made from &lt;script&gt;alert(1)&lt;/script&gt;.csv", page)
@@ -190,6 +194,104 @@ class VercelEntryPointTest(unittest.TestCase):
         self.assertTrue((ROOT / "config" / "default.json").is_file())
 
 
+class WebFixesTest(unittest.TestCase):
+    """Follow-up fixes: drafts left out before the list is trimmed, file name in a header, size check in the
+    browser, and routing that tolerates the path Vercel's rewrite passes on."""
+
+    # 1. page too big: drafts go first, then the list is trimmed
+    def test_ten_thousand_rows_leave_out_drafts_and_still_show_stuck_candidates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            export = Path(tmp) / "big.csv"
+            generate(export, 10_000, seed=1)
+            config = load_config(None)
+            from stuck_candidates.rules import find_stuck
+            result = find_stuck(*[read_export(export, config)[0]], config, date(2026, 11, 30))
+            total = sum(len(items) for items in result.by_manager.values())
+            managers = [m for m, items in result.by_manager.items() if m and items]
+            status, _, page = check(export.read_bytes(), name="big.csv")
+        self.assertEqual(status, 200)
+        self.assertLessEqual(len(page.encode()), web.MAX_PAGE_BYTES)
+        self.assertNotIn("data:message/rfc822", page)
+        self.assertNotIn(">Open draft</a>", page)
+        self.assertEqual(page.count('<span class="ct">Draft not included</span>'), len(managers))
+        self.assertIn("This file is too large for the web version to include email drafts; run the tool on your "
+                      "computer to get them.", page)
+        shown = len(list_rows(page))
+        self.assertGreater(shown, 0)
+        self.assertIn(f'<h1>Stuck candidates<span class="c">{total}</span></h1>', page)  # true to the whole file
+        if shown < total:
+            self.assertIn(f"The list shows the {shown} longest stuck of {total}, and leaves out {total - shown}.",
+                          page)
+
+    def test_drafts_over_the_limit_are_left_out_and_the_list_is_kept_whole(self):
+        with mock.patch.object(web, "MAX_INLINE_DRAFT_BYTES", 100):
+            status, _, page = check(SAMPLE.read_bytes())
+        self.assertEqual(status, 200)
+        self.assertEqual(page.count('<span class="ct">Draft not included</span>'), 2)
+        self.assertNotIn("data:message/rfc822", page)
+        self.assertIn("too large for the web version to include email drafts", page)
+        self.assertEqual(len(list_rows(page)), 23)
+        self.assertNotIn("longest stuck of", page)
+
+    def test_drafts_under_the_limit_are_kept(self):
+        _, _, page = check(SAMPLE.read_bytes())
+        self.assertEqual(page.count(">Open draft</a>"), 2)
+        self.assertNotIn("Draft not included", page)
+        self.assertNotIn("include email drafts", page)
+
+    def test_list_is_trimmed_only_after_the_drafts_are_gone(self):
+        with mock.patch.object(web, "MAX_INLINE_DRAFT_BYTES", 100):
+            full = check(SAMPLE.read_bytes())[2]
+        limit = len(full.encode()) - 20_000
+        with mock.patch.object(web, "MAX_INLINE_DRAFT_BYTES", 100), mock.patch.object(web, "MAX_PAGE_BYTES", limit):
+            page = check(SAMPLE.read_bytes())[2]
+        shown = len(list_rows(page))
+        self.assertTrue(0 < shown < 23)
+        self.assertIn("include email drafts", page)
+        self.assertIn(f"The list shows the {shown} longest stuck of 23", page)
+
+    # 2. the file name travels in a header, not the address
+    def test_file_name_comes_from_the_header_not_the_query(self):
+        _, _, page = check(SAMPLE.read_bytes(), query="as_of=2026-11-30&name=from-query.csv",
+                           name="Ann's export <v2>.csv")
+        self.assertIn("Made from Ann&#x27;s export &lt;v2&gt;.csv", page)
+        self.assertNotIn("from-query", page)
+        _, _, page = call("POST", "/check", SAMPLE.read_bytes(), "as_of=2026-11-30")
+        self.assertIn("Made from upload.csv", page)
+
+    def test_upload_page_sends_the_name_in_a_header(self):
+        page = call()[2]
+        self.assertIn("'X-File-Name':encodeURIComponent(name)", page)
+        self.assertIn("fetch('/check?as_of='+encodeURIComponent(day),", page)
+        self.assertNotIn("&name=", page)
+
+    # 3. the browser refuses a file over 4 MB before sending it, with the server's own message
+    def test_upload_page_checks_the_size_before_sending(self):
+        page = call()[2]
+        self.assertIn(f"if(f.size>{web.MAX_UPLOAD_BYTES}){{say(id('toobig').textContent);return}}", page)
+        self.assertIn(f'<p id="toobig" hidden>{escape(web.TOO_BIG)}</p>', page)
+        self.assertIn(escape(web.TOO_BIG), check(b"x" * (web.MAX_UPLOAD_BYTES + 1))[2])
+        self.assertLess(page.index("f.size>"), page.index("f.arrayBuffer()"))
+
+    # 4. routing after the rewrite
+    def test_api_prefixes_are_stripped_before_routing(self):
+        for path in ("/", "/api", "/api/", "/api/index", "/api/index/"):
+            with self.subTest(path):
+                status, _, page = call("GET", path)
+                self.assertEqual(status, 200)
+                self.assertIn("Try the sample file", page)
+        for path in ("/check", "/api/check", "/api/index/check"):
+            with self.subTest(path):
+                status, _, page = check(SAMPLE.read_bytes(), path=path)
+                self.assertEqual(status, 200)
+                self.assertIn('<span class="c">23</span>', page)
+        for path in ("/nope", "/api/nope", "/api/index/nope", "/apix", "/checks"):
+            with self.subTest(path):
+                self.assertEqual(call("GET", path)[0], 404)
+        self.assertEqual(call("POST", "/api/index")[0], 405)
+        self.assertEqual(call("GET", "/api/index/check")[0], 405)
+
+
 class RealServerTest(unittest.TestCase):
     def test_local_server_serves_the_page_and_logs_nothing(self):
         server = web.local_server(0)
@@ -203,8 +305,8 @@ class RealServerTest(unittest.TestCase):
                     self.assertEqual(response.status, 200)
                     self.assertEqual(response.headers["X-Robots-Tag"], "noindex")
                     self.assertIn("Try the sample file", response.read().decode("utf-8"))
-                request = urllib.request.Request(base + "/check?as_of=2026-11-30&name=secret-name.csv",
-                                                 data=SAMPLE.read_bytes(), method="POST")
+                request = urllib.request.Request(base + "/check?as_of=2026-11-30", data=SAMPLE.read_bytes(),
+                                                 method="POST", headers={"X-File-Name": "secret-name.csv"})
                 with urllib.request.urlopen(request) as response:
                     self.assertIn('<span class="c">23</span>', response.read().decode("utf-8"))
             finally:
