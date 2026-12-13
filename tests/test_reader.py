@@ -1,6 +1,7 @@
 """Tests for reading and cleaning the export (phase 1)."""
 from __future__ import annotations
 
+import codecs
 import re
 import subprocess
 import sys
@@ -260,6 +261,119 @@ class CliTest(TempFileMixin, unittest.TestCase):
         )
         result = self.run_cli(str(self.write_bytes(rows.encode())))
         self.assertIn("Lines 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 and 2 more", result.stdout)
+
+
+# --- Prompt 02: reader gaps found in review (F1-F5) ---
+
+HEADER = "Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score\n"
+
+
+def person(name: str, date_text: str = "2026-11-20", job: str = "Plumber") -> str:
+    return f"{name},{name.lower()}@example.com,{job},Jo,New candidate,{date_text},70\n"
+
+
+class UnclosedQuoteTest(TempFileMixin, unittest.TestCase):
+    """F1: an unclosed quote must not swallow the rows after it."""
+
+    def read_text(self, text: str):
+        return read_export(self.write_bytes(text.encode()), CONFIG)
+
+    def test_unclosed_quote_rows_recovered(self):
+        rows, issues = read("unclosed_quote.csv")
+        self.assertEqual([(r.line, r.name) for r in rows],
+                         [(2, "Amy"), (3, "Ben"), (4, "Cy"), (5, "Dee"), (6, "Ed")])
+        self.assertEqual(rows[1].status, "New candidate")
+        self.assertEqual(rows[3].job_title, "Plumber, Senior")
+        self.assertEqual(codes(issues), [(3, "unclosed_quote")])
+        self.assertIn("lines 3 to 5", issues[0].message)
+
+    def test_unclosed_quote_on_last_row_runs_to_end_of_file(self):
+        rows, issues = self.read_text(HEADER + person("Amy") + '"' + person("Ed"))
+        self.assertEqual([(r.line, r.name, r.score) for r in rows], [(2, "Amy", 70), (3, "Ed", 70)])
+        self.assertEqual(codes(issues), [(3, "unclosed_quote")])
+
+    def test_unclosed_quote_without_final_newline(self):
+        rows, issues = self.read_text(HEADER + person("Amy") + '"' + person("Ed").rstrip("\n"))
+        self.assertEqual([(r.line, r.name) for r in rows], [(2, "Amy"), (3, "Ed")])
+        self.assertEqual(codes(issues), [(3, "unclosed_quote")])
+
+    def test_unclosed_quote_mid_file_runs_to_end_of_file(self):
+        rows, issues = self.read_text(HEADER + person("Amy") + '"' + person("Ben") + person("Cy") + person("Ed"))
+        self.assertEqual([(r.line, r.name) for r in rows], [(2, "Amy"), (3, "Ben"), (4, "Cy"), (5, "Ed")])
+        self.assertEqual(codes(issues), [(3, "unclosed_quote")])
+        self.assertIn("lines 3 to 5", issues[0].message)
+
+    def test_unclosed_quote_closed_by_a_stray_quote_later(self):
+        # The span's last line has ONE quote (odd), so a last-line parity rule misses this.
+        text = HEADER + person("Amy") + '"' + person("Ben") + 'Cy,cy@example.com,Plumber,Jo,New candidate,2026-11-20,"70\n' + person("Ed")
+        rows, issues = self.read_text(text)
+        self.assertEqual([(r.line, r.name, r.score) for r in rows],
+                         [(2, "Amy", 70), (3, "Ben", 70), (4, "Cy", 70), (5, "Ed", 70)])
+        self.assertEqual(codes(issues), [(3, "unclosed_quote")])
+
+    def test_doubled_quotes_in_multiline_value_not_flagged(self):
+        text = HEADER + 'Amy,amy@example.com,"He said ""hi""\nagain",Jo,New candidate,2026-11-20,70\n' + person("Ed")
+        rows, issues = self.read_text(text)
+        self.assertEqual([(r.line, r.job_title) for r in rows], [(2, 'He said "hi"\nagain'), (4, "Plumber")])
+        self.assertEqual(issues, [])
+
+    def test_multiline_value_then_literal_quote_not_flagged(self):
+        # The span's last line has TWO quotes (even), so a last-line parity rule wrongly flags this.
+        text = HEADER + 'Amy,amy@example.com,"HVAC\nTechnician",5" Jo,New candidate,2026-11-20,70\n' + person("Ed")
+        rows, issues = self.read_text(text)
+        self.assertEqual([(r.line, r.job_title, r.hiring_manager) for r in rows],
+                         [(2, "HVAC\nTechnician", '5" Jo'), (4, "Plumber", "Jo")])
+        self.assertEqual(issues, [])
+
+    def test_cli_has_heading_for_unclosed_quote(self):
+        result = subprocess.run([sys.executable, str(ROOT / "stuck.py"), str(FIXTURES / "unclosed_quote.csv")],
+                                capture_output=True, text=True, cwd=ROOT)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Rows with a quotation mark that is never closed (1)", result.stdout)
+
+
+class Utf16Test(TempFileMixin, unittest.TestCase):
+    """F2: UTF-16 files with a byte-order mark read like UTF-8 ones."""
+
+    def test_utf16_little_and_big_endian(self):
+        text = (FIXTURES / "ordered.csv").read_text(encoding="utf-8")
+        expected = read("ordered.csv")[0]
+        for data in (codecs.BOM_UTF16_LE + text.encode("utf-16-le"), codecs.BOM_UTF16_BE + text.encode("utf-16-be")):
+            with self.subTest(bom=data[:2]):
+                rows, issues = read_export(self.write_bytes(data), CONFIG)
+                self.assertEqual(rows, expected)
+                self.assertEqual(issues, [])
+
+
+class DateEdgeTest(TempFileMixin, unittest.TestCase):
+    def read_dates(self, *date_texts: str):
+        text = HEADER + "".join(person(f"P{i}", d) for i, d in enumerate(date_texts))
+        return read_export(self.write_bytes(text.encode()), CONFIG)
+
+    def test_dates_with_a_time_attached(self):
+        # F3
+        texts = ("2026-11-20 14:32:00", "2026-11-20T14:32:00Z", "11/20/2026 2:32 PM")
+        rows, issues = self.read_dates(*texts)
+        self.assertEqual([r.status_date for r in rows], [date(2026, 11, 20)] * 3)
+        self.assertEqual([r.raw_date for r in rows], list(texts))
+        self.assertEqual(issues, [])
+
+    def test_year_before_2000_is_unreadable(self):
+        # F4
+        rows, issues = self.read_dates("11/20/0026")
+        self.assertIsNone(rows[0].status_date)
+        self.assertEqual(rows[0].raw_date, "11/20/0026")
+        self.assertEqual(codes(issues), [(2, "bad_date")])
+        self.assertIn("'11/20/0026'", issues[0].message)
+
+
+class TrailingCommaTest(TempFileMixin, unittest.TestCase):
+    def test_blank_surplus_values_are_not_a_problem(self):
+        # F5
+        text = HEADER + person("Amy").replace("\n", ",\n") + person("Ed").replace("\n", ",,\n")
+        rows, issues = read_export(self.write_bytes(text.encode()), CONFIG)
+        self.assertEqual([r.name for r in rows], ["Amy", "Ed"])
+        self.assertEqual(issues, [])
 
 
 if __name__ == "__main__":

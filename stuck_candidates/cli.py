@@ -16,6 +16,7 @@ HEADINGS = {
     "encoding": "The file was not saved as UTF-8",
     "missing_column": "Columns missing from the file (left blank)",
     "unknown_column": "Columns the tool does not know (ignored)",
+    "unclosed_quote": "Rows with a quotation mark that is never closed",
     "blank_row": "Empty rows (skipped)",
     "no_identity": "Rows with no name or email (skipped)",
     "extra_fields": "Rows with more values than columns (extra values ignored)",

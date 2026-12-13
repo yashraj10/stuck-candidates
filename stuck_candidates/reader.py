@@ -1,6 +1,7 @@
 """Read the weekly export into clean rows, recording every data problem as an Issue."""
 from __future__ import annotations
 
+import codecs
 import csv
 import io
 import re
@@ -10,6 +11,8 @@ from pathlib import Path
 from typing import Optional
 
 FIELDS = ("name", "email", "job_title", "hiring_manager", "status", "status_date", "score")
+MIN_YEAR = 2000  # an earlier year is a typo (e.g. 11/20/0026), not a real status date
+CLOCK_TIME = re.compile(r"[\sT]\d{1,2}:\d\d")  # " 14:32", "T14:32", " 2:32"
 
 
 @dataclass(frozen=True)
@@ -39,7 +42,8 @@ class ExportError(Exception):
 def read_export(path, config: dict) -> tuple[list[Row], list[Issue]]:
     """Read the export at `path`. Bad rows become Issues; only an unusable file raises."""
     text, issues = _read_text(path)
-    records = _parse_csv(text)
+    records, quote_issues = _parse_csv(text)
+    issues.extend(quote_issues)
     non_blank = [r for r in records if not _is_blank(r[1])]
     if len(non_blank) < 2:  # nothing at all, or a header with no data rows
         return [], [Issue(None, "empty_file", "The file has no candidate rows, so there is nothing to check.")]
@@ -64,6 +68,8 @@ def read_export(path, config: dict) -> tuple[list[Row], list[Issue]]:
 def _read_text(path) -> tuple[str, list[Issue]]:
     data = Path(path).read_bytes()
     try:
+        if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+            return data.decode("utf-16"), []  # "utf-16" reads the mark for byte order and drops it
         return data.decode("utf-8-sig"), []
     except UnicodeDecodeError:
         # errors="replace" so the handful of bytes cp1252 leaves undefined cannot crash us.
@@ -75,21 +81,64 @@ def _read_text(path) -> tuple[str, list[Issue]]:
         )]
 
 
-def _parse_csv(text: str) -> list[tuple[int, list[str]]]:
-    """Return (first line of the record, fields). Lines stay right across quoted newlines."""
-    reader = csv.reader(io.StringIO(text, newline=""))
-    records = []
+def _parse_csv(text: str) -> tuple[list[tuple[int, list[str]]], list[Issue]]:
+    """Return (first line of the record, fields) per record, plus any unclosed_quote issues.
+
+    Lines stay right across quoted newlines. A record broken by an unclosed quote is
+    re-read one physical line at a time, so the rows it swallowed are not lost.
+    """
+    lines = list(io.StringIO(text, newline=""))  # same line splitting the csv module sees
+    reader = csv.reader(lines)
+    records, issues = [], []
     start = 1
     try:
         for fields in reader:
-            records.append((start, fields))
-            start = reader.line_num + 1
+            end = reader.line_num
+            span = lines[start - 1:end]
+            if _has_unclosed_quote(span):
+                issues.append(_unclosed_quote_issue(start, end))
+                records.extend((start + i, _read_line_alone(line)) for i, line in enumerate(span))
+            else:
+                records.append((start, fields))
+            start = end + 1
     except csv.Error:
         raise ExportError(
             f"The file could not be read near line {reader.line_num}; "
             "it may not be a CSV export from Discovered."
         ) from None
-    return records
+    return records, issues
+
+
+def _has_unclosed_quote(span: list[str]) -> bool:
+    """True when the quotes in this record do not pair up into proper quoted values.
+
+    Only records that span several lines, or have an odd number of quotes, can have
+    swallowed other rows. For those, a strict re-parse fails exactly when a quote was
+    closed in the wrong place or never closed; genuine multi-line values pass.
+    A single-line record with stray quotes ("Amy" Smith) is left to the normal parse.
+    """
+    if len(span) == 1 and span[0].count('"') % 2 == 0:
+        return False
+    try:
+        list(csv.reader(span, strict=True))
+    except csv.Error:
+        return True
+    return False
+
+
+def _read_line_alone(line: str) -> list[str]:
+    if line.count('"') % 2:
+        line = line.replace('"', "")
+    return next(csv.reader([line]), [])
+
+
+def _unclosed_quote_issue(start: int, end: int) -> Issue:
+    lines = f"lines {start} to {end} were read one line at a time" if end > start else f"line {start} was read on its own"
+    return Issue(
+        start, "unclosed_quote",
+        f"Line {start} has a quotation mark that is never closed, so {lines} and nobody was lost; "
+        "please check those rows.",
+    )
 
 
 def _is_blank(fields: list[str]) -> bool:
@@ -158,7 +207,7 @@ def _clean_row(
 
     who = name or email
     issues = []
-    if len(fields) > n_headers:
+    if any(f.strip() for f in fields[n_headers:]):  # trailing blank values are harmless
         issues.append(Issue(
             line, "extra_fields",
             f"{who}'s row has more values than the file has columns, so the extra values were ignored.",
@@ -204,12 +253,21 @@ def _clean_row(
 
 
 def _parse_date(text: str, formats: list[str]) -> Optional[date]:
-    """Try each configured format in order; the first match wins."""
+    """Try each configured format in order; the first match wins.
+
+    If nothing matches and the text has a clock time ("2026-11-20 14:32"), try again
+    on the part before the time. Years before MIN_YEAR count as unreadable.
+    """
     for fmt in formats:
         try:
-            return datetime.strptime(text, fmt).date()
+            parsed = datetime.strptime(text, fmt).date()
         except ValueError:
             continue
+        if parsed.year >= MIN_YEAR:
+            return parsed
+    time = CLOCK_TIME.search(text)
+    if time and time.start() > 0:
+        return _parse_date(text[:time.start()].strip(), formats)
     return None
 
 
