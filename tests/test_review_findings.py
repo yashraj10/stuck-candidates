@@ -289,7 +289,7 @@ class Finding9TotalsFromEveryRowTest(TempDirMixin, PipelineTestCase):
 
     def test_kitchen_sink_says_30_rows(self):  # 29 when the review ran; prompt 09 added row 31
         run = self.run_fixture("kitchen_sink.csv")
-        lede = section(run.summary, "others").split('<p class="lede">')[1].split("</p>")[0]
+        lede = section(run.summary, "else").split('<p class="lede">')[1].split("</p>")[0]
         self.assertTrue(lede.startswith("30 rows in the file: "), lede)
         self.assertIn(", 2 skipped (empty, no name or email, or a repeat of the headings)", lede)
         counts = lede.split(": ", 1)[1].split(". ")[0]

@@ -79,7 +79,9 @@ class UploadPageTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('<h1>Stuck candidates<span class="c">23</span></h1>', page)
         self.assertIn('<a class="btn q" href="/">Check another file</a>', page)
-        self.assertLess(page.index("Check another file"), page.index("<header>"))
+        # at the top of the screens, above the stuck list, so it shows on every screen
+        self.assertLess(page.index("<main>"), page.index("Check another file"))
+        self.assertLess(page.index("Check another file"), page.index('<section class="view" id="stuck">'))
         self.assertIn("Made from sample_export.csv", page)
         self.assertEqual(len(list_rows(page)), 23)
 

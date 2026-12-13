@@ -44,8 +44,7 @@ class NoStatusDateTest(PipelineTestCase):
         draft = run.drafts["email-jo-park.eml"]
         self.assertEqual(draft.count("Waiting: date missing"), 1)  # Ada Park: no date at all
         self.assertEqual(draft.count("Waiting: status date unreadable: soon"), 1)  # Bo Lind
-        self.assertIn('<summary>No status date, so the wait cannot be worked out<span class="n">1</span></summary>',
-                      run.summary)
+        self.assertIn('<h2 class="gh">No status date<span class="n">1</span></h2>', run.summary)
 
 
 class MixedDateFormatsTest(PipelineTestCase):
@@ -65,7 +64,7 @@ class DuplicateCandidatesTest(PipelineTestCase):
 
     def test_copies_shown_with_the_kept_rows_spelling(self):
         run = self.run_fixture("duplicates.csv")
-        copies = fold(run.summary, "Exact copy of another row")
+        copies = fold(run.summary, "Exact copy")
         self.assertTrue(copies.startswith("2</span>"))
         self.assertIn('<tr><td class="r">Row 4</td><td>Amy Fox</td><td>Plumber</td><td>Offer Sent</td>', copies)
         self.assertNotIn("plumber", copies)
@@ -75,7 +74,7 @@ class DuplicateCandidatesTest(PipelineTestCase):
         on_track = fold(run.summary, "On track")
         self.assertTrue(on_track.startswith("14</span>"))
         self.assertIn('<tr><td class="r">Row 24</td><td>Tara Reyes</td><td>HVAC Technician</td><td>New candidate</td>'
-                      "<td>0 days</td></tr>", on_track)
+                      "<td>0 days</td><td>Mike Torres</td></tr>", on_track)
 
 
 class SamePersonTwoJobsTest(PipelineTestCase):

@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, unquote
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 from .config import ConfigError, load_config
-from .output import SUMMARY_CSS, WRAP_OPEN, drafts_for, render_summary
+from .output import MAIN_OPEN, SUMMARY_CSS, WRAP_OPEN, drafts_for, render_summary
 from .reader import ExportError, read_export_bytes
 from .rules import find_stuck
 
@@ -170,7 +170,7 @@ def _check(environ: dict, start_response: Callable) -> list[bytes]:
                         f"{limit} longest stuck of {total}, and leaves out {total - limit}. Every number counts all "
                         f"{total}. To see the whole list, run the tool on your computer.</p>")
         bar = f'<div class="webbar"><a class="btn q" href="/">Check another file</a>{notices}</div>'
-        return page.replace(WRAP_OPEN, WRAP_OPEN + bar, 1).replace("</style>", WEB_CSS + "</style>", 1)
+        return page.replace(MAIN_OPEN, MAIN_OPEN + bar, 1).replace("</style>", WEB_CSS + "</style>", 1)
 
     return _respond(start_response, 200, _fit(render, total))
 

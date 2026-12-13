@@ -23,7 +23,8 @@ MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 EML_POLICY = email.policy.default.clone(linesep="\r\n")  # .eml files use CRLF line endings
 DRAFT_HEADER = "X-Stuck-Candidates"  # value "draft": marks a draft this tool wrote, so a rerun may replace it
 GENERATOR_META = '<meta name="generator" content="stuck-candidates">'  # the same mark on summary.html
-WRAP_OPEN = '<div class="wrap">'  # the summary page body starts here; the web version adds its notices after it
+WRAP_OPEN = '<div class="wrap">'  # the body of the web version's own pages (upload page, messages)
+MAIN_OPEN = "<main>"  # the summary page's screens start here; the web version adds its notices after it
 
 # Plain-English heading per issue code, in the order the groups are shown.
 ISSUE_HEADINGS = {
@@ -55,6 +56,22 @@ class OutputError(Exception):
 
 
 NO_DECISION = "no_decision"  # a row the rules gave no disposition; should not happen, but never hide it
+# "Everyone else": one group per outcome, in this order, each with a short name and a one-sentence reason.
+ELSE_GROUPS = {
+    "on_track": ("On track", "They have moved recently enough under the rules in use."),
+    "closed": ("Finished", "Their stage is a finished stage in the rules (for example Rejected), so nobody needs "
+                           "chasing."),
+    "no_date": ("No status date", "The status date is missing or could not be read, so the wait cannot be worked "
+                                  "out. Add the date in Discovered."),
+    "superseded": ("Older row replaced", "A newer row for the same candidate and job was used instead; data problems "
+                                         "lists each pair."),
+    "duplicate": ("Exact copy", "The row repeats another row exactly, so it was counted once."),
+    "no_status": ("No status", "The row has no status, so there is no stage to check. Add the status in Discovered."),
+    "future_date": ("Future date", "The status date is after the date the check was run for, so they were not "
+                                   "checked."),
+    NO_DECISION: ("No decision", "The tool gave these rows no decision. This is a fault in the tool; please report "
+                                 "it."),
+}
 SEVERITY = {"b3": "Very late", "b2": "Late", "b1": "Due", "none": "No date"}  # always shown as words, not colour alone
 GMAIL_COMPOSE = "https://mail.google.com/mail/"  # Gmail's new-message page; ?view=cm&fs=1 opens it full size
 PASTE_HINT = "Paste the copied list here (Cmd+V on Mac, Ctrl+V on Windows), then delete this line."
@@ -235,9 +252,10 @@ def render_summary(
     week = _day(result.as_of)
     counts = _disposition_counts(result, rows)
     skipped = sum(1 for i in reader_issues if i.code in SKIP_CODES)
+    n_others = len(rows) - counts.get("stuck", 0)
     if items:
-        parts = [
-            _header_html(len(items), len(issues), len(rows) - len(items), week, config),
+        stuck = [
+            _stuck_head(len(items), config),
             _numbers_html(items, result, config),
             _drafts_html(result, config, draft_links),
             _controls_html(items, result),
@@ -245,15 +263,17 @@ def render_summary(
             _list_html(items if list_limit is None else items[:list_limit], config),
         ]
     else:
-        parts = [_nobody_html(rows, source_name, week, config)]
-    parts += [
+        stuck = [_nobody_html(rows, source_name, week, config)]
+    screens = [
+        f'<section class="view" id="stuck">{"".join(stuck)}</section>',
         _problems_html(issues, result, rows),
-        _others_html(result, rows, counts, skipped),
+        _others_html(result, rows, counts, skipped, n_others),
         _rules_html(config),
         f"<footer>Made from {escape(source_name)} by the stuck-candidates tool. "
         "Nothing on this page has been sent to anyone.</footer>",
     ]
-    return _summary_page(f"Stuck candidates, week of {week}", "".join(parts))
+    nav = _nav_html(week, source_name, len(items), len(issues), n_others)
+    return _summary_page(f"Stuck candidates, week of {week}", f'{nav}{MAIN_OPEN}{"".join(screens)}</main>')
 
 
 def _longest_first(result: Result) -> list[StuckItem]:
@@ -297,14 +317,22 @@ def _either(names: list[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} or {names[-1]}"
 
 
-def _header_html(n: int, n_issues: int, n_others: int, week: str, config: dict) -> str:
+def _nav_html(week: str, source_name: str, n_stuck: int, n_issues: int, n_others: int) -> str:
+    """The left menu: one link per screen with its count. Without the script the links jump down the page."""
+    links = (("stuck", "Stuck candidates", n_stuck), ("problems", "Data problems", n_issues),
+             ("else", "Everyone else", n_others))
     return (
-        f'<header><div><h1>Stuck candidates<span class="c">{n}</span></h1>'
-        f'<p class="def">{escape(_definition(config))}</p></div>'
-        f'<div class="side"><p>Week of {week}. <b>Nothing has been sent.</b></p>'
-        f'<a href="#problems">{_count(n_issues, "data problem")}</a><a href="#others">{n_others} not stuck</a>'
-        '<a href="#rules">The rules</a></div></header>'
+        f'<nav class="nav" aria-label="Screens"><p class="brand">Stuck candidates</p>'
+        f'<p class="wk">Week of {week}<br>{escape(source_name)}</p>'
+        + "".join(f'<a class="n" href="#{key}">{label}<span class="ct">{n}</span></a>' for key, label, n in links)
+        + '<p class="set">Settings</p><a class="n" href="#rules">Rules</a>'
+        '<p class="foot"><b>Nothing has been sent.</b> Drafts wait for you to check them.</p></nav>'
     )
+
+
+def _stuck_head(n: int, config: dict) -> str:
+    return (f'<h1>Stuck candidates<span class="c">{n}</span></h1><p class="lede">{escape(_definition(config))} '
+            '<a href="#rules">See or change the rules</a></p>')
 
 
 def _numbers_html(items: list[StuckItem], result: Result, config: dict) -> str:
@@ -386,9 +414,13 @@ def _controls_html(items: list[StuckItem], result: Result) -> str:
         f'<option value="*">All hiring managers</option>{manager_options}</select>\n'
         '<label class="sr" for="fs">Stage</label><select id="fs" class="f2">'
         f'<option value="*">All stages</option>{stage_options}</select>\n'
+        '<label class="sr" for="fsc">Assessment score</label><select id="fsc" class="f2">'
+        '<option value="*">Any score</option><option value="80">Score 80 and above</option>'
+        '<option value="60">Score 60 to 79</option><option value="lo">Score below 60</option>'
+        '<option value="none">No score</option></select>\n'
         '<label class="sr" for="so">Sort</label><select id="so" class="f2"><option value="days">Longest stuck first'
-        '</option><option value="daysasc">Shortest stuck first</option><option value="name">Name, A to Z</option>'
-        '<option value="mgr">Hiring manager</option></select>\n'
+        '</option><option value="daysasc">Shortest stuck first</option><option value="score">Highest score first'
+        '</option><option value="name">Name, A to Z</option><option value="mgr">Hiring manager</option></select>\n'
         '<label class="t f2"><input type="checkbox" id="hd">Hide done</label></div>\n'
         '<div class="st"><span id="chips"></span><span class="bulk" id="bulk"><b id="nsel"></b>'
         '<button type="button" class="btn q" id="bdone">Mark done</button>'
@@ -411,7 +443,8 @@ def _list_html(items: list[StuckItem], config: dict) -> str:
     head = (
         '<table class="list" id="list"><thead><tr><th class="c1"><input type="checkbox" class="sel" id="all" '
         'aria-label="Select all shown"></th><th class="c2">Candidate</th><th class="c3">Stage</th>'
-        '<th>Why they are stuck</th><th class="c5 num">Days stuck</th><th class="c6">Hiring manager</th>'
+        '<th>Why they are stuck</th><th class="c5 num">Days stuck</th><th class="c9 num">Score</th>'
+        '<th class="c6">Hiring manager</th>'
         '<th class="c7">Next step</th><th class="c8"><span class="sr">Details</span></th></tr></thead>'
     )
     tail = (
@@ -446,9 +479,12 @@ def _list_row(item: StuckItem, config: dict) -> str:
     if item.also_applying:
         details.append(("Also applying for", ", ".join(item.also_applying)))
     detail_list = "".join(f"<div><dt>{escape(k)}</dt><dd>{escape(v)}</dd></div>" for k, v in details)
+    score = ('<span title="No score" aria-hidden="true">&ndash;</span><span class="sr">No score</span>'
+             if row.score is None else str(row.score))
     return (
         f'<tbody class="c {band}" data-id="{row.line}" data-mgr="{manager}" data-stage="{status}" '
         f'data-band="{band}" data-days="{-1 if item.days is None else item.days}" '
+        f'data-score="{"" if row.score is None else row.score}" '
         f'data-name="{escape((row.name or row.email).lower())}">'
         f'<tr class="m"><td class="cb"><input type="checkbox" class="sel" aria-label="Select {who}"></td>'
         f'<td><div class="one"><span class="nm" title="{who}">{who}</span><span class="tag">Done</span>{other_jobs}'
@@ -456,11 +492,11 @@ def _list_row(item: StuckItem, config: dict) -> str:
         f'<td class="st2"><span class="cl" title="{status}">{status}</span></td>'
         f'<td><span class="cl why" title="{reason}">{reason}</span></td>'
         f'<td class="num dy"><span class="days">{"?" if item.days is None else item.days}</span>'
-        f'<span class="sev">{SEVERITY[band]}</span></td>'
+        f'<span class="sev">{SEVERITY[band]}</span></td><td class="num sc">{score}</td>'
         f'<td class="mg"><span class="cl" title="{manager or "No hiring manager"}">{manager or "None"}</span></td>'
         f'<td><span class="cl nx" title="{action}">{action}</span></td>'
         f'<td class="ex"><button type="button" class="x" aria-expanded="false" aria-label="Details for {who}">'
-        f'</button></td></tr><tr class="dt"><td></td><td colspan="7"><dl>{detail_list}</dl></td></tr></tbody>'
+        f'</button></td></tr><tr class="dt"><td></td><td colspan="8"><dl>{detail_list}</dl></td></tr></tbody>'
     )
 
 
@@ -468,22 +504,24 @@ def _nobody_html(rows: list[Row], source_name: str, week: str, config: dict) -> 
     name = escape(source_name)
     if not rows:
         return (
-            f'<div class="empty"><h1>No candidates in this file</h1><p class="def">{name} has no candidate rows, '
-            "so there is nothing to check. No email drafts were written: the file had no candidates.</p></div>"
+            f'<h1>No candidates in this file</h1><p class="lede">{name} has no candidate rows, '
+            "so there is nothing to check. No email drafts were written: the file had no candidates.</p>"
         )
     who = f"None of the {len(rows)} candidates in {name} is" if len(rows) > 1 else f"The one candidate in {name} is not"
     return (
-        f'<div class="empty"><h1>Nobody is stuck this week</h1><p class="def">{who} stuck as of {week}. '
+        f'<h1>Nobody is stuck this week</h1><p class="lede">{who} stuck as of {week}. '
         "No email drafts were written, because there is nothing to chase.</p>"
-        f'<p class="def">{escape(_definition(config))}</p></div>'
+        f'<p class="lede">{escape(_definition(config))} <a href="#rules">See or change the rules</a></p>'
     )
 
 
 def _problems_html(issues: list[Issue], result: Result, rows: list[Row]) -> str:
     """Every data problem, grouped, each with its spreadsheet row; then the no-manager roll-up per job."""
     parts = [
-        f'<section id="problems"><h2>Data problems in the spreadsheet ({len(issues)})</h2><p class="lede">',
-        "The tool kept going and nobody was lost. Fix these in Discovered when you can." if issues else "None found.",
+        f'<section class="view" id="problems"><h1>Data problems<span class="c">{len(issues)}</span></h1>'
+        '<p class="lede">',
+        "Things the tool found in the spreadsheet. It kept going and nobody was lost. Fix these in Discovered when "
+        "you can." if issues else "None found.",
         "</p>",
     ]
     groups: dict[str, list[Issue]] = {}
@@ -496,10 +534,10 @@ def _problems_html(issues: list[Issue], result: Result, rows: list[Row]) -> str:
             f'<tr><td class="r">{"Whole file" if i.line is None else f"Row {i.line}"}</td><td>{escape(i.message)}</td></tr>'
             for i in groups[code]
         )
-        parts.append(_fold(heading, len(groups[code]), f'<table class="p"><tbody>{body}</tbody></table>'))
+        parts.append(_group(heading, len(groups[code]), f'<table class="p"><tbody>{body}</tbody></table>'))
     roll_up = _no_manager_html(result, rows)
     if roll_up:
-        parts.append(_fold("Candidates with no hiring manager, by job", None, f'<div class="p">{roll_up}</div>'))
+        parts.append(_group("Candidates with no hiring manager, by job", None, roll_up))
     return "".join(parts) + "</section>"
 
 
@@ -544,11 +582,10 @@ def _ordered(dispositions) -> list[str]:
     return sorted(dispositions, key=lambda d: DISPOSITIONS.index(d) if d in DISPOSITIONS else len(DISPOSITIONS))
 
 
-def _others_html(result: Result, rows: list[Row], counts: dict[str, int], skipped: int) -> str:
-    """Every row in the file counted, then every row that is not stuck named in its group."""
+def _others_html(result: Result, rows: list[Row], counts: dict[str, int], skipped: int, n_others: int) -> str:
+    """Every row in the file counted, then every row that is not stuck named in its group, one tab per group."""
     stuck = counts.get("stuck", 0)
-    n_others = len(rows) - stuck
-    parts = [f'<section id="others"><h2>Everyone else ({n_others})</h2>']
+    parts = [f'<section class="view" id="else"><h1>Everyone else<span class="c">{n_others}</span></h1>']
     total = len(rows) + skipped
     if not total:
         return "".join(parts) + '<p class="lede">None: the file has no rows.</p></section>'
@@ -559,7 +596,7 @@ def _others_html(result: Result, rows: list[Row], counts: dict[str, int], skippe
     lede = (f"{_count(total, 'row')} in the file: {stuck} stuck, {on_track} on track, {closed} finished, "
             f"{copies} copies, older rows or rows with no date"
             + "".join(f", {n} {words}" for n, words in extra if n)
-            + ". Every row is on the list above or in one of these groups"
+            + ". Every row is on the stuck list or in one of these groups"
             + (", and skipped rows are under data problems." if skipped else "."))
     share = [(stuck, "var(--b2)"), (on_track, "var(--teal)"), (closed, "#9aa9ab"),
              (total - stuck - on_track - closed, "#d5dddd")]
@@ -576,18 +613,37 @@ def _others_html(result: Result, rows: list[Row], counts: dict[str, int], skippe
         disposition = result.dispositions.get(row.line, NO_DECISION)
         if disposition != "stuck":
             groups.setdefault(disposition, []).append(row)
-    head = "<tr><th>Row</th><th>Candidate</th><th>Role</th><th>Stage</th><th>In that stage</th></tr>"
-    for disposition in _ordered(groups):
+    order = [d for d in ELSE_GROUPS if d in groups] + [d for d in groups if d not in ELSE_GROUPS]
+    names = {d: ELSE_GROUPS.get(d, (outcome_label(d), ""))[0] for d in order}
+    # the script shows these tabs and one group at a time; without it every group shows
+    # (each group is known by its place in the order: the internal names are never shown, even in the markup)
+    parts.append('<div class="tabs" id="etabs" role="group" aria-label="Groups" hidden>' + "".join(
+        f'<button type="button" class="tab" data-g="{n}" aria-pressed="false">{escape(names[d])}'
+        f'<span class="k">{len(groups[d])}</span></button>' for n, d in enumerate(order)) + "</div>")
+    head = ("<tr><th>Row</th><th>Candidate</th><th>Role</th><th>Stage</th><th>In that stage</th>"
+            "<th>Hiring manager</th></tr>")
+    for n, disposition in enumerate(order):
         body = "".join(
             f'<tr><td class="r">Row {row.line}</td>' + "".join(f"<td>{escape(c)}</td>" for c in (
                 row.name or row.email, row.job_title or "No job title", row.status or "No status",
-                _count((result.as_of - row.status_date).days, "day") if row.status_date else "No date",
+                _in_stage(row, result.as_of), row.hiring_manager or "None",
             )) + "</tr>"
             for row in groups[disposition]
         )
-        parts.append(_fold(outcome_label(disposition), len(groups[disposition]),
-                           f'<table class="p"><thead>{head}</thead><tbody>{body}</tbody></table>'))
+        reason = ELSE_GROUPS.get(disposition, ("", ""))[1]
+        parts.append(_group(names[disposition], len(groups[disposition]),
+                            (f'<p class="lede">{escape(reason)}</p>' if reason else "")
+                            + f'<table class="p"><thead>{head}</thead><tbody>{body}</tbody></table>',
+                            f' data-g="{n}"'))
     return "".join(parts) + "</section>"
+
+
+def _in_stage(row: Row, as_of: date) -> str:
+    """How long a row has been in its stage, for the "Everyone else" tables."""
+    if not row.status_date:
+        return "No date"
+    days = (as_of - row.status_date).days
+    return _count(days, "day") if days >= 0 else f"Dated {_day(row.status_date)}"
 
 
 def _rules_html(config: dict) -> str:
@@ -603,25 +659,27 @@ def _rules_html(config: dict) -> str:
     rules.append(("Any other stage", f"{_count(_general_limit(config), 'day')} or more", DEFAULT_ACTION))
     body = "".join("<tr>" + "".join(f"<td>{escape(c)}</td>" for c in rule) + "</tr>" for rule in rules)
     return (
-        '<section id="rules"><h2>How stuck is decided</h2><p class="lede">Days are counted from the status date '
-        "to the week shown at the top. The export has no job ID, so two openings with the same title and hiring "
-        "manager are treated as one. These rules live in the settings file.</p><table class=\"p\"><thead>"
+        '<section class="view" id="rules"><h1>Rules</h1><p class="lede">How long a candidate can sit in each stage '
+        "before they count as stuck. Days are counted from the status date to the date the check was run for. The "
+        "export has no job ID, so two openings with the same title and hiring manager are treated as one. These "
+        'rules live in the settings file.</p><div class="panel"><table class="p"><thead>'
         "<tr><th>Stage</th><th>Stuck after</th><th>Next step</th></tr></thead>"
-        f"<tbody>{body}</tbody></table></section>"
+        f"<tbody>{body}</tbody></table></div></section>"
     )
 
 
-def _fold(heading: str, n: Optional[int], body: str) -> str:
-    """A closed group the reader can open; everything in it is in the page."""
+def _group(heading: str, n: Optional[int], body: str, attrs: str = "") -> str:
+    """A group under its heading, with its count. `body` must not contain a <div>: tests find a group's end by it."""
     count = "" if n is None else f'<span class="n">{n}</span>'
-    return f'<details class="f"><summary>{escape(heading)}{count}</summary>{body}</details>'
+    return f'<div class="grp"{attrs}><h2 class="gh">{escape(heading)}{count}</h2>{body}</div>'
 
 
 def _summary_page(title: str, body: str) -> str:
     return (
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width, initial-scale=1">{GENERATOR_META}'
-        f"<title>{escape(title)}</title><style>{SUMMARY_CSS}</style></head><body>{WRAP_OPEN}{body}</div>"
+        f"<title>{escape(title)}</title><style>{SUMMARY_CSS}</style></head><body>"
+        f'<div class="app">{body}</div>'
         f"<script>{SUMMARY_SCRIPT}</script></body></html>\n"
     )
 
@@ -712,108 +770,102 @@ def _day(day: date) -> str:
 
 
 # ---------- summary page styling and script ----------
-# Taken from the approved design. The script only adds filtering, sorting, selection, "show 100 more" and
-# remembering "done" ticks; the page is complete without it. Nothing from the CSV is ever put in the script.
+# Taken from the approved design. The script only shows one screen at a time and adds filtering, sorting,
+# selection, "show 100 more" and remembering "done" ticks; the page is complete without it, with every screen
+# shown one after another. Nothing from the CSV is ever put in the script, and it never decides who is stuck.
 
 SUMMARY_CSS = r'''
-:root{--ink:#1d2b2e;--text:#3a474a;--soft:#5d6b6f;--line:#dfe6e6;--wash:#f3f7f7;--teal:#17705f;--cta:#ff9f2c;--ctad:#f08a0b;--b1:#8a6100;--b2:#b4500b;--b3:#b3261e;--s:13px;--m:15px;--l:26px}
-*{box-sizing:border-box} html{scroll-behavior:smooth} @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-body{margin:0;background:#fff;color:var(--text);font:400 var(--m)/1.5 Poppins,"Avenir Next",Avenir,"Century Gothic","Segoe UI",system-ui,sans-serif}
-.wrap{max-width:1200px;margin:0 auto;padding:0 24px 64px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+:root{--ink:#1d2b2e;--text:#3a474a;--soft:#5d6b6f;--line:#d5e3e2;--wash:#f1f8f8;--mint:#e7f4f4;--deep:#0f3833;--teal:#17705f;--teal2:#33b29c;--cta:#ff9f2c;--ctad:#f08a0b;--b1:#8a6100;--b2:#b4500b;--b3:#b3261e;--s:14px;--m:16px;--l:30px}
+*{box-sizing:border-box} @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+body{margin:0;background:var(--mint);color:var(--text);font:400 var(--m)/1.5 "Avenir Next",Avenir,Poppins,"Century Gothic","Segoe UI",system-ui,sans-serif}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 a{color:var(--teal)} b,strong,th,h1,h2{font-weight:600}
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px;border-radius:4px}
-header{display:flex;gap:16px 40px;justify-content:space-between;flex-wrap:wrap;padding:32px 0 0}
-h1{font-size:var(--l);line-height:1.2;margin:0;color:var(--ink)} h1 .c{color:var(--soft);font-weight:400;margin-left:8px}
-.def{margin:8px 0 0;max-width:62ch} .side{text-align:right;font-size:var(--s);color:var(--soft)} .side p{margin:0 0 8px;color:var(--ink);font-size:var(--m)}
-.side a{margin-left:16px;white-space:nowrap}
-.sum{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 0;padding:0;list-style:none}
-.sum button{font:inherit;text-align:left;background:none;border:0;border-radius:8px;padding:8px 24px 8px 8px;cursor:pointer;color:var(--soft);font-size:var(--s);min-width:150px}
-.sum button:hover{background:var(--wash)} .sum button[aria-pressed=true]{background:var(--wash);box-shadow:inset 0 -3px 0 var(--teal)}
-.sum .v{display:block;font-size:var(--l);line-height:1.2;font-weight:600;color:var(--ink)} .sum .v small{font-size:var(--m);font-weight:400}
-.drafts{display:flex;gap:8px 32px;align-items:center;flex-wrap:wrap;margin:16px 0 0;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.drafts .h{font-weight:600;color:var(--ink)} .d{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-[hidden]{display:none!important} .gmtext{flex:1 0 100%;min-height:12em;font:inherit;font-size:var(--s);padding:8px} .d .nm{color:var(--ink)} .d .ct{color:var(--soft);font-size:var(--s)}
-.btn{font:inherit;font-weight:600;font-size:var(--s);cursor:pointer;border-radius:999px;padding:6px 16px;text-decoration:none;border:1px solid transparent;display:inline-block}
-.btn.cta{background:var(--cta);color:var(--ink)} .btn.cta:hover{background:var(--ctad)}
-.btn.q{background:#fff;border-color:#aebbbb;color:var(--ink)} .btn.q:hover{background:var(--wash)}
+[hidden]{display:none!important} .hide{display:none!important}
+h1{font-size:var(--l);line-height:1.2;margin:0;color:var(--ink);font-weight:700;letter-spacing:-.01em} h1 .c{color:var(--teal);font-weight:600;margin-left:8px}
+.lede{margin:8px 0 0;max-width:72ch;color:var(--soft)}
+.btn{font:inherit;font-weight:600;font-size:var(--s);cursor:pointer;border-radius:999px;padding:8px 18px;text-decoration:none;border:1px solid transparent;display:inline-block}
+.btn.cta{background:var(--cta);color:#3b2400} .btn.cta:hover{background:var(--ctad)}
+.btn.q{background:#fff;border-color:var(--line);color:var(--ink)} .btn.q:hover{background:var(--wash)}
+.btn.t{background:var(--teal);color:#fff} .btn.t:hover{background:#125a4c} .btn[disabled]{opacity:.45;cursor:default}
 .warn{color:var(--b3);font-size:var(--s)}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px 64px}
+header,.empty{background:var(--deep);box-shadow:0 0 0 100vmax var(--deep);clip-path:inset(0 -100vmax);color:#cfe9e4}
+header{padding:40px 0 88px} .empty{padding:56px 0} header h1,.empty h1{color:#fff;font-size:34px} .empty h1{margin-bottom:8px}
+.def{margin:8px 0 0;max-width:62ch;color:#cfe9e4}
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.nav{background:var(--deep);color:#cfe9e4;padding:24px 16px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+.nav p{margin:0} .brand{color:#fff;font-weight:700;font-size:18px;padding:0 12px 4px} .wk{font-size:13px;padding:0 12px 20px;color:#9cc9c1;overflow-wrap:anywhere}
+.nav a.n{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;color:#cfe9e4;text-decoration:none;font-weight:600}
+.nav a.n:hover{background:rgba(255,255,255,.08)} .nav a.n[aria-current=page]{background:#fff;color:var(--deep)}
+.nav .ct{font-size:13px;background:rgba(255,255,255,.14);border-radius:999px;padding:1px 9px;min-width:28px;text-align:center} .nav a.n[aria-current=page] .ct{background:var(--mint)}
+.nav .set{font-size:12px;color:#8fbdb5;padding:18px 12px 6px} .nav .foot{margin-top:auto;font-size:13px;color:#9cc9c1;padding:12px} .nav .foot b{color:#fff;display:block}
+main{padding:32px 40px 72px;min-width:0}
+.view{margin-bottom:64px} .js .view{display:none} .js .view.on{display:block}
+.panel,.drafts,.grp,table.list,.msg{background:#fff;border-radius:18px;box-shadow:0 2px 10px rgba(15,56,51,.07)}
+footer{font-size:var(--s);color:var(--soft)}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:24px 0 0;padding:0;list-style:none}
+.sum button{font:inherit;text-align:left;width:100%;min-width:0;background:#fff;border-radius:18px;padding:16px 20px;border:2px solid transparent;cursor:pointer;color:var(--text);box-shadow:0 2px 10px rgba(15,56,51,.07);transition:border-color .15s}
+.sum button:hover{border-color:var(--teal2)} .sum button[aria-pressed=true]{border-color:var(--teal)}
+.sum .v{display:block;font-size:40px;font-weight:700;color:var(--teal);line-height:1.1} .sum .v small{font-size:17px;font-weight:600}
+.drafts{display:flex;gap:10px 28px;align-items:center;flex-wrap:wrap;padding:14px 20px;margin-top:16px}
+.drafts .h{font-weight:600;color:var(--ink)} .d{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .d .nm{color:var(--ink)} .d .ct{color:var(--soft);font-size:var(--s)}
+.gmtext{flex:1 0 100%;min-height:12em;font:inherit;font-size:var(--s);padding:8px}
 .more{position:relative} .more summary{list-style:none;cursor:pointer;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--soft)} .more summary::-webkit-details-marker{display:none}
 .more summary:hover{background:var(--wash)} .more[open] .menu{position:absolute;right:0;top:36px;z-index:9;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(29,43,46,.16);padding:8px;min-width:190px}
 .menu button{font:inherit;font-size:var(--s);background:none;border:0;padding:8px;width:100%;text-align:left;cursor:pointer;border-radius:4px;color:var(--ink)} .menu button:hover{background:var(--wash)}
-.ctl{position:sticky;top:0;z-index:5;background:#fff;padding:16px 0 8px;margin-top:8px}
-.ctl .row{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap}
-.ctl input[type=search],.ctl select{font:inherit;font-size:var(--s);color:var(--ink);height:40px;border:1px solid #aebbbb;border-radius:8px;background:#fff;padding:0 12px}
-.ctl input[type=search]{flex:1 1 220px;max-width:320px} .ctl label.t{font-size:var(--s);display:inline-flex;gap:8px;align-items:center;cursor:pointer}
-.ctl input[type=checkbox],.sel{width:16px;height:16px;accent-color:var(--teal);cursor:pointer}
+.ctl{position:sticky;top:0;z-index:5;background:rgba(231,244,244,.95);backdrop-filter:blur(6px);padding:16px 0 8px;margin-top:12px}
+.ctl .row{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+.ctl input[type=search],.ctl select{font:inherit;font-size:var(--s);color:var(--ink);height:44px;border:2px solid transparent;border-radius:999px;background:#fff;padding:0 16px;box-shadow:0 1px 3px rgba(15,56,51,.12)}
+.ctl input[type=search]{flex:1 1 200px;max-width:300px;padding-left:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235d6b6f' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M21 21l-4.3-4.3'/%3E%3C/svg%3E") 15px 50%/17px no-repeat}
+.ctl input:focus,.ctl select:focus{outline:0;border-color:var(--teal2)} .ctl label.t{font-size:var(--s);display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--teal);cursor:pointer}
 #ftoggle{display:none}
-.st{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:32px;margin-top:8px;font-size:var(--s);color:var(--soft)}
-.chip{font:inherit;font-size:var(--s);border:1px solid #aebbbb;background:#fff;border-radius:999px;padding:2px 8px 2px 12px;cursor:pointer;color:var(--ink)} .chip::after{content:" \00d7";color:var(--soft)} .chip:hover{background:var(--wash)}
-.st .r{margin-left:auto} .bulk{display:none;gap:8px;align-items:center;color:var(--ink)} .bulk.on{display:flex}
-table.list{border-collapse:collapse;width:100%;table-layout:fixed}
-.list th{font-size:var(--s);color:var(--soft);text-align:left;padding:8px;border-bottom:1px solid var(--ink);white-space:nowrap}
+.st{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:32px;margin-top:8px;font-size:var(--s);color:var(--soft)} .st .r{margin-left:auto}
+.chip{font:inherit;font-size:var(--s);border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px 4px 14px;cursor:pointer;color:var(--ink)} .chip::after{content:" \00d7";color:var(--soft)} .chip:hover{background:var(--wash)}
+.bulk{display:none;gap:8px;align-items:center;color:var(--ink)} .bulk.on{display:flex}
+table.list{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed}
+.list th{font-size:var(--s);color:var(--soft);text-align:left;padding:14px 8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.list th:first-child,.list td:first-child{padding-left:20px} .list th:last-child,.list td:last-child{padding-right:16px}
 .list td{padding:8px;vertical-align:top;height:64px} .list tbody.c>tr.m>td{border-top:1px solid var(--line)} .list tbody.c:first-of-type>tr.m>td{border-top:0}
-.list tbody.c:hover>tr.m{background:var(--wash)} .list .num{text-align:right}
-.c1{width:40px}.c2{width:19%}.c3{width:13%}.c5{width:92px}.c6{width:12%}.c7{width:19%}.c8{width:40px}
+.list tbody.c:hover>tr.m{background:#f6fbfb} .list .num{text-align:right}
+.list tbody.c:last-of-type>tr:last-child>td:first-child{border-bottom-left-radius:18px} .list tbody.c:last-of-type>tr:last-child>td:last-child{border-bottom-right-radius:18px}
+.c1{width:52px}.c2{width:17%}.c3{width:12%}.c5{width:112px}.c9{width:64px}.c6{width:12%}.c7{width:17%}.c8{width:52px}
 .cl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden} .one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nm{color:var(--ink);font-weight:600} .sub{font-size:var(--s);color:var(--soft)} .oth{font-size:var(--s);color:var(--teal);margin-left:8px;font-weight:400;white-space:nowrap}
-.days{font-weight:600;color:var(--ink);white-space:nowrap} .sev{display:block;font-size:var(--s);font-weight:600}
-.b3 .sev{color:var(--b3)} .b2 .sev{color:var(--b2)} .b1 .sev{color:var(--b1)} .none .sev{color:var(--soft)}
-.sev::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:currentColor}
-.none .sev::before{background:none;border:1.5px solid currentColor}
+.nm{color:var(--ink);font-weight:600} .sub{font-size:var(--s);color:var(--soft)} .oth{font-size:13px;color:var(--teal);margin-left:8px;font-weight:400;white-space:nowrap}
+.days{font-size:20px;font-weight:700;color:var(--ink);white-space:nowrap} .sev{display:block;font-size:13px;font-weight:600;white-space:nowrap}
+.b3 .sev,.b3 .days{color:var(--b3)} .b2 .sev,.b2 .days{color:var(--b2)} .b1 .sev,.b1 .days{color:var(--b1)} .none .sev{color:var(--soft)}
+.sev::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:currentColor} .none .sev::before{background:none;border:1.5px solid currentColor}
+.sc{color:var(--ink)} .sc span{color:var(--soft)}
 .x{font:inherit;background:none;border:0;cursor:pointer;width:32px;height:32px;border-radius:50%;color:var(--soft);display:none} .x:hover{background:var(--wash)}
 .js .x{display:inline-grid;place-items:center} .x::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-top:-4px}
 .x[aria-expanded=true]::before{transform:rotate(-135deg);margin-top:4px}
 tr.dt td{height:auto;padding:0 8px 16px;font-size:var(--s);color:var(--text)} .js tr.dt{display:none} .js tbody.open tr.dt{display:table-row}
-.dt dl{display:flex;gap:8px 32px;flex-wrap:wrap;margin:0;padding:8px 16px;background:var(--wash);border-radius:8px} .dt dt{color:var(--soft)} .dt dd{margin:0;color:var(--ink)}
+.dt dl{display:flex;gap:8px 32px;flex-wrap:wrap;margin:0;padding:10px 16px;background:var(--mint);border-radius:10px} .dt dt{color:var(--soft)} .dt dd{margin:0;color:var(--ink)}
 tbody.done>tr.m{opacity:.5} tbody.done .nm{text-decoration:line-through} .tag{display:none;font-size:var(--s);font-weight:400;color:var(--soft);margin-left:8px} tbody.done .tag{display:inline}
-.hide{display:none!important} .msg{padding:40px 8px;text-align:center;color:var(--ink)} .msg p{margin:0 0 16px}
-#morebox{text-align:center;padding:16px}
-h2{font-size:var(--m);color:var(--ink);margin:48px 0 4px} .lede{margin:0 0 8px;font-size:var(--s);color:var(--soft);max-width:80ch}
-details.f{border-top:1px solid var(--line)} details.f summary{cursor:pointer;padding:12px 8px;color:var(--ink)} details.f summary .n{color:var(--soft);margin-left:8px}
-table.p{border-collapse:collapse;width:100%;font-size:var(--s);margin-bottom:12px} .p td,.p th{padding:6px 8px;text-align:left;vertical-align:top} .p th{color:var(--soft);font-weight:600} .p .r{white-space:nowrap;color:var(--soft);width:96px}
-.filebar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:8px 0;max-width:560px} .filebar i{display:block;height:100%}
-footer{margin-top:48px;font-size:var(--s);color:var(--soft)}
-.empty{padding:64px 0} .empty h1{margin-bottom:8px}
-@media (max-width:860px){header{display:block}.side{text-align:left;margin-top:16px}.side a{margin:0 16px 0 0}
+.msg{padding:40px 8px;text-align:center;color:var(--ink)} .msg p{margin:0 0 16px} #morebox{text-align:center;padding:16px}
+#nomgrlede ul{margin:8px 0 0}
+.grp{margin-top:16px;padding:0 0 8px;overflow:hidden} .gh{font-size:var(--m);color:var(--ink);margin:0;padding:16px 20px 8px} .gh .n{color:var(--soft);font-weight:400;margin-left:8px}
+.grp>.lede{margin:0;padding:0 20px 8px;font-size:var(--s)} .grp>ul{margin:0;padding:0 20px 8px 40px} .grp>p{margin:0;padding:0 20px 8px}
+table.p{border-collapse:collapse;width:100%;font-size:var(--s)} .p td,.p th{padding:8px 20px;text-align:left;vertical-align:top;border-top:1px solid #e8f0ef} .p th{color:var(--soft);font-weight:600} .p .r{white-space:nowrap;color:var(--soft);width:110px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 0} .tab{font:inherit;font-size:var(--s);font-weight:600;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 16px;cursor:pointer}
+.tab:hover{background:var(--wash)} .tab[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:#fff} .tab .k{font-weight:400;opacity:.8;margin-left:6px}
+.js #else .grp>.gh{display:none} .js #else .grp>.lede{padding-top:16px}
+.filebar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:12px 0 0;max-width:560px} .filebar i{display:block;height:100%}
+.panel{margin-top:20px;overflow:hidden}
+@media (max-width:900px){.app{display:block}.nav{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px}.brand{width:100%;padding:0 8px 4px}.wk,.nav .set,.nav .foot{display:none}
+ main{padding:20px 16px 56px}h1{font-size:26px}.sum{grid-template-columns:1fr 1fr}.sum .v{font-size:32px}
  #ftoggle{display:inline-block}.js .ctl .f2{display:none}.js .ctl.openf .f2{display:inline-flex}.ctl{position:static}
- .list,.list tbody,.list tr,.list td{display:block;width:auto}.list thead{display:none}.list td{height:auto;padding:0 8px 0 40px}
- .list tr.m{position:relative;padding:12px 0}.list tbody.c>tr.m>td{border-top:0}.list tbody.c>tr.m{border-top:1px solid var(--line)}.list tbody.c:first-of-type>tr.m{border-top:0}.cl{display:inline}.one{white-space:normal}tbody.c:not(.none) .days::after{content:" days"}.sum{display:grid;grid-template-columns:1fr 1fr}.sum button{min-width:0;width:100%}.list td.cb{position:absolute;left:0;top:12px;padding:0 8px}.list td.ex{position:absolute;right:0;top:4px;padding:0}
- .list td.dy{padding-top:4px}.list .num{text-align:left}.sev{display:inline;margin-left:8px}.list td.mg::before{content:"Hiring manager: ";color:var(--soft)}.list td.st2::before{content:"Stage: ";color:var(--soft)}
- .js tbody.open tr.dt{display:block}tr.dt td{padding:0 8px 12px 40px}}
-@media print{.ctl,.drafts .btn,.more,.x,.cb,.c1,.c8,.ex,#morebox,.side a{display:none!important}body{font-size:10pt}.wrap{max-width:none;padding:0}
- tr.dt{display:table-row!important}tbody.c{break-inside:avoid}.hide{display:revert!important}details.f>*{display:block}h2{break-after:avoid}}
-:root{--deep:#0f3833;--mint:#e7f4f4;--teal2:#33b29c;--line:#d5e3e2;--wash:#f1f8f8}
-body{background:var(--mint);font-family:"Avenir Next",Avenir,Poppins,"Century Gothic","Segoe UI",system-ui,sans-serif;font-size:16px}
-:root{--s:14px;--m:16px;--l:30px}
-header{background:var(--deep);box-shadow:0 0 0 100vmax var(--deep);clip-path:inset(0 -100vmax);padding:40px 0 88px;color:#cfe9e4}
-h1{color:#fff;font-size:34px;font-weight:700;letter-spacing:-.01em} h1 .c{color:#7fd6c5;font-weight:600}
-.def{color:#cfe9e4} .side{color:#cfe9e4} .side p{color:#fff} .side a{color:#9be3d5}
-.sum{margin:-56px 0 0;gap:16px;display:grid;grid-template-columns:repeat(4,1fr)}
-.sum{position:relative;z-index:1} .c5{width:124px} .sev{white-space:nowrap} .c2{width:18%}.c3{width:12%}.c6{width:12%}.c7{width:18%}
-.sum button{width:100%;min-width:0;background:#fff;border-radius:18px;padding:18px 20px;box-shadow:0 6px 22px rgba(15,56,51,.13);border:2px solid transparent;font-size:var(--m);color:var(--text);transition:border-color .15s,transform .15s}
-.sum button:hover{background:#fff;border-color:var(--teal2);transform:translateY(-2px)}
-.sum button[aria-pressed=true]{background:#fff;box-shadow:0 6px 22px rgba(15,56,51,.13);border-color:var(--teal)}
-.sum .v{font-size:44px;font-weight:700;color:var(--teal);line-height:1.1} .sum .v small{font-size:18px;font-weight:600}
-.drafts{background:#fff;border:0;border-radius:18px;padding:14px 20px;margin-top:16px}
-.btn{padding:8px 18px;font-size:var(--s)} .btn.cta{color:#3b2400}
-.ctl{background:rgba(231,244,244,.95);backdrop-filter:blur(6px);margin-top:12px}
-.ctl input[type=search],.ctl select{border:2px solid transparent;border-radius:999px;height:44px;padding:0 18px;box-shadow:0 1px 3px rgba(15,56,51,.12)}
-.ctl input[type=search]{padding-left:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235d6b6f' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M21 21l-4.3-4.3'/%3E%3C/svg%3E") 15px 50%/17px no-repeat}
-.ctl input[type=search]:focus,.ctl select:focus{outline:0;border-color:var(--teal2)}
-.chip{border-color:var(--line);padding:4px 10px 4px 14px} .btn.q{border-color:var(--line)}
-table.list{background:#fff;border-radius:18px;border-collapse:separate;border-spacing:0;box-shadow:0 2px 10px rgba(15,56,51,.07)}
-.list th{border-bottom:1px solid var(--line);padding:14px 8px 10px} .list th:first-child,.list td:first-child{padding-left:20px} .list th:last-child,.list td:last-child{padding-right:16px}
-.c1{width:52px}.c8{width:52px}
-.list tbody.c:hover>tr.m{background:#f6fbfb} .list tbody.c:last-of-type>tr:last-child>td:first-child{border-bottom-left-radius:18px} .list tbody.c:last-of-type>tr:last-child>td:last-child{border-bottom-right-radius:18px}
-.days{font-size:20px;font-weight:700} .b3 .days{color:var(--b3)} .b2 .days{color:var(--b2)} .b1 .days{color:var(--b1)}
-.dt dl{background:var(--mint)}
-.msg{background:#fff;border-radius:18px}
-h2{font-size:20px;margin-top:40px} details.f{background:#fff;border:0;border-radius:14px;margin-top:10px} details.f summary{padding:14px 20px;font-weight:600} table.p td,table.p th{padding-left:20px}
-#rules table.p{background:#fff;border-radius:14px}
-.empty{background:var(--deep);box-shadow:0 0 0 100vmax var(--deep);clip-path:inset(0 -100vmax);color:#cfe9e4;padding:56px 0} .empty .def{color:#cfe9e4}
-@media (max-width:860px){.sum{grid-template-columns:1fr 1fr;margin-top:-48px}.sum .v{font-size:32px}header{padding:28px 0 72px}h1{font-size:28px}.list th:first-child,.list td:first-child{padding-left:8px}.list tr.m{padding:12px 12px 12px 8px}}
-@media print{body{background:#fff}header,.empty{background:#fff;box-shadow:none;color:#000;padding:0 0 12px}h1,.side p{color:#000}.def,.side{color:#333}.sum{margin-top:0}.sum button,table.list,.drafts,details.f{box-shadow:none;border:1px solid #bbb}}
+ .list,.list tbody,.list tr,.list td{display:block;width:auto}.list thead{display:none}.list td{height:auto;padding:0 12px 0 44px}
+ .list tr.m{position:relative;padding:12px 0}.list tbody.c>tr.m>td{border-top:0}.list tbody.c>tr.m{border-top:1px solid var(--line)}.list tbody.c:first-of-type>tr.m{border-top:0}
+ .cl{display:inline}.one{white-space:normal}tbody.c:not(.none) .days::after{content:" days"}.list td.cb{position:absolute;left:0;top:14px;padding:0 12px}.list td.ex{position:absolute;right:0;top:6px;padding:0}
+ .list td.dy{padding-top:4px}.list .num{text-align:left}.sev{display:inline;margin-left:8px}.list td.mg::before{content:"Hiring manager: ";color:var(--soft)}.list td.st2::before{content:"Stage: ";color:var(--soft)}.list td.sc::before{content:"Score: ";color:var(--soft)}
+ .js tbody.open tr.dt{display:block}tr.dt td{padding:0 12px 12px 44px}.list th:first-child,.list td:first-child{padding-left:44px}.list td.cb{padding-left:12px}
+ .p thead{display:none}.p,.p tbody,.p tr,.p td{display:block;width:auto}.p tr{border-top:1px solid #e8f0ef;padding:8px 0}.p td{border:0;padding:2px 20px}.p .r{width:auto}}
+@media print{body{background:#fff}.app{display:block}.nav,.ctl,.drafts .btn,.more,.x,.cb,.c1,.c8,.ex,#morebox,.tabs{display:none!important}main{padding:0}
+ .js .view{display:block!important}.js #else .grp[hidden]{display:block!important}.js #else .grp>.gh{display:block}
+ tr.dt{display:table-row!important}tbody.c{break-inside:avoid}.hide{display:revert!important}h1,h2{break-after:avoid}
+ .panel,.drafts,.grp,table.list,.sum button{box-shadow:none;border:1px solid #bbb}}
 '''
 
 SUMMARY_SCRIPT = r'''
@@ -827,21 +879,35 @@ $('.gm').forEach(function(a){a.hidden=false;a.addEventListener('click',function(
  var c=D.createElement('textarea');c.value=t.value;c.setAttribute('readonly','');c.style.position='fixed';c.style.opacity='0';
  D.body.appendChild(c);c.select();try{ok=D.execCommand('copy')}catch(e){}D.body.removeChild(c);
  if(ok)copied();else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(copied,failed);else failed()});});
-var list=id('list');if(!list)return;D.documentElement.classList.add('js');id('ctl').hidden=false;
-var q=id('q'),fm=id('fm'),fs=id('fs'),so=id('so'),hd=id('hd'),chips=id('chips'),count=id('count'),quick='all',limit=100,PAGE=100;
+// Screens: one at a time, chosen by the address's # part, so the back button works. Without the script all show.
+D.documentElement.classList.add('js');
+var views=$('section.view'),links=$('.nav a.n');
+var show=function(){var v=location.hash.slice(1);if(!views.some(function(s){return s.id===v}))v='stuck';
+ views.forEach(function(s){s.classList.toggle('on',s.id===v)});
+ links.forEach(function(a){if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});window.scrollTo(0,0)};
+window.addEventListener('hashchange',show);show();
+// Everyone else: one tab per group, one group shown at a time.
+var tabs=id('etabs');if(tabs){var groups=$('#else .grp[data-g]');tabs.hidden=false;
+ var tab=function(g){groups.forEach(function(x){x.hidden=x.dataset.g!==g});$('.tab',tabs).forEach(function(b){b.setAttribute('aria-pressed',b.dataset.g===g)})};
+ tabs.addEventListener('click',function(ev){var b=ev.target.closest('.tab');if(b)tab(b.dataset.g)});tab(groups[0].dataset.g)}
+var list=id('list');if(!list)return;id('ctl').hidden=false;
+var q=id('q'),fm=id('fm'),fs=id('fs'),fsc=id('fsc'),so=id('so'),hd=id('hd'),chips=id('chips'),count=id('count'),quick='all',limit=100,PAGE=100;
 var all=$('tbody.c',list),KEY='stuck-done:'+D.title,done={};try{done=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}}
 var maxd=Math.max.apply(null,all.map(function(b){return +b.dataset.days}));
 all.forEach(function(b){if(done[b.dataset.id])b.classList.add('done')});
 function sorted(){var k=so.value,a=all.slice();a.sort(function(x,y){var dx=+x.dataset.days,dy=+y.dataset.days;
  if(k==='name')return x.dataset.name<y.dataset.name?-1:1;
- if(k==='mgr'){var mx=x.dataset.mgr||'\uffff',my=y.dataset.mgr||'\uffff';if(mx!==my)return mx<my?-1:1}
+ if(k==='mgr'){var mx=x.dataset.mgr||'￿',my=y.dataset.mgr||'￿';if(mx!==my)return mx<my?-1:1}
+ if(k==='score'){var sx=x.dataset.score,sy=y.dataset.score;if(sx!==sy){if(sx==='')return 1;if(sy==='')return -1;return sy-sx}}
  if(k==='daysasc'){if((dx<0)!==(dy<0))return dx<0?1:-1;return dx-dy||(x.dataset.name<y.dataset.name?-1:1)}
  if((dx<0)!==(dy<0))return dx<0?1:-1;return dy-dx||(x.dataset.name<y.dataset.name?-1:1)});return a}
+function scored(b){var t=b.dataset.score,n=+t,k=fsc.value;
+ return k==='*'||(k==='none'?t==='':t!==''&&(k==='80'?n>=80:k==='60'?n>=60&&n<80:n<60))}
 function match(b){var t=q.value.trim().toLowerCase();
  if(t&&b.querySelector('tr.m').textContent.toLowerCase().indexOf(t)<0)return false;
  if(fm.value!=='*'&&b.dataset.mgr!==fm.value)return false; if(fs.value!=='*'&&b.dataset.stage!==fs.value)return false;
- if(hd.checked&&b.classList.contains('done'))return false;
+ if(!scored(b))return false; if(hd.checked&&b.classList.contains('done'))return false;
  if(quick==='b3'&&b.dataset.band!=='b3')return false; if(quick==='longest'&&+b.dataset.days!==maxd)return false; return true}
 function chip(label,fn){var c=D.createElement('button');c.type='button';c.className='chip';c.textContent=label;c.setAttribute('aria-label','Remove filter: '+label);c.onclick=function(){fn();render()};chips.appendChild(c)}
 function render(){var a=sorted(),shown=0,total=0;
@@ -850,6 +916,7 @@ function render(){var a=sorted(),shown=0,total=0;
  if(q.value.trim()){any=true;chip('"'+q.value.trim()+'"',function(){q.value=''})}
  if(fm.value!=='*'){any=true;chip(fm.value||'No hiring manager',function(){fm.value='*';if(quick==='nomgr')quick='all'})}
  if(fs.value!=='*'){any=true;chip(fs.value,function(){fs.value='*'})}
+ if(fsc.value!=='*'){any=true;chip(fsc.options[fsc.selectedIndex].text,function(){fsc.value='*'})}
  if(quick==='b3'){any=true;chip(D.querySelector('.sum [data-q=b3]').dataset.label,function(){quick='all'})}
  if(quick==='longest'){any=true;chip('Longest wait',function(){quick='all'})}
  if(hd.checked){any=true;chip('Hiding done',function(){hd.checked=false})}
@@ -866,8 +933,8 @@ function bulk(){var s=selected();id('bulk').classList.toggle('on',s.length>0);id
  var vis=all.filter(function(b){return !b.classList.contains('hide')});id('all').checked=vis.length>0&&s.length===vis.length}
 function text(b){var g=function(s){return b.querySelector(s).textContent};return '- '+g('.nm')+' ('+g('.sub')+', '+g('.st2')+'): '+g('.why')+'. '+(+b.dataset.days<0?'No status date':b.dataset.days+' days')+'. Next: '+g('.nx')+'.'}
 function copy(lines,btn){var t=lines.join('\n');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){var o=btn.textContent;btn.textContent='Copied';setTimeout(function(){btn.textContent=o},1400)},function(){})}
-function reset(){q.value='';fm.value='*';fs.value='*';hd.checked=false;quick='all';limit=PAGE}
-[q,fm,fs,so,hd].forEach(function(el){el.addEventListener(el===q?'input':'change',function(){limit=PAGE;if(el===fm&&quick==='nomgr')quick='all';render()})});
+function reset(){q.value='';fm.value='*';fs.value='*';fsc.value='*';hd.checked=false;quick='all';limit=PAGE}
+[q,fm,fs,fsc,so,hd].forEach(function(el){el.addEventListener(el===q?'input':'change',function(){limit=PAGE;if(el===fm&&quick==='nomgr')quick='all';render()})});
 $('.sum button').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.q;reset();if(k==='nomgr')fm.value='';else if(k!=='all')quick=k;so.value='days';render()})});
 id('clr').onclick=function(){reset();render()};id('morebtn').onclick=function(){limit+=PAGE;render()};
 id('ftoggle').onclick=function(){var o=id('ctl').classList.toggle('openf');this.setAttribute('aria-expanded',o)};

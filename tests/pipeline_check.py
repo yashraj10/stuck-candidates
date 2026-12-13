@@ -105,13 +105,13 @@ def list_rows(page: str) -> list[tuple[str, str, str]]:
 
 
 def section(page: str, section_id: str) -> str:
-    """The part of the summary page inside <section id="...">."""
-    return page.split(f'<section id="{section_id}">')[1].split("</section>")[0]
+    """The part of the summary page inside one screen, <section class="view" id="...">."""
+    return page.split(f'<section class="view" id="{section_id}">')[1].split("</section>")[0]
 
 
 def fold(page: str, heading: str) -> str:
-    """The table inside the folded group whose summary starts with `heading` (heading then its count)."""
-    return page.split(f'<summary>{heading}<span class="n">')[1].split("</details>")[0]
+    """The rest of the group whose heading is `heading` then its count: the count, then its table."""
+    return page.split(f'<h2 class="gh">{heading}<span class="n">')[1].split("</div>")[0]
 
 
 def _one_line(text: str) -> str:
