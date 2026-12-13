@@ -178,9 +178,15 @@ def _run(environ: dict, config_path: Optional[str]):
                        "The as-of date could not be read; choose it again with the date picker.") from None
     try:
         defaults = load_config(config_path)
+    except ConfigError as e:
+        raise _Refused(400, "This file cannot be checked", str(e)) from None
+    try:
         config = _with_rules(environ.get("HTTP_X_RULES", ""), defaults)
+    except ConfigError as e:  # the file is fine; the changed rules are not
+        raise _Refused(400, "These rules cannot be used", str(e)) from None
+    try:
         rows, reader_issues = read_export_bytes(data, config)
-    except (ConfigError, ExportError) as e:
+    except ExportError as e:
         raise _Refused(400, "This file cannot be checked", str(e)) from None
     return name, config, defaults, rows, reader_issues, find_stuck(rows, config, as_of)
 

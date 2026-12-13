@@ -425,6 +425,7 @@ class RulesOnTheWebTest(unittest.TestCase):
                     else:
                         status, _, page = check(SAMPLE.read_bytes(), path=path, rules=rules)
                     self.assertEqual(status, 400)
+                    self.assertIn("<h1>These rules cannot be used</h1>", page)
                     self.assertIn(escape(message), page)
                     self.assertNotIn("Traceback", page)
 
