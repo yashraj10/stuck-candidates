@@ -280,7 +280,7 @@ class Finding8PeopleAndApplicationsTest(TempDirMixin, unittest.TestCase):
         page = (out / "summary.html").read_text(encoding="utf-8")
         drafts = page.split('<div class="drafts">')[1].split("</div></details></span></div>")[0]
         self.assertIn('<span class="nm">Mike Torres</span><span class="ct">5 applications from 4 candidates</span>'
-                      '<a class="btn cta" href="email-mike-torres.eml">Open draft</a>', drafts)
+                      '<a class="btn cta" href="email-mike-torres.eml">Download draft</a>', drafts)
         self.assertIn('<span class="nm">Dana Wu</span><span class="ct">13</span>', drafts)
 
 

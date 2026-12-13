@@ -12,6 +12,7 @@ from email.parser import BytesHeaderParser
 from html import escape
 from pathlib import Path
 from typing import Optional
+from urllib.parse import quote
 
 from .config import text_key
 from .models import DISPOSITIONS, SKIPPED_LABEL, Result, StuckItem, outcome_label
@@ -55,6 +56,7 @@ class OutputError(Exception):
 
 NO_DECISION = "no_decision"  # a row the rules gave no disposition; should not happen, but never hide it
 SEVERITY = {"b3": "Very late", "b2": "Late", "b1": "Due", "none": "No date"}  # always shown as words, not colour alone
+GMAIL_COMPOSE = "https://mail.google.com/mail/"  # Gmail's new-message page; ?view=cm&fs=1 opens it full size
 PAGE_SIZE = 100  # list rows the script shows before "Show 100 more"; the same number is PAGE in SUMMARY_SCRIPT
 FALLBACK_MIN_DAYS = 8  # only hand-made settings in tests lack default_min_days; load_config requires it
 
@@ -139,27 +141,11 @@ def _draft(
         msg["To"] = to
     if sender:
         msg["From"] = sender
-    n, people = len(items), len({candidate_key(i.row) for i in items})
-    count = str(n) if people == n else f"{n} applications from {_count(people, 'candidate')}"
-    msg["Subject"] = f"Stuck candidates: {count} {'needs' if n == 1 else 'need'} your attention (as of {_day(as_of)})"
+    subject, name, opening, closing = _wording(manager, items, as_of)
+    msg["Subject"] = subject
     msg["X-Unsent"] = "1"
     msg[DRAFT_HEADER] = "draft"
-
-    name = _one_line(manager)
-    who = f"{n} of your candidates" if people == n else f"{n} applications from {people} of your candidates"
-    opening = (
-        f"{who} {'has' if n == 1 else 'have'} been waiting longer than they should "
-        f"as of {_day(as_of)}. The longest wait is first."
-    )
-    closing = "Please update their status in Discovered once you have acted. Thank you."
-
-    lines = [f"Hello {name},", "", opening]
-    for job, job_items in _by_job(items):
-        lines += ["", job, "-" * len(job)]
-        for item in job_items:
-            lines += _plain_item(item)
-    lines += ["", closing, ""]
-    msg.set_content("\n".join(lines))
+    msg.set_content(_plain_body(name, opening, closing, items))
 
     parts = [f"<p>Hello {escape(name)},</p>", f"<p>{escape(opening)}</p>"]
     for job, job_items in _by_job(items):
@@ -167,6 +153,40 @@ def _draft(
     parts.append(f"<p>{escape(closing)}</p>")
     msg.add_alternative(_page(msg["Subject"], "\n".join(parts)), subtype="html")
     return msg
+
+
+def _wording(manager: str, items: list[StuckItem], as_of: date) -> tuple[str, str, str, str]:
+    """Subject, greeting name, opening and closing of a manager's email: one wording for every way it is sent."""
+    n, people = len(items), len({candidate_key(i.row) for i in items})
+    count = str(n) if people == n else f"{n} applications from {_count(people, 'candidate')}"
+    subject = f"Stuck candidates: {count} {'needs' if n == 1 else 'need'} your attention (as of {_day(as_of)})"
+    who = f"{n} of your candidates" if people == n else f"{n} applications from {people} of your candidates"
+    opening = (
+        f"{who} {'has' if n == 1 else 'have'} been waiting longer than they should "
+        f"as of {_day(as_of)}. The longest wait is first."
+    )
+    closing = "Please update their status in Discovered once you have acted. Thank you."
+    return subject, _one_line(manager), opening, closing
+
+
+def _plain_body(name: str, opening: str, closing: str, items: list[StuckItem]) -> str:
+    """The plain-text email: the draft's text part, and the text "Write in Gmail" copies."""
+    lines = [f"Hello {name},", "", opening]
+    for job, job_items in _by_job(items):
+        lines += ["", job, "-" * len(job)]
+        for item in job_items:
+            lines += _plain_item(item)
+    lines += ["", closing, ""]
+    return "\n".join(lines)
+
+
+def _gmail_link(manager: str, items: list[StuckItem], as_of: date, config: dict) -> str:
+    """A link that opens a new Gmail message with the address and subject filled in. It never carries the body
+    or anything about a candidate: links end up in browser history and server logs."""
+    raw_address = _manager_addresses(config).get(_key(manager), "")
+    to = _address(manager, raw_address) if raw_address else None
+    query = "view=cm&fs=1" + (f"&to={quote(to.addr_spec, safe='')}" if to else "")
+    return f"{GMAIL_COMPOSE}?{query}&su={quote(_wording(manager, items, as_of)[0], safe='')}"
 
 
 def _plain_item(item: StuckItem) -> list[str]:
@@ -304,7 +324,8 @@ def _numbers_html(items: list[StuckItem], result: Result, config: dict) -> str:
 
 
 def _drafts_html(result: Result, config: dict, draft_links: dict[str, str]) -> str:
-    """One entry per hiring manager with a draft: name, count, any address problem and "Open draft"."""
+    """One entry per hiring manager with a draft: name, count, any address problem, "Download draft" and
+    "Write in Gmail" (with the email text in a hidden box for the script to copy)."""
     parts = ['<div class="drafts"><span class="h">Drafts to send</span>']
     taken: set[str] = set()
     managers = [m for m, items in result.by_manager.items() if m and items]
@@ -320,7 +341,7 @@ def _drafts_html(result: Result, config: dict, draft_links: dict[str, str]) -> s
         parts.append(
             f'<span class="d"><span class="nm">{name}</span><span class="ct">{escape(count)}</span>'
             + (f'<span class="warn">{escape(problem)}</span>' if problem else "")
-            + (f'<a class="btn cta" href="{escape(href)}"{save_as}>Open draft</a>' if href
+            + (_draft_buttons(manager, items, result.as_of, config, href, save_as) if href
                else '<span class="ct">Draft not included</span>')
             + f'<details class="more"><summary aria-label="More for {name}">&#8943;</summary><div class="menu">'
             f'<button type="button" class="copym" data-m="{name}">Copy {name}\'s list as text</button>'
@@ -329,6 +350,18 @@ def _drafts_html(result: Result, config: dict, draft_links: dict[str, str]) -> s
     if not managers:
         parts.append('<span class="ct">No drafts were written, because no stuck candidate has a hiring manager.</span>')
     return "".join(parts) + "</div>"
+
+
+def _draft_buttons(manager: str, items: list[StuckItem], as_of: date, config: dict, href: str, save_as: str) -> str:
+    """"Download draft" (the one orange button), then "Write in Gmail", hidden until the script shows it."""
+    subject, name, opening, closing = _wording(manager, items, as_of)
+    return (
+        f'<a class="btn cta" href="{escape(href)}"{save_as}>Download draft</a>'
+        f'<a class="btn q gm" href="{escape(_gmail_link(manager, items, as_of, config))}" target="_blank" '
+        'rel="noopener noreferrer" hidden>Write in Gmail</a><span class="gmmsg ct" role="status"></span>'
+        f'<textarea class="gmtext" readonly hidden aria-label="Email text for {escape(manager)}">'
+        f'{escape(_plain_body(name, opening, closing, items).rstrip(chr(10)))}</textarea>'
+    )
 
 
 def _controls_html(items: list[StuckItem], result: Result) -> str:
@@ -696,7 +729,8 @@ h1{font-size:var(--l);line-height:1.2;margin:0;color:var(--ink)} h1 .c{color:var
 .sum button:hover{background:var(--wash)} .sum button[aria-pressed=true]{background:var(--wash);box-shadow:inset 0 -3px 0 var(--teal)}
 .sum .v{display:block;font-size:var(--l);line-height:1.2;font-weight:600;color:var(--ink)} .sum .v small{font-size:var(--m);font-weight:400}
 .drafts{display:flex;gap:8px 32px;align-items:center;flex-wrap:wrap;margin:16px 0 0;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.drafts .h{font-weight:600;color:var(--ink)} .d{display:flex;gap:8px;align-items:center} .d .nm{color:var(--ink)} .d .ct{color:var(--soft);font-size:var(--s)}
+.drafts .h{font-weight:600;color:var(--ink)} .d{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+[hidden]{display:none!important} .gmtext{flex:1 0 100%;min-height:12em;font:inherit;font-size:var(--s);padding:8px} .d .nm{color:var(--ink)} .d .ct{color:var(--soft);font-size:var(--s)}
 .btn{font:inherit;font-weight:600;font-size:var(--s);cursor:pointer;border-radius:999px;padding:6px 16px;text-decoration:none;border:1px solid transparent;display:inline-block}
 .btn.cta{background:var(--cta);color:var(--ink)} .btn.cta:hover{background:var(--ctad)}
 .btn.q{background:#fff;border-color:#aebbbb;color:var(--ink)} .btn.q:hover{background:var(--wash)}
@@ -781,6 +815,15 @@ h2{font-size:20px;margin-top:40px} details.f{background:#fff;border:0;border-rad
 
 SUMMARY_SCRIPT = r'''
 (function(){var D=document,$=function(s,r){return [].slice.call((r||D).querySelectorAll(s))},id=function(i){return D.getElementById(i)};
+// The Gmail button: copy the email text, then let the link open Gmail in a new tab. The copy is made at once,
+// inside the click, because opening the tab takes the focus from this page and a later copy could be refused.
+$('.gm').forEach(function(a){a.hidden=false;a.addEventListener('click',function(){
+ var d=a.closest('.d'),t=d.querySelector('.gmtext'),m=d.querySelector('.gmmsg'),ok=false;
+ function copied(){t.hidden=true;m.textContent='Email text copied. Paste it into the message.'}
+ function failed(){m.textContent='Copying did not work. Select the text below, copy it and paste it into the message.';t.hidden=false;t.focus();t.select()}
+ var c=D.createElement('textarea');c.value=t.value;c.setAttribute('readonly','');c.style.position='fixed';c.style.opacity='0';
+ D.body.appendChild(c);c.select();try{ok=D.execCommand('copy')}catch(e){}D.body.removeChild(c);
+ if(ok)copied();else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(copied,failed);else failed()});});
 var list=id('list');if(!list)return;D.documentElement.classList.add('js');id('ctl').hidden=false;
 var q=id('q'),fm=id('fm'),fs=id('fs'),so=id('so'),hd=id('hd'),chips=id('chips'),count=id('count'),quick='all',limit=100,PAGE=100;
 var all=$('tbody.c',list),KEY='stuck-done:'+D.title,done={};try{done=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}

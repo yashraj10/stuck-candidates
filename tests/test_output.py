@@ -1,6 +1,7 @@
 import dataclasses
 import email
 import email.policy
+import html
 import json
 import re
 import tempfile
@@ -8,11 +9,12 @@ import unittest
 from datetime import date
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from stuck_candidates.config import load_config
 from stuck_candidates.models import DISPOSITIONS, OUTCOME_WORDS, Result, StuckItem
 from stuck_candidates.cli import format_result
-from stuck_candidates.output import PAGE_SIZE, SUMMARY_SCRIPT, render_summary, write_outputs
+from stuck_candidates.output import PAGE_SIZE, SUMMARY_CSS, SUMMARY_SCRIPT, drafts_for, render_summary, write_outputs
 from stuck_candidates.reader import Issue, Row
 from tests.pipeline_check import fold, list_rows, section
 
@@ -302,7 +304,10 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(list_rows(summary), [("2", "Dana Wu", "Kai Lopez"), ("3", "Dana Wu", "Ann Bell"),
                                               ("5", "", "Omar Hale"), ("4", "Mike Torres", "Lena Lee")])
         self.assert_only_our_script(summary)
-        self.assertIsNone(re.search(r"(src|href)=\"(https?:)?//", summary))  # nothing loaded from the network
+        self.assertIsNone(re.search(r"src=\"(https?:)?//", summary))  # nothing loaded from the network
+        # the only outside address is the Gmail link, opened in a new tab only when she clicks it
+        self.assertEqual({h.split("?")[0] for h in re.findall(r"href=\"((?:https?:)?//[^\"]*)", summary)},
+                         {"https://mail.google.com/mail/"})
         self.assertNotIn("@import", summary)
 
     # 11
@@ -447,7 +452,7 @@ class SummaryPageTests(OutputTests):
         ]})
         page = self.page(result, links={"Dana Wu": "email-dana-wu.eml"})
         self.assertIn('<span class="nm">Dana Wu</span><span class="ct">3 applications from 2 candidates</span>'
-                      '<a class="btn cta" href="email-dana-wu.eml">Open draft</a>', page)
+                      '<a class="btn cta" href="email-dana-wu.eml">Download draft</a>', page)
         page = self.page(result, links={"Dana Wu": "data:message/rfc822;base64,AAAA"})
         self.assertIn('<a class="btn cta" href="data:message/rfc822;base64,AAAA" download="email-dana-wu.eml">',
                       page)
@@ -456,7 +461,9 @@ class SummaryPageTests(OutputTests):
         page = self.page(self.two_managers(), links={"Dana Wu": "email-dana-wu.eml"})
         self.assertIn('<span class="nm">Mike Torres</span><span class="ct">1</span>'
                       '<span class="ct">Draft not included</span><details class="more">', page)
-        self.assertEqual(page.count(">Open draft</a>"), 1)
+        self.assertEqual(page.count(">Download draft</a>"), 1)
+        self.assertEqual(page.count(">Write in Gmail</a>"), 1)  # neither button without the draft
+        self.assertEqual(page.count('<textarea class="gmtext"'), 1)
 
     def test_only_unassigned_stuck_says_no_drafts(self):
         result = make_result({"": [make_item(make_row(2, "Ann Bell", ""))]})
@@ -662,3 +669,120 @@ class SummaryPageTests(OutputTests):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GmailTests(OutputTests):
+    """Follow-up to prompt 10: "Write in Gmail" beside each draft. The link carries the address and subject only; the email
+    text sits escaped in a hidden box per manager, which the script copies (or shows) when the link is clicked."""
+
+    def page(self, result, config=None, links=None):
+        config = config if config is not None else self.config
+        if links is None:
+            links = {m: f"email-{i}.eml" for i, m in enumerate(result.by_manager) if m}
+        return render_summary(result, [], rows_of(result), config, "export.csv", links)
+
+    def gmail_links(self, page):
+        """{manager: (href, attributes)} for each Write in Gmail link, read the way a browser reads them."""
+        collector = AttributeCollector()
+        collector.feed(page)
+        links = [attrs for tag, attrs in collector.tags if tag == "a" and "gm" in attrs.get("class", "").split()]
+        blocks = re.findall(r'<span class="d"><span class="nm">([^<]*)</span>(.*?)</details></span>', page, re.S)
+        managers = [html.unescape(m) for m, block in blocks if ">Write in Gmail</a>" in block]
+        self.assertEqual(len(links), len(managers))
+        return {m: (a["href"], a) for m, a in zip(managers, links)}
+
+    def hidden_texts(self, page):
+        return [html.unescape(t) for t in re.findall(r'<textarea class="gmtext"[^>]*>(.*?)</textarea>', page, re.S)]
+
+    def drafts(self, result, config=None):
+        out = {}
+        for manager, data in drafts_for(result, config if config is not None else self.config):
+            msg = email.message_from_bytes(data, policy=email.policy.default)
+            out[manager] = (msg["Subject"], msg.get_body(("plain",)).get_content().replace("\r\n", "\n"))
+        return out
+
+    def test_link_has_the_address_and_subject_and_no_body(self):
+        result = self.two_managers()
+        links, drafts = self.gmail_links(self.page(result)), self.drafts(result)
+        self.assertEqual(set(links), {"Dana Wu", "Mike Torres"})
+        for manager, address in (("Dana Wu", "dana@example.com"), ("Mike Torres", "mike@example.com")):
+            with self.subTest(manager):
+                href, attrs = links[manager]
+                parts = urlsplit(href)
+                self.assertEqual((parts.scheme, parts.netloc, parts.path), ("https", "mail.google.com", "/mail/"))
+                self.assertEqual(parse_qs(parts.query), {"view": ["cm"], "fs": ["1"], "to": [address],
+                                                         "su": [drafts[manager][0]]})
+                for leak in ("body", "Kai", "Ann", "Lopez", "Bell", "Office"):
+                    self.assertNotIn(leak, href)
+                self.assertEqual((attrs["target"], attrs["rel"]), ("_blank", "noopener noreferrer"))
+                self.assertIn("hidden", attrs)  # shown by the script only: without it the click copies nothing
+
+    def test_hidden_text_is_the_plain_body_of_the_draft(self):
+        result = self.two_managers()
+        page = self.page(result)
+        drafts = self.drafts(result)
+        self.assertEqual(self.hidden_texts(page), [drafts["Dana Wu"][1].rstrip("\n"), drafts["Mike Torres"][1].rstrip("\n")])
+        self.assertEqual(len(re.findall(r'<textarea class="gmtext" readonly hidden aria-label="Email text for '
+                                        r'[^"]+">', page)), 2)
+
+    def test_special_characters_in_address_and_subject_are_percent_encoded(self):
+        config = {"manager_emails": {"Dana Wu": "dana+hiring&o'neil@example.com"}}
+        result = make_result({"Dana Wu": [make_item(make_row(2, "Kai Lopez", "Dana Wu"))]})
+        page = self.page(result, config)
+        href, _ = self.gmail_links(page)["Dana Wu"]
+        subject = self.drafts(result, config)["Dana Wu"][0]
+        self.assertIn("to=dana%2Bhiring%26o%27neil%40example.com", href)
+        self.assertIn("&su=Stuck%20candidates%3A%201%20needs%20your%20attention%20%28as%20of%2030%20Nov%202026%29", href)
+        self.assertNotIn(" ", href)
+        self.assertEqual(parse_qs(urlsplit(href).query)["to"], ["dana+hiring&o'neil@example.com"])
+        self.assertEqual(parse_qs(urlsplit(href).query)["su"], [subject])
+        self.assertIn("&amp;to=dana%2Bhiring%26o%27neil%40example.com&amp;su=", page)  # escaped for the attribute
+
+    def test_candidate_named_script_stays_text_in_the_hidden_box(self):
+        evil = '<script>alert(1)</script></textarea><b>"x"'
+        result = make_result({"Dana Wu": [make_item(make_row(2, evil, "Dana Wu"), action="Call </textarea>")]})
+        page = self.page(result)
+        self.assert_only_our_script(page)
+        self.assertEqual(page.count("</textarea>"), 1)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;&lt;/textarea&gt;&lt;b&gt;&quot;x&quot;", page)
+        self.assertIn(evil, self.hidden_texts(page)[0])
+        self.assertNotIn("alert", self.gmail_links(page)["Dana Wu"][0])
+
+    def test_no_address_on_file_leaves_out_to_and_keeps_the_warning(self):
+        config = {"manager_emails": {"Dana Wu": "not an address <<"}}
+        result = self.two_managers()
+        page = self.page(result, config)
+        links = self.gmail_links(page)
+        for manager in ("Dana Wu", "Mike Torres"):
+            query = parse_qs(urlsplit(links[manager][0]).query)
+            self.assertEqual(set(query), {"view", "fs", "su"})
+        self.assertIn("No email address on file; add one to the settings file", page)
+        self.assertIn("The email address on file (not an address &lt;&lt;) is not valid", page)
+
+    def test_one_orange_button_per_manager_and_gmail_is_quiet(self):
+        page = self.page(self.two_managers())
+        blocks = re.findall(r'<span class="d">.*?</details></span>', page, re.S)
+        self.assertEqual(len(blocks), 2)
+        for block in blocks:
+            self.assertEqual(block.count("btn cta"), 1)
+            self.assertRegex(block, r'<a class="btn cta" href="[^"]+">Download draft</a>'
+                                    r'<a class="btn q gm" href="https://mail\.google\.com/[^"]+" target="_blank" '
+                                    r'rel="noopener noreferrer" hidden>Write in Gmail</a>'
+                                    r'<span class="gmmsg ct" role="status"></span><textarea class="gmtext"')
+
+    def test_hidden_stays_hidden_without_script(self):
+        self.assertIn("[hidden]{display:none!important}", SUMMARY_CSS)  # .btn sets display, which beats [hidden]
+
+    def test_script_copies_then_tells_her_or_shows_the_text(self):
+        self.assertIn("$('.gm').forEach(function(a){a.hidden=false;", SUMMARY_SCRIPT)
+        self.assertIn("Email text copied. Paste it into the message.", SUMMARY_SCRIPT)
+        self.assertIn("t.hidden=false;t.focus();t.select()", SUMMARY_SCRIPT)
+        # the Gmail part runs before the list part, which stops early on a page with no list
+        self.assertLess(SUMMARY_SCRIPT.index("$('.gm')"), SUMMARY_SCRIPT.index("if(!list)return"))
+        self.assertNotIn("preventDefault", SUMMARY_SCRIPT.split("$('.gm')")[1].split("});});")[0])
+
+    def test_written_page_has_both_buttons_for_each_draft(self):
+        paths, page = self.run_outputs(self.two_managers())
+        self.assertEqual(page.count(">Download draft</a>"), 2)
+        self.assertEqual(page.count(">Write in Gmail</a>"), 2)
+        self.assertEqual(len(self.hidden_texts(page)), 2)

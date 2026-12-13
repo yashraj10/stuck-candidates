@@ -1,5 +1,7 @@
 Large-file timing, 2026-12-12, Python 3.12.4, macOS 27.0.1, Apple M3
 Remeasured after prompt 10 (the summary page redesigned around one list); earlier figures in brackets.
+10,000 and 100,000 rows remeasured again after "Write in Gmail" was added (a follow-up to prompt 10), which adds each manager's email text
+to the page in a hidden box; the prompt 10 figures are marked "p10".
 Measured by hand with the commands below. The automated test guards a 5-second limit for 10,000 rows (see the end).
 
 $ python3 tools/make_big_export.py --rows 10000 --seed 1 --out out/big-10000.csv
@@ -10,10 +12,11 @@ $ /usr/bin/time -l python3 stuck.py out/big-10000.csv --as-of 2026-11-30 --out o
   Candidate rows read:  9830
   Rows skipped:         170
   Data problems found:  741 (742 before prompt 09: one made-up status is now a finished status, Hired or Withdrawn)
-  time: 0.42 seconds (wall clock) [0.36]
-  peak memory: 100 MB [49 MB]
-  output folder: 12M, 9 files [4.5M]
-  summary.html: 9,860,018 bytes (9.4 MB) [1,830,668 bytes, 1.7 MB]
+  time: 0.45 seconds (wall clock) [p10 0.42; before p10 0.36]
+  peak memory: 106 MB [p10 100 MB; before p10 49 MB]
+  output folder: 13M, 9 files [p10 12M; before p10 4.5M]
+  summary.html: 11,208,100 bytes (10.7 MB) [p10 9,860,018 bytes, 9.4 MB; before p10 1,830,668 bytes, 1.7 MB]
+  The hidden email text for the 8 hiring managers adds 1,348,082 bytes.
   The page now lists all 7,257 stuck applications in one table, each with a details row and the
   attributes the filters use; the old page listed them once per manager without details.
 
@@ -26,10 +29,13 @@ $ /usr/bin/time -l python3 stuck.py out/big-100000.csv --as-of 2026-11-30 --out 
   Rows skipped:         1617
   Data problems found:  7250 (7249 before prompt 09: 2 rows with no hiring manager now join the same
                         person's application for that job, giving 2 more conflicts, and 1 status is now finished)
-  time: 5.24 seconds (wall clock) [3.40]
-  peak memory: 358 MB [249 MB]
-  output folder: 120M, 9 files [44M]
-  summary.html: 97,871,227 bytes (93 MB) [18,210,765 bytes, 17 MB]
+  time: 4.28 seconds (wall clock) [p10 5.24; before p10 3.40]
+  peak memory: 594 MB [p10 358 MB; before p10 249 MB]
+  Peak memory varies from run to run on this machine. Two runs each, same day, same file: the commit before
+  "Write in Gmail" 574 and 580 MB, with it 585 and 556 MB. So the change did not raise it; the p10 figure of
+  358 MB does not reproduce today even without the change.
+  output folder: 133M, 9 files [p10 120M; before p10 44M]
+  summary.html: 111,260,310 bytes (106 MB) [p10 97,871,227 bytes, 93 MB; before p10 18,210,765 bytes, 17 MB]
 
 Automated test (tests/test_large_file.py, 10,000 rows, reader + rules + output, fails above 5 seconds):
 $ python3 -m unittest tests.test_large_file -v
@@ -37,7 +43,7 @@ $ python3 -m unittest tests.test_large_file -v
   test_ten_thousand_rows_accounted_for_in_time (tests.test_large_file.LargeFileTest.test_ten_thousand_rows_accounted_for_in_time) ... ok
 
   ----------------------------------------------------------------------
-  Ran 2 tests in 1.244s
+  Ran 2 tests in 1.351s
 
   OK
 

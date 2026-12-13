@@ -1,7 +1,9 @@
 Web version evidence, 2026-12-12, Python 3.12.4, macOS
-Regenerated after the follow-up fixes: drafts left out before the list is trimmed, file name in the X-File-Name
-header, size check in the browser, and /api prefixes ignored when routing. Updated again after the last fix:
-a POST to /, /api or /api/index runs the check, the same as a POST to /check.
+Regenerated after "Write in Gmail" was added (a follow-up to prompt 10): each hiring manager now has "Download draft" (the draft file, as
+before, renamed from "Open draft") and "Write in Gmail" (copies the email text, then opens a new Gmail message with
+the address and subject filled in). Earlier fixes still shown: drafts left out before the list is trimmed, file
+name in the X-File-Name header, size check in the browser, /api prefixes ignored, and a POST to /, /api or
+/api/index runs the check.
 
 $ python3 -m unittest tests.test_web -v
   test_local_server_serves_the_page_and_logs_nothing (tests.test_web.RealServerTest.test_local_server_serves_the_page_and_logs_nothing) ... ok
@@ -31,17 +33,17 @@ $ python3 -m unittest tests.test_web -v
   test_upload_page_sends_the_name_in_a_header (tests.test_web.WebFixesTest.test_upload_page_sends_the_name_in_a_header) ... ok
 
   ----------------------------------------------------------------------
-  Ran 24 tests in 2.395s
+  Ran 24 tests in 1.419s
 
   OK
 
 Calls to the WSGI app directly (no network):
 $ POST /check?as_of=2026-11-30  (header X-File-Name: sample_export.csv; body: data/sample_export.csv, 4,083 bytes)
   status: 200 OK
-  size: 81,876 bytes
+  size: 88,171 bytes
   headers:
     Content-Type: text/html; charset=utf-8
-    Content-Length: 81876
+    Content-Length: 88171
     Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; form-action 'self'; base-uri 'none'
     X-Content-Type-Options: nosniff
     Referrer-Policy: no-referrer
@@ -49,42 +51,63 @@ $ POST /check?as_of=2026-11-30  (header X-File-Name: sample_export.csv; body: da
     Cache-Control: no-store
   stuck count in the header: 23
   list rows: 23
-  draft links: ['email-dana-wu.eml', 'email-mike-torres.eml']
+  "Download draft" links: ['email-dana-wu.eml', 'email-mike-torres.eml']
+  "Write in Gmail" links (address and subject only):
+    https://mail.google.com/mail/?view=cm&fs=1&to=dana.wu%40example.com&su=Stuck%20candidates%3A%2013%20need%20your%20attention%20%28as%20of%2030%20Nov%202026%29
+    https://mail.google.com/mail/?view=cm&fs=1&to=mike.torres%40example.com&su=Stuck%20candidates%3A%205%20applications%20from%204%20candidates%20need%20your%20attention%20%28as%20of%2030%20Nov%202026%29
+  hidden email-text boxes: 2
 
 $ POST /api/index/check?as_of=2026-11-30  (header X-File-Name: big-10000.csv; body: the 10,000-row test file
   made by tools/make_big_export.py --rows 10000 --seed 1, 856,706 bytes)
   status: 200 OK
-  size: 3,643,671 bytes (limit 4,000,000)
+  size: 3,643,577 bytes (limit 4,000,000)
   stuck count in the header: 7257
-  list rows shown: 2473
-  "Draft not included": 8 hiring managers; data: links: 0
+  list rows shown: 2472
+  "Draft not included": 8 hiring managers; data: links: 0; "Write in Gmail" links: 0; email-text boxes: 0
   notice: This file is too large for the web version to include email drafts; run the tool on your computer to get them.
-  notice: This file has too many stuck candidates for one web page. The list shows the 2473 longest stuck of 7257, and leaves out 4784. Every number counts all 7257. To see the whole list, run the tool on your computer.
+  notice: This file has too many stuck candidates for one web page. The list shows the 2472 longest stuck of 7257, and leaves out 4785. Every number counts all 7257. To see the whole list, run the tool on your computer.
+  (2,472 rows now fit, one fewer than before: each page carries the slightly longer script.)
 
 Routing, whichever path the host passes on (same app, sample file for every POST):
   GET    /                  200 OK                   upload page
   GET    /api               200 OK                   upload page
   GET    /api/index         200 OK                   upload page
-  POST   /                  200 OK                   results, 23 stuck listed, 2 drafts
-  POST   /api               200 OK                   results, 23 stuck listed, 2 drafts
-  POST   /api/index         200 OK                   results, 23 stuck listed, 2 drafts
-  POST   /check             200 OK                   results, 23 stuck listed, 2 drafts
-  POST   /api/check         200 OK                   results, 23 stuck listed, 2 drafts
-  POST   /api/index/check   200 OK                   results, 23 stuck listed, 2 drafts
+  POST   /                  200 OK                   results, 23 stuck listed, 2 drafts, 2 Gmail links
+  POST   /api               200 OK                   results, 23 stuck listed, 2 drafts, 2 Gmail links
+  POST   /api/index         200 OK                   results, 23 stuck listed, 2 drafts, 2 Gmail links
+  POST   /check             200 OK                   results, 23 stuck listed, 2 drafts, 2 Gmail links
+  POST   /api/check         200 OK                   results, 23 stuck listed, 2 drafts, 2 Gmail links
+  POST   /api/index/check   200 OK                   results, 23 stuck listed, 2 drafts, 2 Gmail links
   PUT    /api/index         405 Method Not Allowed   Not allowed, Allow: GET, POST
   GET    /check             405 Method Not Allowed   Not allowed, Allow: POST
   GET    /nope              404 Not Found            Page not found
   POST   /nope              404 Not Found            Page not found
 
-By hand with python3 stuck.py --serve (browser pane, 2026-12-12):
+Content-Security-Policy: unchanged, and nothing was added to it. "Write in Gmail" is an ordinary link with
+target="_blank" (opening a page by link is not something this policy controls), the copy happens inside the
+page, and no request goes to Gmail from the page itself. The browser console showed no policy errors during
+the checks below.
+
+By hand with python3 stuck.py --serve and the written page (browser pane, 2026-12-12):
   The command printed:
     The upload page is at http://127.0.0.1:8000/
     It runs on this computer only. Press Ctrl+C to stop it.
   and nothing else while it served the requests below (request lines are not logged).
-  - A 4,000,001-byte file, "Check the file": the page showed "The web version takes files up to 4 MB. For a
-    larger file, run the tool on your computer: ..." and sent no request (0 fetch calls).
-  - The sample's contents as a file named  Ann's export <v2>.csv , as of 2026-11-30: "Stuck candidates 23",
-    two "Open draft" buttons, footer "Made from Ann's export <v2>.csv", shown as text. The request in the
-    browser's network log was  POST http://127.0.0.1:8000/check?as_of=2026-11-30  (no file name in the address).
-  Earlier by-hand checks (before these fixes) are unchanged: "Try the sample file" gives the results page,
-  "Check another file" returns to the upload page, and the console shows no Content-Security-Policy errors.
+  - "Try the sample file", as of 2026-11-30: each of the two managers shows an orange "Download draft"
+    (email-dana-wu.eml, email-mike-torres.eml) and a white "Write in Gmail", both visible; the email-text boxes
+    are hidden.
+  - A real mouse click on Dana Wu's "Write in Gmail" (the test stopped the new tab from opening, so Gmail
+    itself was not visited): the copy succeeded with exactly the text in her hidden box, and the page showed
+    "Email text copied. Paste it into the message." The box stayed hidden.
+  - With both ways of copying made to fail: the page showed "Copying did not work. Select the text below,
+    copy it and paste it into the message." and the box appeared, full width, focused, with all its text
+    selected.
+  - The written summary.html from python3 stuck.py data/sample_export.csv --as-of 2026-11-30, served as a
+    plain file from a local folder: both buttons shown; a real click on Mike Torres's "Write in Gmail"
+    copied exactly the text in his box and showed the same message.
+  - Without the script, "Write in Gmail" stays hidden: a button with the hidden attribute measured
+    display: none on the page, although the button style sets display.
+  Earlier by-hand checks are unchanged: a 4,000,001-byte file is refused before it is sent; a file named
+  Ann's export <v2>.csv shows its name as text; the browser's network log shows
+  POST http://127.0.0.1:8000/check?as_of=2026-11-30 with no file name in the address; "Check another file"
+  returns to the upload page.

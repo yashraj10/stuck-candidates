@@ -82,7 +82,7 @@ class UploadPageTest(unittest.TestCase):
 
     def test_drafts_are_data_links_with_the_clis_content(self):
         _, _, page = check(SAMPLE.read_bytes())
-        links = re.findall(r'href="data:message/rfc822;base64,([^"]+)" download="([^"]+)">Open draft</a>', page)
+        links = re.findall(r'href="data:message/rfc822;base64,([^"]+)" download="([^"]+)">Download draft</a>', page)
         self.assertEqual([name for _, name in links], ["email-dana-wu.eml", "email-mike-torres.eml"])
         with tempfile.TemporaryDirectory() as tmp:
             from stuck_candidates.cli import main
@@ -212,7 +212,9 @@ class WebFixesTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertLessEqual(len(page.encode()), web.MAX_PAGE_BYTES)
         self.assertNotIn("data:message/rfc822", page)
-        self.assertNotIn(">Open draft</a>", page)
+        self.assertNotIn(">Download draft</a>", page)
+        self.assertNotIn("Write in Gmail", page)
+        self.assertNotIn('<textarea class="gmtext"', page)
         self.assertEqual(page.count('<span class="ct">Draft not included</span>'), len(managers))
         self.assertIn("This file is too large for the web version to include email drafts; run the tool on your "
                       "computer to get them.", page)
@@ -228,6 +230,8 @@ class WebFixesTest(unittest.TestCase):
             status, _, page = check(SAMPLE.read_bytes())
         self.assertEqual(status, 200)
         self.assertEqual(page.count('<span class="ct">Draft not included</span>'), 2)
+        self.assertNotIn("Write in Gmail", page)
+        self.assertNotIn('<textarea class="gmtext"', page)
         self.assertNotIn("data:message/rfc822", page)
         self.assertIn("too large for the web version to include email drafts", page)
         self.assertEqual(len(list_rows(page)), 23)
@@ -235,7 +239,11 @@ class WebFixesTest(unittest.TestCase):
 
     def test_drafts_under_the_limit_are_kept(self):
         _, _, page = check(SAMPLE.read_bytes())
-        self.assertEqual(page.count(">Open draft</a>"), 2)
+        self.assertEqual(page.count(">Download draft</a>"), 2)
+        self.assertEqual(page.count(">Write in Gmail</a>"), 2)
+        self.assertEqual(page.count('<textarea class="gmtext"'), 2)
+        self.assertIn('href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=dana.wu%40example.com&amp;su=', page)
+        self.assertIn('"Write in Gmail" copies the email text', page)
         self.assertNotIn("Draft not included", page)
         self.assertNotIn("include email drafts", page)
 
@@ -301,7 +309,7 @@ class WebFixesTest(unittest.TestCase):
                 status, headers, page = check(SAMPLE.read_bytes(), path=path, name="root post.csv")
                 self.assertEqual(status, 200)
                 self.assertEqual(len(list_rows(page)), 23)
-                self.assertEqual(page.count(">Open draft</a>"), 2)
+                self.assertEqual(page.count(">Download draft</a>"), 2)
                 self.assertIn("Made from root post.csv", page)
                 self.assertEqual(same(page), same(expected[2]))
                 self.assertEqual(status, expected[0])

@@ -118,11 +118,11 @@ python3 stuck.py --serve
 
 Your browser opens the upload page at http://127.0.0.1:8000/. Drop your CSV file on it (or choose it), pick the date to check as of, and press "Check the file". "Try the sample file" checks the sample export as of 30 November 2026.
 
-The results are the same summary page as above, with an "Open draft" button that saves each email draft for you to open and send. "Check another file" takes you back. The page runs on your computer only; press Ctrl+C in the Terminal to stop it. If port 8000 is busy, add `--port 8001`.
+The results are the same summary page as above, with the same two buttons for each hiring manager: "Download draft" saves the email draft for you to open and send, and "Write in Gmail" copies the email text and opens a new Gmail message for you to paste it into. "Check another file" takes you back. The page runs on your computer only; press Ctrl+C in the Terminal to stop it. If port 8000 is busy, add `--port 8001`.
 
 - Files up to 4 MB only. For a bigger file, use the command above (`python3 stuck.py your-export.csv`), which has no size limit.
 - Nothing is stored. The file is checked in memory and forgotten when the page is sent back.
-- For a big file, the page leaves out the email drafts first (each says "Draft not included"; run the tool on your computer to get them). If the page is still too big, the list shows the longest-stuck candidates that fit and says how many were left out. The numbers at the top always count everyone.
+- For a big file, the page leaves out the email drafts first (each manager says "Draft not included" instead of the two buttons; run the tool on your computer to get them). If the page is still too big, the list shows the longest-stuck candidates that fit and says how many were left out. The numbers at the top always count everyone.
 - A file over 4 MB is refused by the page before it is sent.
 
 **Hosted copy:** _to be filled in: the link to the hosted demo on Vercel goes here once it is deployed._ It is open to anyone with the link, so use made-up data only.
@@ -155,7 +155,10 @@ Plumber
   Also applying for: Electrician (Interview Scheduled), HVAC Technician (Interview Requested)
 ```
 
-**One summary page for you** (`summary.html`). At the top: how many candidates are stuck, the longest wait, how many have waited twice the usual limit, and how many have no hiring manager. Click a number to show only those candidates. Next comes "Drafts to send", with an "Open draft" button for each hiring manager.
+**One summary page for you** (`summary.html`). At the top: how many candidates are stuck, the longest wait, how many have waited twice the usual limit, and how many have no hiring manager. Click a number to show only those candidates. Next comes "Drafts to send", with two buttons for each hiring manager:
+
+- **Download draft** opens the email draft file in your mail program (Outlook, Apple Mail and others), ready to check and send.
+- **Write in Gmail** is for Gmail in your browser. It copies the email text, then opens a new Gmail message in a new tab with the manager's address and the subject filled in. Paste the text into the message (Ctrl+V, or Cmd+V on a Mac), check it and send. If copying is blocked, the page shows the text in a box below the button instead: select it, copy it and paste it in. The Gmail link carries only the address and subject, never the candidates' details. If a manager has no address on file, fill in the "To" line yourself.
 
 Below that is one list of every stuck candidate, the longest wait first, including those with no hiring manager ("Assign a hiring manager first"). Each row shows the stage, why they are stuck, the days waiting with a label ("Very late", "Late", "Due" or "No date") and the next step. The arrow at the end of a row opens the details: email, assessment score, status date, spreadsheet row and any other jobs. You can search, filter by hiring manager or stage, sort, and tick candidates as done. Ticks are kept in your browser only.
 
@@ -289,6 +292,7 @@ When the tool cannot run, it prints one message and writes nothing.
 - **A row with a stray quotation mark and a line break inside a value can make one extra row.** That row is reported, so you can check it.
 - **"Interview Scheduled" is flagged after a week.** The export has no interview date, so the tool cannot tell whether the interview has happened yet.
 - **The tool does not send email.** You send each draft yourself.
+- **"Write in Gmail" pastes plain text.** Gmail cannot be handed the message itself, so you paste the email text in. It is the same text as the draft, without the draft's table layout. It needs the page's script, so it does not appear when scripts are turned off.
 - **The tool does not remember last week's run.** Each run looks only at the file you give it, so there is no week-over-week comparison.
 - **"Done" ticks on the summary page are kept in your browser only.** Another computer or browser will not see them, and clearing the browser's data removes them.
 - **The web version is open to anyone who has the link, and is for made-up data only.** It has no sign-in. Files are checked in memory and not stored, but do not upload real candidate data to the hosted copy. Use the tool on your own computer for real exports.

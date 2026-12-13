@@ -20,6 +20,35 @@ test_blank_manager_goes_on_unassigned_list (test_messy_input.NoHiringManagerTest
 test_named_cases_flagged_others_left_out_with_reason (test_messy_input.NoStatusDateTest.test_named_cases_flagged_others_left_out_with_reason) ... ok
 test_each_manager_sees_the_other_job (test_messy_input.SamePersonTwoJobsTest.test_each_manager_sees_the_other_job) ... ok
 test_unknown_column_reported_and_ignored (test_messy_input.UnknownColumnTest.test_unknown_column_reported_and_ignored) ... ok
+test_also_applying_and_score_only_when_present (test_output.GmailTests.test_also_applying_and_score_only_when_present) ... ok
+test_candidate_named_script_stays_text_in_the_hidden_box (test_output.GmailTests.test_candidate_named_script_stays_text_in_the_hidden_box) ... ok
+test_drafts_parse_back_with_headers_and_every_candidate (test_output.GmailTests.test_drafts_parse_back_with_headers_and_every_candidate) ... ok
+test_email_groups_by_job_and_keeps_order (test_output.GmailTests.test_email_groups_by_job_and_keeps_order) ... ok
+test_empty_file_says_so_and_writes_no_drafts (test_output.GmailTests.test_empty_file_says_so_and_writes_no_drafts) ... ok
+test_escaping_and_header_injection (test_output.GmailTests.test_escaping_and_header_injection) ... ok
+test_every_issue_shown_grouped_with_line (test_output.GmailTests.test_every_issue_shown_grouped_with_line) ... ok
+test_hidden_stays_hidden_without_script (test_output.GmailTests.test_hidden_stays_hidden_without_script) ... ok
+test_hidden_text_is_the_plain_body_of_the_draft (test_output.GmailTests.test_hidden_text_is_the_plain_body_of_the_draft) ... ok
+test_invalid_address_in_config_does_not_crash (test_output.GmailTests.test_invalid_address_in_config_does_not_crash) ... ok
+test_job_groups_ordered_by_longest_wait_undated_last (test_output.GmailTests.test_job_groups_ordered_by_longest_wait_undated_last) ... ok
+test_link_has_the_address_and_subject_and_no_body (test_output.GmailTests.test_link_has_the_address_and_subject_and_no_body) ... ok
+test_manager_without_address_gets_draft_without_to_and_summary_warns (test_output.GmailTests.test_manager_without_address_gets_draft_without_to_and_summary_warns) ... ok
+test_missing_days_and_single_day (test_output.GmailTests.test_missing_days_and_single_day) ... ok
+test_no_address_on_file_leaves_out_to_and_keeps_the_warning (test_output.GmailTests.test_no_address_on_file_leaves_out_to_and_keeps_the_warning) ... ok
+test_nobody_stuck (test_output.GmailTests.test_nobody_stuck) ... ok
+test_non_ascii_manager_gets_ascii_slug (test_output.GmailTests.test_non_ascii_manager_gets_ascii_slug) ... ok
+test_non_ascii_name_round_trips (test_output.GmailTests.test_non_ascii_name_round_trips) ... ok
+test_one_orange_button_per_manager_and_gmail_is_quiet (test_output.GmailTests.test_one_orange_button_per_manager_and_gmail_is_quiet) ... ok
+test_row_without_disposition_is_counted_and_flagged (test_output.GmailTests.test_row_without_disposition_is_counted_and_flagged) ... ok
+test_script_copies_then_tells_her_or_shows_the_text (test_output.GmailTests.test_script_copies_then_tells_her_or_shows_the_text) ... ok
+test_script_in_source_name_and_issue_is_escaped (test_output.GmailTests.test_script_in_source_name_and_issue_is_escaped) ... ok
+test_slug_collision_gives_two_files (test_output.GmailTests.test_slug_collision_gives_two_files) ... ok
+test_special_characters_in_address_and_subject_are_percent_encoded (test_output.GmailTests.test_special_characters_in_address_and_subject_are_percent_encoded) ... ok
+test_stale_drafts_removed_other_files_kept (test_output.GmailTests.test_stale_drafts_removed_other_files_kept) ... ok
+test_summary_lists_unassigned_and_each_manager (test_output.GmailTests.test_summary_lists_unassigned_and_each_manager) ... ok
+test_totals_add_up_to_row_count (test_output.GmailTests.test_totals_add_up_to_row_count) ... ok
+test_two_managers_and_unassigned_give_two_drafts_and_summary (test_output.GmailTests.test_two_managers_and_unassigned_give_two_drafts_and_summary) ... ok
+test_written_page_has_both_buttons_for_each_draft (test_output.GmailTests.test_written_page_has_both_buttons_for_each_draft) ... ok
 test_also_applying_and_score_only_when_present (test_output.OutputTests.test_also_applying_and_score_only_when_present) ... ok
 test_drafts_parse_back_with_headers_and_every_candidate (test_output.OutputTests.test_drafts_parse_back_with_headers_and_every_candidate) ... ok
 test_email_groups_by_job_and_keeps_order (test_output.OutputTests.test_email_groups_by_job_and_keeps_order) ... ok
@@ -218,6 +247,6 @@ test_upload_page_checks_the_size_before_sending (test_web.WebFixesTest.test_uplo
 test_upload_page_sends_the_name_in_a_header (test_web.WebFixesTest.test_upload_page_sends_the_name_in_a_header) ... ok
 
 ----------------------------------------------------------------------
-Ran 217 tests in 5.278s
+Ran 246 tests in 5.244s
 
 OK

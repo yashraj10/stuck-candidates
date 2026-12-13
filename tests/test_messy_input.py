@@ -5,6 +5,7 @@ accounted for, and the office manager is told (issue code present, message on th
 """
 from __future__ import annotations
 
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -84,7 +85,8 @@ class SamePersonTwoJobsTest(PipelineTestCase):
         run = self.run_fixture("two_jobs.csv")
         self.assertIn("Also applying for: Electrician (Interview Requested)", run.drafts["email-dana-wu.eml"])
         self.assertIn("Also applying for: Plumber (Offer Sent)", run.drafts["email-mike-torres.eml"])
-        self.assertEqual(run.summary.count("Electrician (Interview Requested)"), 1)  # Dana's list on the page
+        page = re.sub(r'<textarea class="gmtext".*?</textarea>', "", run.summary, flags=re.S)  # the emails' text
+        self.assertEqual(page.count("Electrician (Interview Requested)"), 1)  # Dana's list on the page
 
 
 class ColumnOrderTest(PipelineTestCase):

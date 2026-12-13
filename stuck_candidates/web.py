@@ -152,7 +152,8 @@ def _check(environ: dict, start_response: Callable) -> list[bytes]:
 
     def render(limit: Optional[int]) -> str:
         page = render_summary(result, reader_issues, rows, config, name, links, list_limit=limit)
-        notices = ('<p>Each "Open draft" saves that email draft, for you to open in your mail program and send.</p>'
+        notices = ('<p>Each "Download draft" saves that email draft, for you to open in your mail program and send. '
+                   '"Write in Gmail" copies the email text and opens a new Gmail message for you to paste it into.</p>'
                    if links else "")
         if drafts_left_out:
             notices += ("<p><b>This file is too large for the web version to include email drafts; run the tool on "

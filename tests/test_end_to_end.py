@@ -53,7 +53,7 @@ class SampleRunTest(unittest.TestCase):
                            ("No status date, so the wait cannot be worked out", 3)):
             self.assertIn(f'<summary>{heading}<span class="n">{n}</span></summary>', summary)
         self.assertIn('<h1>Stuck candidates<span class="c">23</span></h1>', summary)
-        self.assertIn('<a class="btn cta" href="email-dana-wu.eml">Open draft</a>', summary)
+        self.assertIn('<a class="btn cta" href="email-dana-wu.eml">Download draft</a>', summary)
 
         self.assertIn(f"Files written to {out}", result.stdout)
         self.assertIn(f"Summary page: {out / 'summary.html'}", result.stdout)
