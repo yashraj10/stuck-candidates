@@ -3,7 +3,9 @@ test_empty_file_writes_summary_and_no_drafts (test_end_to_end.SampleRunTest.test
 test_folder_that_cannot_be_written_is_one_plain_sentence (test_end_to_end.SampleRunTest.test_folder_that_cannot_be_written_is_one_plain_sentence) ... ok
 test_internal_outcome_names_never_shown (test_end_to_end.SampleRunTest.test_internal_outcome_names_never_shown) ... ok
 test_no_file_and_no_serve_is_one_plain_sentence (test_end_to_end.SampleRunTest.test_no_file_and_no_serve_is_one_plain_sentence) ... ok
+test_sample_still_reports_18_data_problems (test_end_to_end.SampleRunTest.test_sample_still_reports_18_data_problems) ... ok
 test_sample_writes_summary_and_two_drafts (test_end_to_end.SampleRunTest.test_sample_writes_summary_and_two_drafts) ... ok
+test_text_that_looks_like_code_is_flagged_and_the_candidate_still_listed (test_end_to_end.SampleRunTest.test_text_that_looks_like_code_is_flagged_and_the_candidate_still_listed) ... ok
 test_same_seed_same_file (test_large_file.LargeFileTest.test_same_seed_same_file) ... ok
 test_ten_thousand_rows_accounted_for_in_time (test_large_file.LargeFileTest.test_ten_thousand_rows_accounted_for_in_time) ... ok
 test_reordered_columns_give_the_same_drafts (test_messy_input.ColumnOrderTest.test_reordered_columns_give_the_same_drafts) ... ok
@@ -23,6 +25,7 @@ test_unknown_column_reported_and_ignored (test_messy_input.UnknownColumnTest.tes
 test_also_applying_and_score_only_when_present (test_output.GmailTests.test_also_applying_and_score_only_when_present) ... ok
 test_candidate_named_script_stays_text_in_the_hidden_box (test_output.GmailTests.test_candidate_named_script_stays_text_in_the_hidden_box) ... ok
 test_drafts_parse_back_with_headers_and_every_candidate (test_output.GmailTests.test_drafts_parse_back_with_headers_and_every_candidate) ... ok
+test_each_manager_has_a_box_with_the_paste_instruction_and_open_gmail (test_output.GmailTests.test_each_manager_has_a_box_with_the_paste_instruction_and_open_gmail) ... ok
 test_email_groups_by_job_and_keeps_order (test_output.GmailTests.test_email_groups_by_job_and_keeps_order) ... ok
 test_empty_file_says_so_and_writes_no_drafts (test_output.GmailTests.test_empty_file_says_so_and_writes_no_drafts) ... ok
 test_escaping_and_header_injection (test_output.GmailTests.test_escaping_and_header_injection) ... ok
@@ -31,7 +34,7 @@ test_hidden_stays_hidden_without_script (test_output.GmailTests.test_hidden_stay
 test_hidden_text_is_the_plain_body_of_the_draft (test_output.GmailTests.test_hidden_text_is_the_plain_body_of_the_draft) ... ok
 test_invalid_address_in_config_does_not_crash (test_output.GmailTests.test_invalid_address_in_config_does_not_crash) ... ok
 test_job_groups_ordered_by_longest_wait_undated_last (test_output.GmailTests.test_job_groups_ordered_by_longest_wait_undated_last) ... ok
-test_link_has_the_address_subject_and_paste_hint_only (test_output.GmailTests.test_link_has_the_address_subject_and_paste_hint_only) ... ok
+test_link_has_the_address_and_subject_only (test_output.GmailTests.test_link_has_the_address_and_subject_only) ... ok
 test_manager_without_address_gets_draft_without_to_and_summary_warns (test_output.GmailTests.test_manager_without_address_gets_draft_without_to_and_summary_warns) ... ok
 test_missing_days_and_single_day (test_output.GmailTests.test_missing_days_and_single_day) ... ok
 test_no_address_on_file_leaves_out_to_and_keeps_the_warning (test_output.GmailTests.test_no_address_on_file_leaves_out_to_and_keeps_the_warning) ... ok
@@ -40,7 +43,7 @@ test_non_ascii_manager_gets_ascii_slug (test_output.GmailTests.test_non_ascii_ma
 test_non_ascii_name_round_trips (test_output.GmailTests.test_non_ascii_name_round_trips) ... ok
 test_one_orange_button_per_manager_and_gmail_is_quiet (test_output.GmailTests.test_one_orange_button_per_manager_and_gmail_is_quiet) ... ok
 test_row_without_disposition_is_counted_and_flagged (test_output.GmailTests.test_row_without_disposition_is_counted_and_flagged) ... ok
-test_script_copies_then_tells_her_or_shows_the_text (test_output.GmailTests.test_script_copies_then_tells_her_or_shows_the_text) ... ok
+test_script_copies_in_the_click_and_shows_one_box_at_a_time (test_output.GmailTests.test_script_copies_in_the_click_and_shows_one_box_at_a_time) ... ok
 test_script_in_source_name_and_issue_is_escaped (test_output.GmailTests.test_script_in_source_name_and_issue_is_escaped) ... ok
 test_slug_collision_gives_two_files (test_output.GmailTests.test_slug_collision_gives_two_files) ... ok
 test_special_characters_in_address_and_subject_are_percent_encoded (test_output.GmailTests.test_special_characters_in_address_and_subject_are_percent_encoded) ... ok
@@ -97,6 +100,7 @@ test_totals_add_up_to_row_count (test_output.ScreensTests.test_totals_add_up_to_
 test_two_managers_and_unassigned_give_two_drafts_and_summary (test_output.ScreensTests.test_two_managers_and_unassigned_give_two_drafts_and_summary) ... ok
 test_without_script_every_screen_shows_in_order_and_the_menu_jumps_to_it (test_output.ScreensTests.test_without_script_every_screen_shows_in_order_and_the_menu_jumps_to_it) ... ok
 test_also_applying_and_score_only_when_present (test_output.SummaryPageTests.test_also_applying_and_score_only_when_present) ... ok
+test_check_another_file_is_in_the_menu_of_the_web_page_only (test_output.SummaryPageTests.test_check_another_file_is_in_the_menu_of_the_web_page_only) ... ok
 test_data_problems_say_spreadsheet_row (test_output.SummaryPageTests.test_data_problems_say_spreadsheet_row) ... ok
 test_drafts_line_links_each_draft_and_counts_applications (test_output.SummaryPageTests.test_drafts_line_links_each_draft_and_counts_applications) ... ok
 test_drafts_parse_back_with_headers_and_every_candidate (test_output.SummaryPageTests.test_drafts_parse_back_with_headers_and_every_candidate) ... ok
@@ -179,6 +183,11 @@ test_duplicates_kept_and_last_line_read (test_reader.SampleExportTest.test_dupli
 test_issue_lines (test_reader.SampleExportTest.test_issue_lines) ... ok
 test_row_and_issue_counts (test_reader.SampleExportTest.test_row_and_issue_counts) ... ok
 test_slash_date_is_month_first (test_reader.SampleExportTest.test_slash_date_is_month_first) ... ok
+test_at_most_60_characters_are_quoted (test_reader.SuspectTextTest.test_at_most_60_characters_are_quoted) ... ok
+test_code_and_formulas_are_flagged (test_reader.SuspectTextTest.test_code_and_formulas_are_flagged) ... ok
+test_job_title_and_hiring_manager_are_checked_too (test_reader.SuspectTextTest.test_job_title_and_hiring_manager_are_checked_too) ... ok
+test_ordinary_names_are_not_flagged (test_reader.SuspectTextTest.test_ordinary_names_are_not_flagged) ... ok
+test_sample_has_none (test_reader.SuspectTextTest.test_sample_has_none) ... ok
 test_blank_surplus_values_are_not_a_problem (test_reader.TrailingCommaTest.test_blank_surplus_values_are_not_a_problem) ... ok
 test_blank_row_counts_and_reread_span_carries_on (test_reader.UnclosedQuoteTest.test_blank_row_counts_and_reread_span_carries_on) ... ok
 test_cli_has_heading_for_unclosed_quote (test_reader.UnclosedQuoteTest.test_cli_has_heading_for_unclosed_quote) ... ok
@@ -268,6 +277,7 @@ test_count_gives_the_pages_numbers_and_nothing_else (test_web.RulesOnTheWebTest.
 test_count_has_the_security_headers_and_the_checks_limits_and_paths (test_web.RulesOnTheWebTest.test_count_has_the_security_headers_and_the_checks_limits_and_paths) ... ok
 test_new_candidate_at_two_days_makes_25_stuck (test_web.RulesOnTheWebTest.test_new_candidate_at_two_days_makes_25_stuck) ... ok
 test_no_rules_means_the_settings_rules (test_web.RulesOnTheWebTest.test_no_rules_means_the_settings_rules) ... ok
+test_results_page_menu_and_button_both_go_back_to_the_upload_page (test_web.RulesOnTheWebTest.test_results_page_menu_and_button_both_go_back_to_the_upload_page) ... ok
 test_rules_over_8000_bytes_get_400 (test_web.RulesOnTheWebTest.test_rules_over_8000_bytes_get_400) ... ok
 test_rules_sent_match_a_settings_file_with_the_same_rules (test_web.RulesOnTheWebTest.test_rules_sent_match_a_settings_file_with_the_same_rules) ... ok
 test_the_results_rules_screen_can_apply (test_web.RulesOnTheWebTest.test_the_results_rules_screen_can_apply) ... ok
@@ -302,6 +312,6 @@ test_upload_page_checks_the_size_before_sending (test_web.WebFixesTest.test_uplo
 test_upload_page_sends_the_name_in_a_header (test_web.WebFixesTest.test_upload_page_sends_the_name_in_a_header) ... ok
 
 ----------------------------------------------------------------------
-Ran 300 tests in 5.946s
+Ran 310 tests in 6.510s
 
 OK

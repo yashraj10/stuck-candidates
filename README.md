@@ -118,14 +118,14 @@ python3 stuck.py --serve
 
 Your browser opens the upload page at http://127.0.0.1:8000/. Drop your CSV file on it (or choose it), pick the date to check as of, and press "Check the file". "Try the sample file" checks the sample export as of 30 November 2026.
 
-The results are the same summary page as above, with the same two buttons for each hiring manager: "Download draft" saves the email draft for you to open and send, and "Write in Gmail" copies the email text and opens a new Gmail message for you to paste it into. "Check another file" takes you back. The page runs on your computer only; press Ctrl+C in the Terminal to stop it. If port 8000 is busy, add `--port 8001`.
+The results are the same summary page as above, with the same two buttons for each hiring manager: "Download draft" saves the email draft for you to open and send, and "Write in Gmail" copies the email text and shows how to paste it into a new Gmail message. "Check another file", at the top of the page and at the bottom of the left menu, takes you back. The page runs on your computer only; press Ctrl+C in the Terminal to stop it. If port 8000 is busy, add `--port 8001`.
 
 - Files up to 4 MB only. For a bigger file, use the command above (`python3 stuck.py your-export.csv`), which has no size limit.
 - Nothing is stored. The file is checked in memory and forgotten when the page is sent back.
 - For a big file, the page leaves out the email drafts first (each manager says "Draft not included" instead of the two buttons; run the tool on your computer to get them). If the page is still too big, each group on the Data problems and Everyone else screens shows its first 200 rows and says how many more there are. Only if it is still too big does the list show just the longest-stuck candidates that fit, saying how many were left out. The numbers always count everyone, and the tool on your computer always shows everything.
 - A file over 4 MB is refused by the page before it is sent.
 
-**Hosted copy:** _to be filled in: the link to the hosted demo on Vercel goes here once it is deployed._ It is open to anyone with the link, so use made-up data only.
+**Hosted copy:** https://stuck-candidates-seven.vercel.app/ works the same way with nothing to install. It is open to anyone with the link, so use made-up data only.
 
 ## What you get
 
@@ -155,12 +155,12 @@ Plumber
   Also applying for: Electrician (Interview Scheduled), HVAC Technician (Interview Requested)
 ```
 
-**One summary page for you** (`summary.html`). A menu on the left (a bar across the top on a phone) has four screens, each with its count: **Stuck candidates**, **Data problems**, **Everyone else** and, under Settings, **Rules**. The browser's back button goes back to the screen before. At the bottom of the menu: "Nothing has been sent."
+**One summary page for you** (`summary.html`). A menu on the left (a bar across the top on a phone) has four screens, each with its count: **Stuck candidates**, **Data problems**, **Everyone else** and, under Settings, **Rules**. The browser's back button goes back to the screen before. At the bottom of the menu: "Nothing has been sent." In the browser version, "Check another file" sits just above it and takes you back to the upload page.
 
 **Stuck candidates.** At the top: how many candidates are stuck, the longest wait, how many have waited twice the usual limit, and how many have no hiring manager. Click a number to show only those candidates. Next comes "Drafts to send", with two buttons for each hiring manager:
 
 - **Download draft** opens the email draft file in your mail program (Outlook, Apple Mail and others), ready to check and send.
-- **Write in Gmail** is for Gmail in your browser. It copies the email text, then opens a new Gmail message in a new tab with the manager's address and the subject filled in. Paste the text into the message (Ctrl+V, or Cmd+V on a Mac), check it and send. If copying is blocked, the page shows the text in a box below the button instead: select it, copy it and paste it in. The Gmail link carries only the address and subject, never the candidates' details. If a manager has no address on file, fill in the "To" line yourself.
+- **Write in Gmail** is for Gmail in your browser. It copies the email text and opens a small box beside the button: "Dana Wu's list is copied. In Gmail, click in the message and press Cmd+V (Ctrl+V on Windows)." Press **Open Gmail** in the box for a new Gmail message in a new tab, with the manager's address and the subject filled in and the message empty. Click in the message, paste, check it and send. If copying is blocked, the box shows the text already selected instead: copy it (Cmd+C, or Ctrl+C on Windows), then press Open Gmail and paste it in. Press Escape or × to close the box. The Gmail link carries only the address and subject, never the candidates' details. If a manager has no address on file, the box says so: type it in the "To" line yourself.
 
 Below that is one list of every stuck candidate, the longest wait first, including those with no hiring manager ("Assign a hiring manager first"). Each row shows the stage, why they are stuck, the days waiting with a label ("Very late", "Late", "Due" or "No date"), the assessment score (a dash when there is none) and the next step. The arrow at the end of a row opens the details: email, assessment score, status date, spreadsheet row and any other jobs. You can search, filter by hiring manager, stage or assessment score (80 and above, 60 to 79, below 60, or no score), sort (including "Highest score first") and tick candidates as done. Ticks are kept in your browser only.
 
@@ -248,6 +248,7 @@ Capital letters and extra spaces do not matter. "interview requested" and "Inter
 | An empty file | Finishes normally and writes no drafts. | Summary page says the file had no candidates |
 | A very large file | 10,000 rows take under a second. | Nothing to see |
 | A stray quotation mark | Reads on so nobody is lost, and names the row to check. | Summary page: "Rows with an unmatched quotation mark" |
+| A name, job title or hiring manager that looks like code or a formula, such as `<b>Ann</b>` or `=HYPERLINK(...)` | Keeps the row exactly as it is and shows the text as plain text, never running it. Asks you to check it in Discovered. | Summary page: "Names or titles that look like code or a formula" |
 
 The promise: every row is on a list, left out for a stated reason, or reported as a problem.
 
@@ -330,7 +331,7 @@ When the tool cannot run, it prints one message and writes nothing.
 - **A row with a stray quotation mark and a line break inside a value can make one extra row.** That row is reported, so you can check it.
 - **"Interview Scheduled" is flagged after a week.** The export has no interview date, so the tool cannot tell whether the interview has happened yet.
 - **The tool does not send email.** You send each draft yourself.
-- **"Write in Gmail" pastes plain text.** Gmail cannot be handed the message itself, so you paste the email text in. It is the same text as the draft, without the draft's table layout. It needs the page's script, so it does not appear when scripts are turned off.
+- **"Write in Gmail" pastes plain text.** Gmail cannot be handed the message itself, so you paste the email text in after Gmail opens. It is the same text as the draft, without the draft's table layout. It needs the page's script, so it does not appear when scripts are turned off.
 - **The tool does not remember last week's run.** Each run looks only at the file you give it, so there is no week-over-week comparison.
 - **"Done" ticks on the summary page are kept in your browser only.** Another computer or browser will not see them, and clearing the browser's data removes them.
 - **Rules changed on the page are kept per browser, not per company.** Another computer or browser uses the original rules until you give it the settings file. Clearing the browser's data removes them.

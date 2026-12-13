@@ -2,7 +2,7 @@ Read tests/fixtures/kitchen_sink.csv
   Rows in the file:     30
   Candidate rows read:  28
   Rows skipped:         2
-  Data problems found:  15
+  Data problems found:  16
 
 Columns the tool does not know (ignored) (1)
   Column 'Recruiter Notes' is not one the tool knows, so it was ignored.
@@ -33,6 +33,9 @@ Candidates whose status date could not be read (1)
 
 Candidates whose assessment score is not a whole number (1)
   Row 22
+
+Names or titles that look like code or a formula (kept; check them) (1)
+  Row 19
 
 Rows that appear twice (counted once) (1)
   Row 14

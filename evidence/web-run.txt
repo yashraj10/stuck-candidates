@@ -8,6 +8,9 @@ runs the check.
 Updated after three follow-up fixes: stage reasons no longer state a length of time ("Offer sent, no answer
 recorded"), days must be 1 to 365 in a settings file and in X-Rules, and a page over its size limit cuts each Data
 problems and Everyone else group to 200 rows before it trims the stuck list.
+Updated again after four more changes: "Write in Gmail" copies the text and shows how to paste it before Gmail
+opens (the Gmail link has no body), names and titles that look like code or a formula are flagged, and the web
+results page has "Check another file" in its left menu.
 
 $ python3 -m unittest tests.test_web -v
   test_local_server_serves_the_page_and_logs_nothing (tests.test_web.RealServerTest.test_local_server_serves_the_page_and_logs_nothing) ... ok
@@ -17,6 +20,7 @@ $ python3 -m unittest tests.test_web -v
   test_count_has_the_security_headers_and_the_checks_limits_and_paths (tests.test_web.RulesOnTheWebTest.test_count_has_the_security_headers_and_the_checks_limits_and_paths) ... ok
   test_new_candidate_at_two_days_makes_25_stuck (tests.test_web.RulesOnTheWebTest.test_new_candidate_at_two_days_makes_25_stuck) ... ok
   test_no_rules_means_the_settings_rules (tests.test_web.RulesOnTheWebTest.test_no_rules_means_the_settings_rules) ... ok
+  test_results_page_menu_and_button_both_go_back_to_the_upload_page (tests.test_web.RulesOnTheWebTest.test_results_page_menu_and_button_both_go_back_to_the_upload_page) ... ok
   test_rules_over_8000_bytes_get_400 (tests.test_web.RulesOnTheWebTest.test_rules_over_8000_bytes_get_400) ... ok
   test_rules_sent_match_a_settings_file_with_the_same_rules (tests.test_web.RulesOnTheWebTest.test_rules_sent_match_a_settings_file_with_the_same_rules) ... ok
   test_the_results_rules_screen_can_apply (tests.test_web.RulesOnTheWebTest.test_the_results_rules_screen_can_apply) ... ok
@@ -51,17 +55,17 @@ $ python3 -m unittest tests.test_web -v
   test_upload_page_sends_the_name_in_a_header (tests.test_web.WebFixesTest.test_upload_page_sends_the_name_in_a_header) ... ok
   
   ----------------------------------------------------------------------
-  Ran 37 tests in 1.914s
+  Ran 38 tests
   
   OK
 
 Calls to the WSGI app directly (no network):
 $ POST /check?as_of=2026-11-30  (header X-File-Name: sample_export.csv; body: data/sample_export.csv, 4,083 bytes)
   status: 200 OK
-  size: 114,929 bytes
+  size: 116,927 bytes
   headers:
     Content-Type: text/html; charset=utf-8
-    Content-Length: 114929
+    Content-Length: 116927
     Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; form-action 'self'; base-uri 'none'
     X-Content-Type-Options: nosniff
     Referrer-Policy: no-referrer
@@ -70,15 +74,19 @@ $ POST /check?as_of=2026-11-30  (header X-File-Name: sample_export.csv; body: da
   stuck count in the header: 23
   list rows: 23
   "Download draft" links: ['email-dana-wu.eml', 'email-mike-torres.eml']
-  "Write in Gmail" links (address and subject only):
+  "Write in Gmail" buttons: 2, each with its paste box; the "Open Gmail" links in the boxes (address and subject
+  only, no body, so the message opens empty):
     https://mail.google.com/mail/?view=cm&fs=1&to=dana.wu%40example.com&su=Stuck%20candidates%3A%2013%20need%20your%20attention%20%28as%20of%2030%20Nov%202026%29
     https://mail.google.com/mail/?view=cm&fs=1&to=mike.torres%40example.com&su=Stuck%20candidates%3A%205%20applications%20from%204%20candidates%20need%20your%20attention%20%28as%20of%2030%20Nov%202026%29
+  box messages: "Dana Wu's list is copied. In Gmail, click in the message and press Cmd+V (Ctrl+V on Windows)."
+                "Mike Torres's list is copied. In Gmail, click in the message and press Cmd+V (Ctrl+V on Windows)."
   hidden email-text boxes: 2
+  left menu: "Check another file" (href="/") above "Nothing has been sent."; the button at the top is kept
 
 $ POST /check?as_of=2026-11-30&applied=1  (same file; header X-Rules: the default rules with "New candidate"
   stuck after 2 days, as the Rules screen sends them, JSON percent-encoded, 1,790 bytes)
   status: 200 OK
-  size: 119,208 bytes
+  size: 121,206 bytes
   stuck count in the header: 25 (23 with the default rules), list rows: 25
   notice: Rules applied. The stuck list, the drafts and everyone else have been worked out again with the rules
   on the Rules screen.
@@ -99,15 +107,15 @@ $ POST /check with X-Rules over 8,000 bytes (a next step 8,000 characters long)
 $ POST /api/index/check?as_of=2026-11-30  (header X-File-Name: big-10000.csv; body: the 10,000-row test file
   made by tools/make_big_export.py --rows 10000 --seed 1, 856,706 bytes)
   status: 200 OK
-  size: 3,999,747 bytes (limit 4,000,000)
+  size: 3,999,616 bytes (limit 4,000,000)
   stuck count in the header: 7257
-  list rows shown: 2772
-  "Draft not included": 8 hiring managers; data: links: 0; "Write in Gmail" links: 0; email-text boxes: 0
+  list rows shown: 2771
+  "Draft not included": 8 hiring managers; data: links: 0; "Write in Gmail" buttons: 0; paste boxes: 0
   notice: This file is too large for the web version to include email drafts; run the tool on your computer to get them.
   notice: This file is too big to show every row on one web page. Each group on the Data problems and Everyone else
   screens shows its first 200; the command-line tool shows all of them.
-  notice: This file has too many stuck candidates for one web page. The list shows the 2772 longest stuck of 7257, and leaves out 4485. Every number counts all 7257. To see the whole list, run the tool on your computer.
-  (2,772 rows fit: the problem and Everyone else groups are cut to 200 rows each before the list is trimmed.
+  notice: This file has too many stuck candidates for one web page. The list shows the 2771 longest stuck of 7257, and leaves out 4486. Every number counts all 7257. To see the whole list, run the tool on your computer.
+  (2,771 rows fit, one fewer than before the paste box was added: the problem and Everyone else groups are cut to 200 rows each before the list is trimmed.
   Before that fix, 2,304.)
 
 $ POST /check?as_of=2026-11-30  (header X-File-Name: many-problems.csv; body: the sample's 46 data rows repeated
@@ -139,10 +147,30 @@ Routing, whichever path the host passes on (same app, sample file for every POST
   GET    /nope              404 Not Found            Page not found
   POST   /nope              404 Not Found            Page not found
 
-Content-Security-Policy: unchanged, and nothing was added to it. "Write in Gmail" is an ordinary link with
+Content-Security-Policy: unchanged, and nothing was added to it. "Open Gmail" is an ordinary link with
 target="_blank" (opening a page by link is not something this policy controls), the copy happens inside the
 page, and no request goes to Gmail from the page itself. The browser console showed no policy errors during
 the checks below.
+
+By hand for the four follow-up changes (browser pane, 2026-12-12):
+  - Written summary.html of the sample, served from a local folder, 1400 px wide. A real click on Dana Wu's
+    "Write in Gmail": the box opened beside the button reading "Dana Wu's list is copied. In Gmail, click in
+    the message and press Cmd+V (Ctrl+V on Windows).", with "Open Gmail" (focused) and a close button. The
+    button's aria-expanded became true; the box is role="dialog", named by that message.
+  - A real click on Mike Torres's "Write in Gmail": the copy event carried exactly the text in his hidden box
+    (1,300 characters); Dana Wu's box closed, so only his was open.
+  - Escape: his box closed and the focus went back to his "Write in Gmail" button (aria-expanded false).
+  - With both ways of copying made to fail, a click on Dana Wu's button: the box read "Copying did not work.
+    The text below is selected: press Cmd+C (Ctrl+C on Windows) to copy it, then open Gmail, click in the
+    message and paste it.", the text box showed below it, focused, with all its text selected, and "Open
+    Gmail" was still there.
+  - A real click on "Open Gmail" (the test stopped the new tab, so Gmail itself was not visited): the link was
+    https://mail.google.com/mail/?view=cm&fs=1&to=dana.wu%40example.com&su=Stuck%20candidates%3A%2013%20need%20your%20attention%20%28as%20of%2030%20Nov%202026%29
+    with target _blank and rel "noopener noreferrer": address and subject only, no body.
+  - The close button (x) closed the box and returned the focus to the button.
+  - Web, "Try the sample file": "Check another file" is at the bottom of the left menu, above "Nothing has been
+    sent.", and the button at the top is still there. Clicking the menu item opened the upload page.
+  - No console errors.
 
 By hand for prompt 11 (browser pane, 2026-12-12; python3 stuck.py --serve, and the written summary.html of the
 sample served from a local folder):
@@ -175,7 +203,8 @@ sample served from a local folder):
     each field labelled; Everyone else shows its tabs and one card per row.
   - No console errors on any screen, web or written.
 
-By hand with python3 stuck.py --serve and the written page (browser pane, 2026-12-12), before prompt 11:
+By hand with python3 stuck.py --serve and the written page (browser pane, 2026-12-12), before prompt 11
+(the Gmail checks here describe the earlier version, which opened Gmail straight away; see above for now):
   The command printed:
     The upload page is at http://127.0.0.1:8000/
     It runs on this computer only. Press Ctrl+C to stop it.
