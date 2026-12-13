@@ -5,9 +5,9 @@ X-Unsent: 1
 X-Stuck-Candidates: draft
 MIME-Version: 1.0
 Content-Type: multipart/alternative;
- boundary="===============8467542223574097097=="
+ boundary="===============4622631138540227319=="
 
---===============8467542223574097097==
+--===============4622631138540227319==
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 
@@ -33,7 +33,7 @@ rview Requested)
 HVAC Technician
 ---------------
 - Hana Lee <hana.lee@example.com>
-  Why: Assessment not completed after more than a week
+  Why: Assessment sent, not yet completed
   Waiting: 18 days
   Next step: Check the assessment was sent and remind the candidate
 - Rosa Lopez <rosa.lopez@example.com>
@@ -51,7 +51,7 @@ quested)
 
 Please update their status in Discovered once you have acted. Thank you.
 
---===============8467542223574097097==
+--===============4622631138540227319==
 Content-Type: text/html; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 MIME-Version: 1.0
@@ -89,17 +89,17 @@ uested)</td></tr></table>
 <h3>HVAC Technician</h3>
 <table><tr><th>Candidate</th><th>Email</th><th>Why</th><th>Waiting</th><th>Ne=
 xt step</th><th>Score</th><th>Also applying for</th></tr><tr><td>Hana Lee</td=
-><td>hana.lee@example.com</td><td>Assessment not completed after more than a =
-week</td><td>18 days</td><td>Check the assessment was sent and remind the can=
-didate</td><td></td><td></td></tr><tr><td>Rosa Lopez</td><td>rosa.lopez@examp=
-le.com</td><td>Finished the assessment but nobody has called</td><td>18 days<=
-/td><td>Call the candidate</td><td></td><td>Plumber (New candidate)</td></tr>=
-<tr><td>Lena Lee</td><td>lena.lee@example.com</td><td>Invited to interview bu=
-t has not booked (status date missing)</td><td>date missing</td><td>Chase the=
- interview booking</td><td>64</td><td>Electrician (Interview Scheduled), Plum=
-ber (Interview Requested)</td></tr></table>
+><td>hana.lee@example.com</td><td>Assessment sent, not yet completed</td><td>=
+18 days</td><td>Check the assessment was sent and remind the candidate</td><t=
+d></td><td></td></tr><tr><td>Rosa Lopez</td><td>rosa.lopez@example.com</td><t=
+d>Finished the assessment but nobody has called</td><td>18 days</td><td>Call =
+the candidate</td><td></td><td>Plumber (New candidate)</td></tr><tr><td>Lena =
+Lee</td><td>lena.lee@example.com</td><td>Invited to interview but has not boo=
+ked (status date missing)</td><td>date missing</td><td>Chase the interview bo=
+oking</td><td>64</td><td>Electrician (Interview Scheduled), Plumber (Intervie=
+w Requested)</td></tr></table>
 <p>Please update their status in Discovered once you have acted. Thank you.</=
 p>
 </body></html>
 
---===============8467542223574097097==--
+--===============4622631138540227319==--

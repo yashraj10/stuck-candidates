@@ -238,11 +238,13 @@ test_blank_email_matches_the_one_emailed_candidate_of_that_name (test_rules.Iden
 test_email_case_and_spaces_are_one_candidate (test_rules.IdentityTest.test_email_case_and_spaces_are_one_candidate) ... ok
 test_named_case_is_stuck_without_a_date (test_rules.MissingDateTest.test_named_case_is_stuck_without_a_date) ... ok
 test_grouping_and_sorting (test_rules.OrderTest.test_grouping_and_sorting) ... ok
+test_no_default_reason_states_a_duration (test_rules.ReasonWordingTest.test_no_default_reason_states_a_duration) ... ok
 test_a_finished_stage_switched_back_gets_a_plain_reason (test_rules.RulesOverlayTest.test_a_finished_stage_switched_back_gets_a_plain_reason) ... ok
 test_a_new_stage_is_added (test_rules.RulesOverlayTest.test_a_new_stage_is_added) ... ok
 test_a_stage_switched_to_finished (test_rules.RulesOverlayTest.test_a_stage_switched_to_finished) ... ok
 test_bad_values_get_the_settings_files_messages (test_rules.RulesOverlayTest.test_bad_values_get_the_settings_files_messages) ... ok
 test_changed_days_keep_the_name_reason_and_the_rest (test_rules.RulesOverlayTest.test_changed_days_keep_the_name_reason_and_the_rest) ... ok
+test_days_must_be_1_to_365_from_the_rules_screen (test_rules.RulesOverlayTest.test_days_must_be_1_to_365_from_the_rules_screen) ... ok
 test_the_general_limit_changed (test_rules.RulesOverlayTest.test_the_general_limit_changed) ... ok
 test_the_settings_own_rules_change_nothing (test_rules.RulesOverlayTest.test_the_settings_own_rules_change_nothing) ... ok
 test_unknown_keys_are_refused (test_rules.RulesOverlayTest.test_unknown_keys_are_refused) ... ok
@@ -253,12 +255,14 @@ test_counts (test_rules.SampleTest.test_counts) ... ok
 test_dana_first_and_last (test_rules.SampleTest.test_dana_first_and_last) ... ok
 test_lena_lee_on_three_jobs (test_rules.SampleTest.test_lena_lee_on_three_jobs) ... ok
 test_bad_stages_are_plain_config_errors (test_rules.StageConfigTest.test_bad_stages_are_plain_config_errors) ... ok
+test_days_must_be_1_to_365_in_the_settings_file (test_rules.StageConfigTest.test_days_must_be_1_to_365_in_the_settings_file) ... ok
 test_email_settings_shape (test_rules.StageConfigTest.test_email_settings_shape) ... ok
 test_good_config_loads (test_rules.StageConfigTest.test_good_config_loads) ... ok
 test_boundaries (test_rules.ThresholdTest.test_boundaries) ... ok
 test_reason_and_action_come_from_config (test_rules.ThresholdTest.test_reason_and_action_come_from_config) ... ok
 test_default_rule_and_one_issue_per_status (test_rules.UnknownStatusTest.test_default_rule_and_one_issue_per_status) ... ok
 test_local_server_serves_the_page_and_logs_nothing (test_web.RealServerTest.test_local_server_serves_the_page_and_logs_nothing) ... ok
+test_a_stage_changed_to_two_days_keeps_a_true_reason (test_web.RulesOnTheWebTest.test_a_stage_changed_to_two_days_keeps_a_true_reason) ... ok
 test_bad_rules_get_400_with_the_checkers_message (test_web.RulesOnTheWebTest.test_bad_rules_get_400_with_the_checkers_message) ... ok
 test_count_gives_the_pages_numbers_and_nothing_else (test_web.RulesOnTheWebTest.test_count_gives_the_pages_numbers_and_nothing_else) ... ok
 test_count_has_the_security_headers_and_the_checks_limits_and_paths (test_web.RulesOnTheWebTest.test_count_has_the_security_headers_and_the_checks_limits_and_paths) ... ok
@@ -268,6 +272,8 @@ test_rules_over_8000_bytes_get_400 (test_web.RulesOnTheWebTest.test_rules_over_8
 test_rules_sent_match_a_settings_file_with_the_same_rules (test_web.RulesOnTheWebTest.test_rules_sent_match_a_settings_file_with_the_same_rules) ... ok
 test_the_results_rules_screen_can_apply (test_web.RulesOnTheWebTest.test_the_results_rules_screen_can_apply) ... ok
 test_upload_page_sends_saved_rules_and_keeps_small_files_for_the_rules_screen (test_web.RulesOnTheWebTest.test_upload_page_sends_saved_rules_and_keeps_small_files_for_the_rules_screen) ... ok
+test_a_file_with_tens_of_thousands_of_problems_keeps_its_stuck_list (test_web.UploadPageTest.test_a_file_with_tens_of_thousands_of_problems_keeps_its_stuck_list)
+Over the size limit: drafts go first, then each Data problems group is cut to its first 200 entries, ... ok
 test_a_page_too_big_keeps_the_longest_stuck_and_says_how_many_are_left_out (test_web.UploadPageTest.test_a_page_too_big_keeps_the_longest_stuck_and_says_how_many_are_left_out) ... ok
 test_an_error_inside_the_check_gives_500_without_details (test_web.UploadPageTest.test_an_error_inside_the_check_gives_500_without_details) ... ok
 test_bad_date_gets_400 (test_web.UploadPageTest.test_bad_date_gets_400) ... ok
@@ -280,6 +286,7 @@ test_get_shows_the_upload_page (test_web.UploadPageTest.test_get_shows_the_uploa
 test_no_date_gets_400 (test_web.UploadPageTest.test_no_date_gets_400) ... ok
 test_sample_post_gives_the_summary_page (test_web.UploadPageTest.test_sample_post_gives_the_summary_page) ... ok
 test_script_in_the_file_name_is_escaped (test_web.UploadPageTest.test_script_in_the_file_name_is_escaped) ... ok
+test_the_written_page_keeps_every_problem (test_web.UploadPageTest.test_the_written_page_keeps_every_problem) ... ok
 test_unknown_path_404_and_wrong_method_405 (test_web.UploadPageTest.test_unknown_path_404_and_wrong_method_405) ... ok
 test_api_index_exposes_the_app_and_every_path_goes_to_it (test_web.VercelEntryPointTest.test_api_index_exposes_the_app_and_every_path_goes_to_it) ... ok
 test_api_prefixes_are_stripped_before_routing (test_web.WebFixesTest.test_api_prefixes_are_stripped_before_routing) ... ok
@@ -295,6 +302,6 @@ test_upload_page_checks_the_size_before_sending (test_web.WebFixesTest.test_uplo
 test_upload_page_sends_the_name_in_a_header (test_web.WebFixesTest.test_upload_page_sends_the_name_in_a_header) ... ok
 
 ----------------------------------------------------------------------
-Ran 294 tests in 5.008s
+Ran 300 tests in 5.946s
 
 OK

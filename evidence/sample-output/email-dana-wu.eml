@@ -4,9 +4,9 @@ X-Unsent: 1
 X-Stuck-Candidates: draft
 MIME-Version: 1.0
 Content-Type: multipart/alternative;
- boundary="===============7108395052286356811=="
+ boundary="===============4610571881109061946=="
 
---===============7108395052286356811==
+--===============4610571881109061946==
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 
@@ -18,21 +18,21 @@ Hello Dana Wu,
 Office Assistant
 ----------------
 - Kai Lopez <kai.lopez@example.com>
-  Why: Interview scheduled more than a week ago, no update since
+  Why: Interview scheduled, no update since
   Waiting: 20 days
   Next step: Confirm the interview happened and update the status
 - Nia Brown <nia.brown@example.com>
-  Why: Assessment not completed after more than a week
+  Why: Assessment sent, not yet completed
   Waiting: 18 days
   Next step: Check the assessment was sent and remind the candidate
   Assessment score: 72
 - Sam Santos <sam.santos@example.com>
-  Why: Interview scheduled more than a week ago, no update since
+  Why: Interview scheduled, no update since
   Waiting: 16 days
   Next step: Confirm the interview happened and update the status
   Assessment score: 91
 - Carla Garcia <carla.garcia@example.com>
-  Why: Offer sent more than a week ago, no answer recorded
+  Why: Offer sent, no answer recorded
   Waiting: 12 days
   Next step: Follow up on the offer
   Assessment score: 72
@@ -42,7 +42,7 @@ Office Assistant
   Next step: Call the candidate
   Assessment score: 72
 - Tara Lee <tara.lee@example.com>
-  Why: Assessment not completed after more than a week
+  Why: Assessment sent, not yet completed
   Waiting: 11 days
   Next step: Check the assessment was sent and remind the candidate
 - Ivan Santos <ivan.santos@example.com>
@@ -55,22 +55,22 @@ Office Assistant
 Customer Service Rep
 --------------------
 - Ana Kim <ana.kim@example.com>
-  Why: Assessment not completed after more than a week
+  Why: Assessment sent, not yet completed
   Waiting: 19 days
   Next step: Check the assessment was sent and remind the candidate
   Assessment score: 72
 - Pia Patel <pia.patel@example.com>
-  Why: Offer sent more than a week ago, no answer recorded
+  Why: Offer sent, no answer recorded
   Waiting: 19 days
   Next step: Follow up on the offer
   Assessment score: 85
 - Dev Garcia <dev.garcia@example.com>
-  Why: Offer sent more than a week ago, no answer recorded
+  Why: Offer sent, no answer recorded
   Waiting: 15 days
   Next step: Follow up on the offer
   Assessment score: 85
 - Ana Patel <ana.patel@example.com>
-  Why: Interview scheduled more than a week ago, no update since
+  Why: Interview scheduled, no update since
   Waiting: 9 days
   Next step: Confirm the interview happened and update the status
   Assessment score: 85
@@ -88,7 +88,7 @@ Customer Service Rep
 
 Please update their status in Discovered once you have acted. Thank you.
 
---===============7108395052286356811==
+--===============4610571881109061946==
 Content-Type: text/html; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 MIME-Version: 1.0
@@ -117,46 +117,44 @@ ov 2026. The longest wait is first.</p>
 <h3>Office Assistant</h3>
 <table><tr><th>Candidate</th><th>Email</th><th>Why</th><th>Waiting</th><th>Ne=
 xt step</th><th>Score</th><th>Also applying for</th></tr><tr><td>Kai Lopez</t=
-d><td>kai.lopez@example.com</td><td>Interview scheduled more than a week ago,=
- no update since</td><td>20 days</td><td>Confirm the interview happened and u=
-pdate the status</td><td></td><td></td></tr><tr><td>Nia Brown</td><td>nia.bro=
-wn@example.com</td><td>Assessment not completed after more than a week</td><t=
-d>18 days</td><td>Check the assessment was sent and remind the candidate</td>=
-<td>72</td><td></td></tr><tr><td>Sam Santos</td><td>sam.santos@example.com</t=
-d><td>Interview scheduled more than a week ago, no update since</td><td>16 da=
-ys</td><td>Confirm the interview happened and update the status</td><td>91</t=
-d><td></td></tr><tr><td>Carla Garcia</td><td>carla.garcia@example.com</td><td=
->Offer sent more than a week ago, no answer recorded</td><td>12 days</td><td>=
-Follow up on the offer</td><td>72</td><td></td></tr><tr><td>Omar Patel</td><t=
-d>omar.patel@example.com</td><td>Finished the assessment but nobody has calle=
-d</td><td>11 days</td><td>Call the candidate</td><td>72</td><td></td></tr><tr=
-><td>Tara Lee</td><td>tara.lee@example.com</td><td>Assessment not completed a=
-fter more than a week</td><td>11 days</td><td>Check the assessment was sent a=
-nd remind the candidate</td><td></td><td></td></tr><tr><td>Ivan Santos</td><t=
-d>ivan.santos@example.com</td><td>Finished the assessment but nobody has call=
-ed</td><td>4 days</td><td>Call the candidate</td><td>64</td><td>Plumber (Inte=
-rview Scheduled)</td></tr></table>
+d><td>kai.lopez@example.com</td><td>Interview scheduled, no update since</td>=
+<td>20 days</td><td>Confirm the interview happened and update the status</td>=
+<td></td><td></td></tr><tr><td>Nia Brown</td><td>nia.brown@example.com</td><t=
+d>Assessment sent, not yet completed</td><td>18 days</td><td>Check the assess=
+ment was sent and remind the candidate</td><td>72</td><td></td></tr><tr><td>S=
+am Santos</td><td>sam.santos@example.com</td><td>Interview scheduled, no upda=
+te since</td><td>16 days</td><td>Confirm the interview happened and update th=
+e status</td><td>91</td><td></td></tr><tr><td>Carla Garcia</td><td>carla.garc=
+ia@example.com</td><td>Offer sent, no answer recorded</td><td>12 days</td><td=
+>Follow up on the offer</td><td>72</td><td></td></tr><tr><td>Omar Patel</td><=
+td>omar.patel@example.com</td><td>Finished the assessment but nobody has call=
+ed</td><td>11 days</td><td>Call the candidate</td><td>72</td><td></td></tr><t=
+r><td>Tara Lee</td><td>tara.lee@example.com</td><td>Assessment sent, not yet =
+completed</td><td>11 days</td><td>Check the assessment was sent and remind th=
+e candidate</td><td></td><td></td></tr><tr><td>Ivan Santos</td><td>ivan.santo=
+s@example.com</td><td>Finished the assessment but nobody has called</td><td>4=
+ days</td><td>Call the candidate</td><td>64</td><td>Plumber (Interview Schedu=
+led)</td></tr></table>
 <h3>Customer Service Rep</h3>
 <table><tr><th>Candidate</th><th>Email</th><th>Why</th><th>Waiting</th><th>Ne=
 xt step</th><th>Score</th><th>Also applying for</th></tr><tr><td>Ana Kim</td>=
-<td>ana.kim@example.com</td><td>Assessment not completed after more than a we=
-ek</td><td>19 days</td><td>Check the assessment was sent and remind the candi=
-date</td><td>72</td><td></td></tr><tr><td>Pia Patel</td><td>pia.patel@example=
-.com</td><td>Offer sent more than a week ago, no answer recorded</td><td>19 d=
-ays</td><td>Follow up on the offer</td><td>85</td><td></td></tr><tr><td>Dev G=
-arcia</td><td>dev.garcia@example.com</td><td>Offer sent more than a week ago,=
- no answer recorded</td><td>15 days</td><td>Follow up on the offer</td><td>85=
-</td><td></td></tr><tr><td>Ana Patel</td><td>ana.patel@example.com</td><td>In=
-terview scheduled more than a week ago, no update since</td><td>9 days</td><t=
-d>Confirm the interview happened and update the status</td><td>85</td><td></t=
-d></tr><tr><td>Lena Smith</td><td>lena.smith@example.com</td><td>Finished the=
- assessment but nobody has called</td><td>3 days</td><td>Call the candidate</=
-td><td>72</td><td></td></tr><tr><td>Pia Lee</td><td>pia.lee@example.com</td><=
-td>Invited to interview but has not booked (status date missing)</td><td>date=
- missing</td><td>Chase the interview booking</td><td>91</td><td>Electrician (=
-Assessment Completed)</td></tr></table>
+<td>ana.kim@example.com</td><td>Assessment sent, not yet completed</td><td>19=
+ days</td><td>Check the assessment was sent and remind the candidate</td><td>=
+72</td><td></td></tr><tr><td>Pia Patel</td><td>pia.patel@example.com</td><td>=
+Offer sent, no answer recorded</td><td>19 days</td><td>Follow up on the offer=
+</td><td>85</td><td></td></tr><tr><td>Dev Garcia</td><td>dev.garcia@example.c=
+om</td><td>Offer sent, no answer recorded</td><td>15 days</td><td>Follow up o=
+n the offer</td><td>85</td><td></td></tr><tr><td>Ana Patel</td><td>ana.patel@=
+example.com</td><td>Interview scheduled, no update since</td><td>9 days</td><=
+td>Confirm the interview happened and update the status</td><td>85</td><td></=
+td></tr><tr><td>Lena Smith</td><td>lena.smith@example.com</td><td>Finished th=
+e assessment but nobody has called</td><td>3 days</td><td>Call the candidate<=
+/td><td>72</td><td></td></tr><tr><td>Pia Lee</td><td>pia.lee@example.com</td>=
+<td>Invited to interview but has not booked (status date missing)</td><td>dat=
+e missing</td><td>Chase the interview booking</td><td>91</td><td>Electrician =
+(Assessment Completed)</td></tr></table>
 <p>Please update their status in Discovered once you have acted. Thank you.</=
 p>
 </body></html>
 
---===============7108395052286356811==--
+--===============4610571881109061946==--

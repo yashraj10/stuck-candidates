@@ -60,27 +60,27 @@ What happened to each row
   Skipped (empty, no name or email, or a repeat of the headings): 2
 
 Dana Wu (11 stuck)
-  Ivy Tran | Office Assistant | In 'On Hold' for more than a week | 29 days | Review and move forward or close out
-  Tia Wu | Office Assistant | New candidate, not reviewed for more than a week | 28 days | Review the application and send the assessment
-  Kai Lopez | Office Assistant | Interview scheduled more than a week ago, no update since | 20 days | Confirm the interview happened and update the status
+  Ivy Tran | Office Assistant | Still in 'On Hold' | 29 days | Review and move forward or close out
+  Tia Wu | Office Assistant | New candidate, not yet reviewed | 28 days | Review the application and send the assessment
+  Kai Lopez | Office Assistant | Interview scheduled, no update since | 20 days | Confirm the interview happened and update the status
   Vi Noel | no job title | Invited to interview but has not booked | 20 days | Chase the interview booking
-  Ana Kim | Customer Service Rep | Assessment not completed after more than a week | 18 days | Check the assessment was sent and remind the candidate
-  Zed <b>Bold</b>, Jr | Customer Service Rep | Offer sent more than a week ago, no answer recorded | 16 days | Follow up on the offer
-  Rae Bell | Office Assistant | Offer sent more than a week ago, no answer recorded | 14 days | Follow up on the offer
+  Ana Kim | Customer Service Rep | Assessment sent, not yet completed | 18 days | Check the assessment was sent and remind the candidate
+  Zed <b>Bold</b>, Jr | Customer Service Rep | Offer sent, no answer recorded | 16 days | Follow up on the offer
+  Rae Bell | Office Assistant | Offer sent, no answer recorded | 14 days | Follow up on the offer
   Omar Patel | Office Assistant | Finished the assessment but nobody has called | 12 days | Call the candidate
   Hana Lee | Office Assistant | Invited to interview but has not booked | 9 days | Chase the interview booking | also applying for HVAC Technician (Assessment Completed)
   Uma Sen | Customer Service Rep | Invited to interview but has not booked | 7 days | Chase the interview booking
   Fay Ho | Customer Service Rep | Invited to interview but has not booked (status date missing) | date missing | Chase the interview booking
 
 Mike Torres (5 stuck)
-  Max Nye | HVAC Technician | New candidate, not reviewed for more than a week | 27 days | Review the application and send the assessment
+  Max Nye | HVAC Technician | New candidate, not yet reviewed | 27 days | Review the application and send the assessment
   Hana Lee | HVAC Technician | Finished the assessment but nobody has called | 25 days | Call the candidate | also applying for Office Assistant (Interview Requested)
-  Quinn Fox | HVAC Technician | Interview scheduled more than a week ago, no update since | 22 days | Confirm the interview happened and update the status
+  Quinn Fox | HVAC Technician | Interview scheduled, no update since | 22 days | Confirm the interview happened and update the status
   Ned Orr | Plumber | Invited to interview but has not booked | 21 days | Chase the interview booking
   Pia Lee | Plumber | Invited to interview but has not booked | 10 days | Chase the interview booking
 
 No hiring manager (2 stuck)
-  Eve Lin | Electrician | New candidate, not reviewed for more than a week | 15 days | Review the application and send the assessment
+  Eve Lin | Electrician | New candidate, not yet reviewed | 15 days | Review the application and send the assessment
   Ola Diaz | Electrician | Finished the assessment but nobody has called | 11 days | Call the candidate
 
 Files written to out/kitchen-sink
