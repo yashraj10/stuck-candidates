@@ -346,6 +346,8 @@ When the tool cannot run, it prints one message and writes nothing.
 - **"Done" ticks on the summary page are kept in your browser only.** Another computer or browser will not see them, and clearing the browser's data removes them.
 - **Rules changed on the page are kept per browser, not per company.** Another computer or browser uses the original rules until you give it the settings file. Clearing the browser's data removes them.
 - **The count of how many would be stuck needs a file under 1.5 MB** in the web version. For a bigger file the page saves your rules, and they are used the next time you upload it.
+- **Very large files are slow and use a lot of memory.** 100,000 rows take about 7 seconds and about 820 MB of memory, and the summary page is about 164 MB, because it holds each manager's email text and table for "Write in Gmail". 10,000 rows take under a second.
+- **On a phone, the Rules screen does not show the explanations for "Finished stage" and "List even with no date".** The table becomes one card per stage with no heading row, so the two "i" icons by those headings are not there. Use a wider screen to read them.
 - **The web version is open to anyone who has the link, and is for made-up data only.** It has no sign-in. Files are checked in memory and not stored, but do not upload real candidate data to the hosted copy. Use the tool on your own computer for real exports.
 
 ## For developers
