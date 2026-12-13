@@ -155,14 +155,50 @@ Plumber
   Also applying for: Electrician (Interview Scheduled), HVAC Technician (Interview Requested)
 ```
 
-**One summary page for you** (`summary.html`). At the top: how many candidates are stuck, the longest wait, how many have waited twice the usual limit, and how many have no hiring manager. Click a number to show only those candidates. Next comes "Drafts to send", with two buttons for each hiring manager:
+**One summary page for you** (`summary.html`). A menu on the left (a bar across the top on a phone) has four screens, each with its count: **Stuck candidates**, **Data problems**, **Everyone else** and, under Settings, **Rules**. The browser's back button goes back to the screen before. At the bottom of the menu: "Nothing has been sent."
+
+**Stuck candidates.** At the top: how many candidates are stuck, the longest wait, how many have waited twice the usual limit, and how many have no hiring manager. Click a number to show only those candidates. Next comes "Drafts to send", with two buttons for each hiring manager:
 
 - **Download draft** opens the email draft file in your mail program (Outlook, Apple Mail and others), ready to check and send.
 - **Write in Gmail** is for Gmail in your browser. It copies the email text, then opens a new Gmail message in a new tab with the manager's address and the subject filled in. Paste the text into the message (Ctrl+V, or Cmd+V on a Mac), check it and send. If copying is blocked, the page shows the text in a box below the button instead: select it, copy it and paste it in. The Gmail link carries only the address and subject, never the candidates' details. If a manager has no address on file, fill in the "To" line yourself.
 
-Below that is one list of every stuck candidate, the longest wait first, including those with no hiring manager ("Assign a hiring manager first"). Each row shows the stage, why they are stuck, the days waiting with a label ("Very late", "Late", "Due" or "No date") and the next step. The arrow at the end of a row opens the details: email, assessment score, status date, spreadsheet row and any other jobs. You can search, filter by hiring manager or stage, sort, and tick candidates as done. Ticks are kept in your browser only.
+Below that is one list of every stuck candidate, the longest wait first, including those with no hiring manager ("Assign a hiring manager first"). Each row shows the stage, why they are stuck, the days waiting with a label ("Very late", "Late", "Due" or "No date"), the assessment score (a dash when there is none) and the next step. The arrow at the end of a row opens the details: email, assessment score, status date, spreadsheet row and any other jobs. You can search, filter by hiring manager, stage or assessment score (80 and above, 60 to 79, below 60, or no score), sort (including "Highest score first") and tick candidates as done. Ticks are kept in your browser only.
 
-The page ends with every problem found in the spreadsheet, everyone who is not stuck (on track, finished, copies and so on) with the reason, and the rules used.
+**Data problems.** Every problem found in the spreadsheet, grouped under a heading with a count. Nothing is cut short.
+
+**Everyone else.** Every row that is not on the stuck list, one tab per group: On track, Finished, No status date, Older row replaced, Exact copy, No status and Future date (only the groups this file has). Each tab says in one sentence why those rows are not listed, then shows the spreadsheet row, candidate, role, stage, time in that stage and hiring manager.
+
+**Rules.** The rules in use, which you can change: see "Changing the rules on the page" below.
+
+Without JavaScript the four screens show one after another, and the menu links jump to each.
+
+## Changing the rules on the page
+
+The Rules screen shows each stage with four things you can change:
+
+- **Stuck after:** whole days, 1 to 365.
+- **Finished stage:** switch on for a stage nobody needs chasing in, such as Rejected.
+- **List even with no date:** switch on to list a candidate at this stage as stuck even when the status date is missing.
+- **Next step:** the step suggested to the hiring manager.
+
+"Any other stage" sets the days for a status the settings do not list. A message appears beside anything that cannot be used (a blank, zero, a decimal or more than 365 days), and the rules cannot be applied until it is fixed. "Undo changes" goes back to the rules in use; "Back to the original rules" goes back to the settings' own.
+
+**In the web version** (`python3 stuck.py --serve`):
+
+- While you change the rules, the page says how many candidates would be stuck, and how many more or fewer than now. Nothing changes until you press **Apply rules**, which checks the same file again with the new rules and shows the results.
+- Rules you apply are kept in this browser and used for every file you check from it. The upload page says when this browser has its own rules, with a link to use the original rules instead.
+- To see the count and apply, the page keeps your file in the browser tab until you close it (it is only ever sent back to the same page). A file over 1.5 MB is not kept: your changed rules are then saved and used the next time you upload a file.
+- The tool, not the page, decides who is stuck: the page sends your rules with the file and shows the answer.
+
+**On the summary page the command writes** (`summary.html`), the page is a file on your computer and will not change. Change the rules, press **Download settings file** to save `stuck-settings.json`, and run the tool again with it:
+
+```bash
+python3 stuck.py your-export.csv --config stuck-settings.json
+```
+
+**To use your rules on another computer or browser,** download the settings file and use it with `--config` (or `python3 stuck.py --serve --config stuck-settings.json` for the web version). The settings file is the only way to share rules: what the page keeps stays in that one browser.
+
+The reason shown for each stage (such as "not reviewed for more than a week") comes from the settings and does not change with the days. If you change the days a lot, change the reason in the settings file too (see "Changing the settings").
 
 ## Why email drafts and a summary page
 
@@ -173,7 +209,7 @@ The page ends with every problem found in the spreadsheet, everyone who is not s
 
 ## What counts as stuck
 
-A candidate is stuck when they have stayed at one status for too long. These rules come from the settings file, `config/default.json`.
+A candidate is stuck when they have stayed at one status for too long. These rules come from the settings file, `config/default.json`, and can be changed on the summary page's Rules screen (see "Changing the rules on the page").
 
 | Status | Stuck after | If the status date is missing | Suggested next step |
 |---|---|---|---|
@@ -270,6 +306,8 @@ The first line above is already in the file; add only the second. Every line in 
 python3 stuck.py path/to/export.csv --config config/acme.json
 ```
 
+The web version takes it too: `python3 stuck.py --serve --config config/acme.json`.
+
 ## If something goes wrong
 
 When the tool cannot run, it prints one message and writes nothing.
@@ -295,6 +333,8 @@ When the tool cannot run, it prints one message and writes nothing.
 - **"Write in Gmail" pastes plain text.** Gmail cannot be handed the message itself, so you paste the email text in. It is the same text as the draft, without the draft's table layout. It needs the page's script, so it does not appear when scripts are turned off.
 - **The tool does not remember last week's run.** Each run looks only at the file you give it, so there is no week-over-week comparison.
 - **"Done" ticks on the summary page are kept in your browser only.** Another computer or browser will not see them, and clearing the browser's data removes them.
+- **Rules changed on the page are kept per browser, not per company.** Another computer or browser uses the original rules until you give it the settings file. Clearing the browser's data removes them.
+- **The count of how many would be stuck needs a file under 1.5 MB** in the web version. For a bigger file the page saves your rules, and they are used the next time you upload it.
 - **The web version is open to anyone who has the link, and is for made-up data only.** It has no sign-in. Files are checked in memory and not stored, but do not upload real candidate data to the hosted copy. Use the tool on your own computer for real exports.
 
 ## For developers
@@ -319,7 +359,7 @@ Folders:
 Two design rules:
 
 1. **Nothing is dropped silently.** Every row is on a list, left out for a stated reason, or reported.
-2. **Rules live in the settings file**, not in the code.
+2. **Rules live in the settings file**, not in the code. Rules changed on the Rules screen are sent to the server as JSON in an `X-Rules` header (percent-encoded, at most 8,000 bytes), laid over the settings and checked by the same checks as a settings file; a mistake gets a 400 with the checker's message. `POST /count` takes the same file, date and header as `/check` and returns only `{"stuck": N, "on_track": N, "finished": N}`. The page's script never works out who is stuck.
 
 ## Definition of done and questions for the customer
 

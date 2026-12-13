@@ -1,12 +1,22 @@
 Web version evidence, 2026-12-12, Python 3.12.4, macOS
-Regenerated after "Write in Gmail" was added (a follow-up to prompt 10): each hiring manager now has "Download draft" (the draft file, as
-before, renamed from "Open draft") and "Write in Gmail" (copies the email text, then opens a new Gmail message with
-the address and subject filled in). Earlier fixes still shown: drafts left out before the list is trimmed, file
-name in the X-File-Name header, size check in the browser, /api prefixes ignored, and a POST to /, /api or
-/api/index runs the check.
+Regenerated for prompt 11: the results page has four screens (Stuck candidates, Data problems, Everyone else,
+Rules), and the Rules screen can be changed. Rules are sent with the file in an X-Rules header and checked by the
+settings-file checks; POST /count returns only three numbers for the live preview. Earlier behaviour still shown:
+"Download draft" and "Write in Gmail", drafts left out before the list is trimmed, the file name in the
+X-File-Name header, the size check in the browser, /api prefixes ignored, and a POST to /, /api or /api/index
+runs the check.
 
 $ python3 -m unittest tests.test_web -v
   test_local_server_serves_the_page_and_logs_nothing (tests.test_web.RealServerTest.test_local_server_serves_the_page_and_logs_nothing) ... ok
+  test_bad_rules_get_400_with_the_checkers_message (tests.test_web.RulesOnTheWebTest.test_bad_rules_get_400_with_the_checkers_message) ... ok
+  test_count_gives_the_pages_numbers_and_nothing_else (tests.test_web.RulesOnTheWebTest.test_count_gives_the_pages_numbers_and_nothing_else) ... ok
+  test_count_has_the_security_headers_and_the_checks_limits_and_paths (tests.test_web.RulesOnTheWebTest.test_count_has_the_security_headers_and_the_checks_limits_and_paths) ... ok
+  test_new_candidate_at_two_days_makes_25_stuck (tests.test_web.RulesOnTheWebTest.test_new_candidate_at_two_days_makes_25_stuck) ... ok
+  test_no_rules_means_the_settings_rules (tests.test_web.RulesOnTheWebTest.test_no_rules_means_the_settings_rules) ... ok
+  test_rules_over_8000_bytes_get_400 (tests.test_web.RulesOnTheWebTest.test_rules_over_8000_bytes_get_400) ... ok
+  test_rules_sent_match_a_settings_file_with_the_same_rules (tests.test_web.RulesOnTheWebTest.test_rules_sent_match_a_settings_file_with_the_same_rules) ... ok
+  test_the_results_rules_screen_can_apply (tests.test_web.RulesOnTheWebTest.test_the_results_rules_screen_can_apply) ... ok
+  test_upload_page_sends_saved_rules_and_keeps_small_files_for_the_rules_screen (tests.test_web.RulesOnTheWebTest.test_upload_page_sends_saved_rules_and_keeps_small_files_for_the_rules_screen) ... ok
   test_a_page_too_big_keeps_the_longest_stuck_and_says_how_many_are_left_out (tests.test_web.UploadPageTest.test_a_page_too_big_keeps_the_longest_stuck_and_says_how_many_are_left_out) ... ok
   test_an_error_inside_the_check_gives_500_without_details (tests.test_web.UploadPageTest.test_an_error_inside_the_check_gives_500_without_details) ... ok
   test_bad_date_gets_400 (tests.test_web.UploadPageTest.test_bad_date_gets_400) ... ok
@@ -16,6 +26,7 @@ $ python3 -m unittest tests.test_web -v
   test_file_over_4_mb_gets_413 (tests.test_web.UploadPageTest.test_file_over_4_mb_gets_413) ... ok
   test_file_with_no_status_column_gets_400_with_the_tools_message (tests.test_web.UploadPageTest.test_file_with_no_status_column_gets_400_with_the_tools_message) ... ok
   test_get_shows_the_upload_page (tests.test_web.UploadPageTest.test_get_shows_the_upload_page) ... ok
+  test_no_date_gets_400 (tests.test_web.UploadPageTest.test_no_date_gets_400) ... ok
   test_sample_post_gives_the_summary_page (tests.test_web.UploadPageTest.test_sample_post_gives_the_summary_page) ... ok
   test_script_in_the_file_name_is_escaped (tests.test_web.UploadPageTest.test_script_in_the_file_name_is_escaped) ... ok
   test_unknown_path_404_and_wrong_method_405 (tests.test_web.UploadPageTest.test_unknown_path_404_and_wrong_method_405) ... ok
@@ -31,19 +42,19 @@ $ python3 -m unittest tests.test_web -v
   test_ten_thousand_rows_leave_out_drafts_and_still_show_stuck_candidates (tests.test_web.WebFixesTest.test_ten_thousand_rows_leave_out_drafts_and_still_show_stuck_candidates) ... ok
   test_upload_page_checks_the_size_before_sending (tests.test_web.WebFixesTest.test_upload_page_checks_the_size_before_sending) ... ok
   test_upload_page_sends_the_name_in_a_header (tests.test_web.WebFixesTest.test_upload_page_sends_the_name_in_a_header) ... ok
-
+  
   ----------------------------------------------------------------------
-  Ran 24 tests in 1.419s
-
+  Ran 34 tests in 1.639s
+  
   OK
 
 Calls to the WSGI app directly (no network):
 $ POST /check?as_of=2026-11-30  (header X-File-Name: sample_export.csv; body: data/sample_export.csv, 4,083 bytes)
   status: 200 OK
-  size: 88,171 bytes
+  size: 116,327 bytes
   headers:
     Content-Type: text/html; charset=utf-8
-    Content-Length: 88171
+    Content-Length: 116327
     Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; form-action 'self'; base-uri 'none'
     X-Content-Type-Options: nosniff
     Referrer-Policy: no-referrer
@@ -57,16 +68,39 @@ $ POST /check?as_of=2026-11-30  (header X-File-Name: sample_export.csv; body: da
     https://mail.google.com/mail/?view=cm&fs=1&to=mike.torres%40example.com&su=Stuck%20candidates%3A%205%20applications%20from%204%20candidates%20need%20your%20attention%20%28as%20of%2030%20Nov%202026%29
   hidden email-text boxes: 2
 
+$ POST /check?as_of=2026-11-30&applied=1  (same file; header X-Rules: the default rules with "New candidate"
+  stuck after 2 days, as the Rules screen sends them, JSON percent-encoded, 1,790 bytes)
+  status: 200 OK
+  size: 120,804 bytes
+  stuck count in the header: 25 (23 with the default rules), list rows: 25
+  notice: Rules applied. The stuck list, the drafts and everyone else have been worked out again with the rules
+  on the Rules screen.
+
+$ POST /count?as_of=2026-11-30  (same file and X-Rules header)
+  status: 200 OK
+  body: {"stuck": 25, "on_track": 12, "finished": 4}
+  headers: Content-Type: application/json, Content-Length: 44, and the same five security headers as above
+$ POST /count?as_of=2026-11-30  (same file, no X-Rules)
+  body: {"stuck": 23, "on_track": 14, "finished": 4}
+$ POST /count with X-Rules "default_min_days": 0
+  status: 400, "These rules cannot be used": The Rules screen needs 'default_min_days' to be a whole number of
+  days, 1 or more.
+$ POST /check with X-Rules over 8,000 bytes (a next step 8,000 characters long)
+  status: 400, "These rules cannot be used": The changed rules are too long to use. Shorten the next steps on the
+  Rules screen, or go back to the original rules.
+
 $ POST /api/index/check?as_of=2026-11-30  (header X-File-Name: big-10000.csv; body: the 10,000-row test file
   made by tools/make_big_export.py --rows 10000 --seed 1, 856,706 bytes)
   status: 200 OK
-  size: 3,643,577 bytes (limit 4,000,000)
+  size: 3,651,232 bytes (limit 4,000,000)
   stuck count in the header: 7257
-  list rows shown: 2472
+  list rows shown: 2304
   "Draft not included": 8 hiring managers; data: links: 0; "Write in Gmail" links: 0; email-text boxes: 0
   notice: This file is too large for the web version to include email drafts; run the tool on your computer to get them.
-  notice: This file has too many stuck candidates for one web page. The list shows the 2472 longest stuck of 7257, and leaves out 4785. Every number counts all 7257. To see the whole list, run the tool on your computer.
-  (2,472 rows now fit, one fewer than before: each page carries the slightly longer script.)
+  notice: This file has too many stuck candidates for one web page. The list shows the 2304 longest stuck of 7257, and leaves out 4953. Every number counts all 7257. To see the whole list, run the tool on your computer.
+  (2,304 rows fit, 168 fewer than before prompt 11: Everyone else now shows each row's stage, time in stage and
+  hiring manager, and the Rules screen is a form.)
+  /count on the same file: {"stuck": 7257, "on_track": 804, "finished": 1381}
 
 Routing, whichever path the host passes on (same app, sample file for every POST):
   GET    /                  200 OK                   upload page
@@ -78,6 +112,10 @@ Routing, whichever path the host passes on (same app, sample file for every POST
   POST   /check             200 OK                   results, 23 stuck listed, 2 drafts, 2 Gmail links
   POST   /api/check         200 OK                   results, 23 stuck listed, 2 drafts, 2 Gmail links
   POST   /api/index/check   200 OK                   results, 23 stuck listed, 2 drafts, 2 Gmail links
+  POST   /count             200 OK                   {"stuck": 23, "on_track": 14, "finished": 4}
+  POST   /api/count         200 OK                   the same
+  POST   /api/index/count   200 OK                   the same
+  GET    /count             405 Method Not Allowed   Not allowed, Allow: POST
   PUT    /api/index         405 Method Not Allowed   Not allowed, Allow: GET, POST
   GET    /check             405 Method Not Allowed   Not allowed, Allow: POST
   GET    /nope              404 Not Found            Page not found
@@ -88,7 +126,36 @@ target="_blank" (opening a page by link is not something this policy controls), 
 page, and no request goes to Gmail from the page itself. The browser console showed no policy errors during
 the checks below.
 
-By hand with python3 stuck.py --serve and the written page (browser pane, 2026-12-12):
+By hand for prompt 11 (browser pane, 2026-12-12; python3 stuck.py --serve, and the written summary.html of the
+sample served from a local folder):
+  - Web, "Try the sample file", Rules screen: "New candidate" changed to 2 days. The message read "Counting...",
+    then "With these rules, 25 candidates are stuck: 2 more than the 23 on the list now. Nothing changes until
+    you apply." Apply rules was enabled.
+  - Apply rules: the page came back on the Stuck candidates screen with "Stuck candidates 25", the definition
+    "A candidate is stuck after 2 or more days at New candidate, ...", Dana Wu 14, and "Rules applied." The
+    Rules screen then said "These are the rules in use." with Apply disabled. The rules were in localStorage.
+  - Back to the upload page: "This browser has its own rules, saved from the Rules screen. They will be used for
+    this check." "Try the sample file" again: 25 stuck, with no Apply needed.
+  - "Use the original rules" on the upload page: the notice went away and the saved rules were removed.
+  - A 1,700,932-byte file (the sample's rows repeated): checked as normal, but not kept in the tab. On its Rules
+    screen, Apply rules was replaced by "Your rules are saved in this browser and will be used the next time you
+    upload a file."; changing a day saved the rules and showed "Saved in this browser.", with no count.
+    That file's page also had so many data problems that no stuck row fitted: the notice now says the list is
+    left out, instead of "shows the 0 longest stuck".
+  - Written page, Rules screen: a note says the page is a file and will not change until the tool is run again,
+    with the command to run; no Apply button. Entering 0 days showed "Enter whole days, 1 to 365" beside the
+    box, "Fix the entries marked in red first." and disabled Download settings file; 2 days showed "Changed.
+    Download the settings file and run the tool with it to use these rules."; Undo changes put back 8.
+  - Written page, Download settings file after setting "New candidate" to 2 days and switching "Offer Sent" to
+    finished: the browser made stuck-settings.json (2,236 bytes): the whole settings file with those two
+    changes. The tool ran with it (--config) on the sample as of 2026-11-30: Dana Wu 11, Mike Torres 6, no
+    hiring manager 5.
+  - Back button: Data problems, then Everyone else, then Back showed Data problems again, with the menu marking it.
+  - Phone width (375 px): the menu is a bar across the top; the Rules table becomes one card per stage with
+    each field labelled; Everyone else shows its tabs and one card per row.
+  - No console errors on any screen, web or written.
+
+By hand with python3 stuck.py --serve and the written page (browser pane, 2026-12-12), before prompt 11:
   The command printed:
     The upload page is at http://127.0.0.1:8000/
     It runs on this computer only. Press Ctrl+C to stop it.
