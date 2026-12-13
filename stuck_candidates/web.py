@@ -21,7 +21,8 @@ from .reader import ExportError, read_export_bytes
 from .rules import find_stuck
 
 MAX_UPLOAD_BYTES = 4_000_000  # Vercel refuses request bodies over 4.5 MB, so stay under that
-MAX_PAGE_BYTES = 4_000_000    # a bigger results page is shortened to the longest-stuck rows that fit
+MAX_PAGE_BYTES = 4_000_000    # a bigger results page is shortened: see _fit
+MAX_GROUP_ROWS = 200          # rows each Data problems or Everyone else group keeps when a page is too big
 MAX_INLINE_DRAFT_BYTES = 1_000_000  # drafts bigger than this in all are left out of the page, before the list is cut
 MAX_RULES_BYTES = 8_000       # the X-Rules header, percent-encoded; the default rules take about 1,500
 MAX_KEPT_FILE_BYTES = 1_500_000  # the upload page keeps a file this size or smaller in the tab, for the Rules screen
@@ -223,9 +224,9 @@ def _check(environ: dict, start_response: Callable, config_path: Optional[str]) 
         links = {}
     total = sum(len(items) for items in result.by_manager.values())
 
-    def render(limit: Optional[int]) -> str:
+    def render(limit: Optional[int], groups: Optional[int] = None) -> str:
         page = render_summary(result, reader_issues, rows, config, name, links, list_limit=limit, defaults=defaults,
-                              web=True)
+                              web=True, group_limit=groups)
         notices = ("<p><b>Rules applied.</b> The stuck list, the drafts and everyone else have been worked out again "
                    "with the rules on the Rules screen.</p>" if applied else "")
         notices += ('<p>Each "Download draft" saves that email draft, for you to open in your mail program and send. '
@@ -234,6 +235,10 @@ def _check(environ: dict, start_response: Callable, config_path: Optional[str]) 
         if drafts_left_out:
             notices += ("<p><b>This file is too large for the web version to include email drafts; run the tool on "
                         "your computer to get them.</b></p>")
+        if groups is not None:
+            notices += (f"<p><b>This file is too big to show every row on one web page.</b> Each group on the Data "
+                        f"problems and Everyone else screens shows its first {groups}; the command-line tool shows "
+                        "all of them.</p>")
         if limit == 0:  # so many other rows (data problems, everyone else) that no stuck row fits
             notices += (f"<p><b>This file is too big for the stuck list to fit on one web page.</b> The list is left "
                         f"out; every number still counts all {total}. To see the list, run the tool on your "
@@ -248,20 +253,25 @@ def _check(environ: dict, start_response: Callable, config_path: Optional[str]) 
     return _respond(start_response, 200, _fit(render, total))
 
 
-def _fit(render: Callable[[Optional[int]], str], total: int) -> str:
-    """The whole page, or, when it is too big, the page with as many of the longest-stuck rows as fit."""
+def _fit(render: Callable[..., str], total: int) -> str:
+    """The whole page; when it is too big, each Data problems and Everyone else group cut to its first
+    MAX_GROUP_ROWS; when it is still too big, the page with as many of the longest-stuck rows as fit.
+    (The drafts are left out before this, in _check.)"""
     page = render(None)
     if _size(page) <= MAX_PAGE_BYTES:
         return page
-    empty = _size(render(0))
+    page = render(None, MAX_GROUP_ROWS)
+    if _size(page) <= MAX_PAGE_BYTES:
+        return page
+    empty = _size(render(0, MAX_GROUP_ROWS))
     per_row = (_size(page) - empty) / total if total else 0
     keep = max(0, int((MAX_PAGE_BYTES - empty) / per_row)) if per_row else 0
     while keep > 0:
-        page = render(keep)
+        page = render(keep, MAX_GROUP_ROWS)
         if _size(page) <= MAX_PAGE_BYTES:
             return page
         keep = int(keep * 0.9)
-    return render(0)  # even an empty list is too big (a huge file of other rows): show what there is
+    return render(0, MAX_GROUP_ROWS)  # even an empty list is too big: show what there is
 
 
 def _size(page: str) -> int:

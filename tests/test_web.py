@@ -191,6 +191,54 @@ class UploadPageTest(unittest.TestCase):
         self.assertIn('<h1>Stuck candidates<span class="c">23</span></h1>', page)  # numbers count the whole file
         self.assertIn('<span class="v">5</span>with no hiring manager', page)
 
+    def test_a_file_with_tens_of_thousands_of_problems_keeps_its_stuck_list(self):
+        """Over the size limit: drafts go first, then each Data problems group is cut to its first 200 entries,
+        and only then the stuck list. Here the cut problems leave room for the whole list."""
+        lines = SAMPLE.read_text(encoding="utf-8-sig").splitlines()
+        body = "\n".join([lines[0], *(lines[1:] * 700)]) + "\n"  # every sample row 700 times: 32,000+ exact copies
+        self.assertLess(len(body.encode()), web.MAX_UPLOAD_BYTES)
+        status, _, page = check(body.encode(), name="many-problems.csv")
+        self.assertEqual(status, 200)
+        self.assertLessEqual(len(page.encode()), web.MAX_PAGE_BYTES)
+        self.assertEqual(len(list_rows(page)), 23)  # the whole stuck list, nothing trimmed
+        self.assertNotIn("too many stuck candidates for one web page", page)
+        self.assertIn("<b>This file is too big to show every row on one web page.</b> Each group on the Data "
+                      "problems and Everyone else screens shows its first 200; the command-line tool shows all of "
+                      "them.", page)
+        # counts stay true to the whole file
+        problems = re.search(r'<h1>Data problems<span class="c">(\d+)</span></h1>', page)
+        nav = re.search(r'href="#problems">Data problems<span class="ct">(\d+)</span>', page)
+        self.assertEqual(problems.group(1), nav.group(1))
+        groups = re.findall(r'<h2 class="gh">([^<]*)<span class="n">(\d+)</span></h2>(.*?)</div>',
+                            page.split('id="problems"')[1].split('<section class="view" id="else"')[0], re.S)
+        cut = [(name, int(n), body) for name, n, body in groups if int(n) > 200]
+        self.assertTrue(cut)
+        for name, n, group in cut:
+            with self.subTest(name):
+                self.assertEqual(group.count('<td class="r">'), 200)
+                self.assertIn(f"<p>{n - 200:,} more not shown here. The command-line tool shows all of them: "
+                              "run python3 stuck.py with this file on your computer.</p>", group)
+        self.assertGreater(sum(int(n) for _, n, _ in groups if n), 10_000)
+        # Everyone else is cut the same way: its tab counts stay whole, each group names at most 200 rows
+        others = page.split('<section class="view" id="else"')[1].split('<section class="view" id="rules"')[0]
+        copies = int(re.search(r'Exact copy<span class="k">(\d+)</span>', others).group(1))
+        self.assertGreater(copies, 10_000)
+        self.assertIn(f"<p>{copies - 200:,} more not shown here.", others)
+        for group in re.findall(r'<div class="grp" data-g="\d+">(.*?)</div>', others, re.S):
+            self.assertLessEqual(group.count('<td class="r">'), 200)
+        self.assertIn('<h1>Stuck candidates<span class="c">23</span></h1>', page)
+
+    def test_the_written_page_keeps_every_problem(self):
+        lines = SAMPLE.read_text(encoding="utf-8-sig").splitlines()
+        rows, issues = read_export_bytes(("\n".join([lines[0], *(lines[1:] * 10)]) + "\n").encode(), load_config(None))
+        result = web.find_stuck(rows, load_config(None), date(2026, 11, 30))
+        page = web.render_summary(result, issues, rows, load_config(None), "f.csv", {})
+        self.assertNotIn("more not shown here", page)
+        n = int(re.search(r'<h1>Data problems<span class="c">(\d+)</span></h1>', page).group(1))
+        problems = page.split('id="problems"')[1].split('<section class="view" id="else"')[0]
+        self.assertGreater(n, 200)
+        self.assertEqual(problems.count('<td class="r">'), n)
+
     def test_bytes_and_path_read_the_same(self):
         config = load_config(None)
         for path in [SAMPLE, *sorted(FIXTURES.glob("*.csv"))]:

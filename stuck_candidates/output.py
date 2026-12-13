@@ -243,7 +243,7 @@ def _by_job(items: list[StuckItem]) -> list[tuple[str, list[StuckItem]]]:
 def render_summary(
     result: Result, reader_issues: list[Issue], rows: list[Row], config: dict, source_name: str,
     draft_links: dict[str, str], list_limit: Optional[int] = None, defaults: Optional[dict] = None,
-    web: bool = False,
+    web: bool = False, group_limit: Optional[int] = None,
 ) -> str:
     """The summary page as text. `draft_links` maps each hiring manager to the href of their draft.
 
@@ -251,6 +251,8 @@ def render_summary(
     keep a page small); every number on the page still counts the whole file. `config` is the settings the
     result was worked out with; `defaults` the settings before any rules from the Rules screen were laid over
     them (the same when None). `web` is True for the web version, where the Rules screen can apply rules.
+    `group_limit` shows only that many entries of each group on the Data problems and Everyone else screens, saying
+    how many more there are (the web version uses it before trimming the list); the counts still count them all.
     """
     issues = [*reader_issues, *result.issues]
     items = _longest_first(result)
@@ -271,8 +273,8 @@ def render_summary(
         stuck = [_nobody_html(rows, source_name, week, config)]
     screens = [
         f'<section class="view" id="stuck">{"".join(stuck)}</section>',
-        _problems_html(issues, result, rows),
-        _others_html(result, rows, counts, skipped, n_others),
+        _problems_html(issues, result, rows, group_limit),
+        _others_html(result, rows, counts, skipped, n_others, group_limit),
         _rules_html(config, config if defaults is None else defaults, web, len(items)),
         f"<footer>Made from {escape(source_name)} by the stuck-candidates tool. "
         "Nothing on this page has been sent to anyone.</footer>",
@@ -520,8 +522,9 @@ def _nobody_html(rows: list[Row], source_name: str, week: str, config: dict) -> 
     )
 
 
-def _problems_html(issues: list[Issue], result: Result, rows: list[Row]) -> str:
-    """Every data problem, grouped, each with its spreadsheet row; then the no-manager roll-up per job."""
+def _problems_html(issues: list[Issue], result: Result, rows: list[Row], limit: Optional[int] = None) -> str:
+    """Every data problem, grouped, each with its spreadsheet row; then the no-manager roll-up per job.
+    With `limit`, each group shows its first `limit` entries and says how many more there are."""
     parts = [
         f'<section class="view" id="problems"><h1>Data problems<span class="c">{len(issues)}</span></h1>'
         '<p class="lede">',
@@ -535,11 +538,15 @@ def _problems_html(issues: list[Issue], result: Result, rows: list[Row]) -> str:
     order = [c for c in ISSUE_HEADINGS if c in groups] + [c for c in groups if c not in ISSUE_HEADINGS]
     for code in order:
         heading = ISSUE_HEADINGS.get(code, code.replace("_", " ").capitalize())
+        total = len(groups[code])
+        if limit is not None:
+            groups[code] = groups[code][:limit]
         body = "".join(
             f'<tr><td class="r">{"Whole file" if i.line is None else f"Row {i.line}"}</td><td>{escape(i.message)}</td></tr>'
             for i in groups[code]
         )
-        parts.append(_group(heading, len(groups[code]), f'<table class="p"><tbody>{body}</tbody></table>'))
+        parts.append(_group(heading, total, f'<table class="p"><tbody>{body}</tbody></table>'
+                                            f'{_more_html(total, len(groups[code]))}'))
     roll_up = _no_manager_html(result, rows)
     if roll_up:
         parts.append(_group("Candidates with no hiring manager, by job", None, roll_up))
@@ -587,8 +594,10 @@ def _ordered(dispositions) -> list[str]:
     return sorted(dispositions, key=lambda d: DISPOSITIONS.index(d) if d in DISPOSITIONS else len(DISPOSITIONS))
 
 
-def _others_html(result: Result, rows: list[Row], counts: dict[str, int], skipped: int, n_others: int) -> str:
-    """Every row in the file counted, then every row that is not stuck named in its group, one tab per group."""
+def _others_html(result: Result, rows: list[Row], counts: dict[str, int], skipped: int, n_others: int,
+                 limit: Optional[int] = None) -> str:
+    """Every row in the file counted, then every row that is not stuck named in its group, one tab per group.
+    With `limit`, each group names its first `limit` rows and says how many more there are."""
     stuck = counts.get("stuck", 0)
     parts = [f'<section class="view" id="else"><h1>Everyone else<span class="c">{n_others}</span></h1>']
     total = len(rows) + skipped
@@ -628,19 +637,29 @@ def _others_html(result: Result, rows: list[Row], counts: dict[str, int], skippe
     head = ("<tr><th>Row</th><th>Candidate</th><th>Role</th><th>Stage</th><th>In that stage</th>"
             "<th>Hiring manager</th></tr>")
     for n, disposition in enumerate(order):
+        shown = groups[disposition] if limit is None else groups[disposition][:limit]
         body = "".join(
             f'<tr><td class="r">Row {row.line}</td>' + "".join(f"<td>{escape(c)}</td>" for c in (
                 row.name or row.email, row.job_title or "No job title", row.status or "No status",
                 _in_stage(row, result.as_of), row.hiring_manager or "None",
             )) + "</tr>"
-            for row in groups[disposition]
+            for row in shown
         )
         reason = ELSE_GROUPS.get(disposition, ("", ""))[1]
         parts.append(_group(names[disposition], len(groups[disposition]),
                             (f'<p class="lede">{escape(reason)}</p>' if reason else "")
-                            + f'<table class="p"><thead>{head}</thead><tbody>{body}</tbody></table>',
+                            + f'<table class="p"><thead>{head}</thead><tbody>{body}</tbody></table>'
+                            + _more_html(len(groups[disposition]), len(shown)),
                             f' data-g="{n}"'))
     return "".join(parts) + "</section>"
+
+
+def _more_html(total: int, shown: int) -> str:
+    """The line under a group cut short on the web page; "" when the group is whole."""
+    if total <= shown:
+        return ""
+    return (f"<p>{total - shown:,} more not shown here. The command-line tool shows all of them: run python3 "
+            "stuck.py with this file on your computer.</p>")
 
 
 def _in_stage(row: Row, as_of: date) -> str:

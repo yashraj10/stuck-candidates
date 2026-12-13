@@ -122,7 +122,7 @@ The results are the same summary page as above, with the same two buttons for ea
 
 - Files up to 4 MB only. For a bigger file, use the command above (`python3 stuck.py your-export.csv`), which has no size limit.
 - Nothing is stored. The file is checked in memory and forgotten when the page is sent back.
-- For a big file, the page leaves out the email drafts first (each manager says "Draft not included" instead of the two buttons; run the tool on your computer to get them). If the page is still too big, the list shows the longest-stuck candidates that fit and says how many were left out. The numbers at the top always count everyone.
+- For a big file, the page leaves out the email drafts first (each manager says "Draft not included" instead of the two buttons; run the tool on your computer to get them). If the page is still too big, each group on the Data problems and Everyone else screens shows its first 200 rows and says how many more there are. Only if it is still too big does the list show just the longest-stuck candidates that fit, saying how many were left out. The numbers always count everyone, and the tool on your computer always shows everything.
 - A file over 4 MB is refused by the page before it is sent.
 
 **Hosted copy:** _to be filled in: the link to the hosted demo on Vercel goes here once it is deployed._ It is open to anyone with the link, so use made-up data only.
