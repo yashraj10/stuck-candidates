@@ -91,8 +91,9 @@ class UploadPageTest(unittest.TestCase):
         self.assertIn('<h1>Stuck candidates<span class="c">23</span></h1>', page)
         self.assertIn('<a class="btn q" href="/">Check another file</a>', page)
         # at the top of the screens, above the stuck list, so it shows on every screen
-        self.assertLess(page.index("<main>"), page.index("Check another file"))
-        self.assertLess(page.index("Check another file"), page.index('<section class="view" id="stuck">'))
+        button = '<a class="btn q" href="/">Check another file</a>'  # the menu has the same words, as a link
+        self.assertLess(page.index("<main>"), page.index(button))
+        self.assertLess(page.index(button), page.index('<section class="view" id="stuck">'))
         self.assertIn("Made from sample_export.csv", page)
         self.assertEqual(len(list_rows(page)), 23)
 
@@ -556,6 +557,12 @@ class RulesOnTheWebTest(unittest.TestCase):
                       "from the Rules screen. They will be used for this check. "
                       '<a href="#" id="orig">Use the original rules</a></p>', page)
         self.assertIn("localStorage.removeItem('stuck-rules')", page)
+
+    def test_results_page_menu_and_button_both_go_back_to_the_upload_page(self):
+        page = check(SAMPLE.read_bytes())[2]
+        nav = page.split('<nav class="nav"')[1].split("</nav>")[0]
+        self.assertIn('<a class="n back" href="/">Check another file</a><p class="foot">', nav)
+        self.assertIn('<a class="btn q" href="/">Check another file</a>', page)  # the button stays
 
     def test_the_results_rules_screen_can_apply(self):
         page = check(SAMPLE.read_bytes())[2]

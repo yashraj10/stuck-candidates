@@ -282,7 +282,7 @@ def render_summary(
         f"<footer>Made from {escape(source_name)} by the stuck-candidates tool. "
         "Nothing on this page has been sent to anyone.</footer>",
     ]
-    nav = _nav_html(week, source_name, len(items), len(issues), n_others)
+    nav = _nav_html(week, source_name, len(items), len(issues), n_others, web)
     return _summary_page(f"Stuck candidates, week of {week}", f'{nav}{MAIN_OPEN}{"".join(screens)}</main>')
 
 
@@ -327,8 +327,9 @@ def _either(names: list[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} or {names[-1]}"
 
 
-def _nav_html(week: str, source_name: str, n_stuck: int, n_issues: int, n_others: int) -> str:
-    """The left menu: one link per screen with its count. Without the script the links jump down the page."""
+def _nav_html(week: str, source_name: str, n_stuck: int, n_issues: int, n_others: int, web: bool = False) -> str:
+    """The left menu: one link per screen with its count. Without the script the links jump down the page.
+    The web version adds "Check another file", back to its upload page (the written page has none)."""
     links = (("stuck", "Stuck candidates", n_stuck), ("problems", "Data problems", n_issues),
              ("else", "Everyone else", n_others))
     return (
@@ -336,7 +337,8 @@ def _nav_html(week: str, source_name: str, n_stuck: int, n_issues: int, n_others
         f'<p class="wk">Week of {week}<br>{escape(source_name)}</p>'
         + "".join(f'<a class="n" href="#{key}">{label}<span class="ct">{n}</span></a>' for key, label, n in links)
         + '<p class="set">Settings</p><a class="n" href="#rules">Rules</a>'
-        '<p class="foot"><b>Nothing has been sent.</b> Drafts wait for you to check them.</p></nav>'
+        + ('<a class="n back" href="/">Check another file</a>' if web else "")
+        + '<p class="foot"><b>Nothing has been sent.</b> Drafts wait for you to check them.</p></nav>'
     )
 
 
@@ -894,6 +896,7 @@ header{padding:40px 0 88px} .empty{padding:56px 0} header h1,.empty h1{color:#ff
 .nav a.n:hover{background:rgba(255,255,255,.08)} .nav a.n[aria-current=page]{background:#fff;color:var(--deep)}
 .nav .ct{font-size:13px;background:rgba(255,255,255,.14);border-radius:999px;padding:1px 9px;min-width:28px;text-align:center} .nav a.n[aria-current=page] .ct{background:var(--mint)}
 .nav .set{font-size:12px;color:#8fbdb5;padding:18px 12px 6px} .nav .foot{margin-top:auto;font-size:13px;color:#9cc9c1;padding:12px} .nav .foot b{color:#fff;display:block}
+.nav a.back{margin-top:auto;border:1px solid rgba(255,255,255,.25)} .nav a.back+.foot{margin-top:0}
 main{padding:32px 40px 72px;min-width:0}
 .view{margin-bottom:64px} .js .view{display:none} .js .view.on{display:block}
 .panel,.drafts,.grp,table.list,.msg{background:#fff;border-radius:18px;box-shadow:0 2px 10px rgba(15,56,51,.07)}

@@ -349,6 +349,15 @@ class SummaryPageTests(OutputTests):
         return render_summary(result, [], rows, config if config is not None else self.config, "export.csv",
                               links if links is not None else {}, **kwargs)
 
+    def test_check_another_file_is_in_the_menu_of_the_web_page_only(self):
+        web_page = self.page(self.two_managers(), web=True)
+        nav = web_page.split('<nav class="nav"')[1].split("</nav>")[0]
+        self.assertIn('<a class="n" href="#rules">Rules</a><a class="n back" href="/">Check another file</a>'
+                      '<p class="foot"><b>Nothing has been sent.</b>', nav)
+        written = self.page(self.two_managers())
+        self.assertNotIn("Check another file", written)  # the written page has no upload page to go back to
+        self.assertIn('<a class="n" href="#rules">Rules</a><p class="foot">', written)
+
     # prompt 11 (was "the header comes first"): a left menu with live counts, then the four screens
     def test_left_menu_links_each_screen_with_its_count(self):
         issues = [Issue(n, "blank_date", f"Person {n} has no status date.") for n in range(20, 23)]
