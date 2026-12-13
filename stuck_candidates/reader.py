@@ -44,7 +44,12 @@ class ExportError(Exception):
 
 def read_export(path, config: dict) -> tuple[list[Row], list[Issue]]:
     """Read the export at `path`. Bad rows become Issues; only an unusable file raises."""
-    text, issues = _read_text(path)
+    return read_export_bytes(Path(path).read_bytes(), config)
+
+
+def read_export_bytes(data: bytes, config: dict) -> tuple[list[Row], list[Issue]]:
+    """Read an export already in memory (the web version never writes uploads to disk); as read_export."""
+    text, issues = _decode(data)
     text, separator = _find_separator(text, config)
     records, quote_issues = _parse_csv(text, separator)
     issues.extend(quote_issues)
@@ -75,8 +80,7 @@ def read_export(path, config: dict) -> tuple[list[Row], list[Issue]]:
     return rows, issues
 
 
-def _read_text(path) -> tuple[str, list[Issue]]:
-    data = Path(path).read_bytes()
+def _decode(data: bytes) -> tuple[str, list[Issue]]:
     if data.startswith(b"PK\x03\x04"):  # the start of every zip file, and so of every .xlsx workbook
         raise ExportError(
             "This looks like an Excel workbook, not a CSV file. In Excel choose Save As, then CSV (comma delimited)."

@@ -1,8 +1,10 @@
-"""Command line: python3 stuck.py <export.csv> [--config PATH] [--as-of YYYY-MM-DD] [--out DIR]."""
+"""Command line: python3 stuck.py <export.csv> [--config PATH] [--as-of YYYY-MM-DD] [--out DIR],
+or python3 stuck.py --serve [--port N] for the upload page in the browser."""
 from __future__ import annotations
 
 import argparse
 import sys
+import webbrowser
 from collections import Counter, defaultdict
 from datetime import date, datetime
 from pathlib import Path
@@ -22,11 +24,17 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="stuck.py", description="Check a Discovered applicant export for stuck candidates."
     )
-    parser.add_argument("export", help="the CSV file exported from Discovered")
+    parser.add_argument("export", nargs="?", help="the CSV file exported from Discovered")
     parser.add_argument("--config", help="settings file to use instead of config/default.json")
     parser.add_argument("--as-of", help="check as if today were this date, written YYYY-MM-DD (default: today)")
     parser.add_argument("--out", help="folder to write the drafts and summary page to (default: out/<as-of date>)")
+    parser.add_argument("--serve", action="store_true", help="open the upload page in your browser instead")
+    parser.add_argument("--port", type=int, default=8000, help="port for --serve (default: 8000)")
     args = parser.parse_args(argv)
+    if args.serve:
+        return serve(args.port)
+    if args.export is None:
+        return _fail("Give the CSV file to check, for example: python3 stuck.py data/sample_export.csv")
 
     as_of = date.today()
     if args.as_of is not None:
@@ -61,6 +69,27 @@ def main(argv: Optional[list[str]] = None) -> int:
     print(format_result(result, sum(1 for i in issues if i.code in SKIP_CODES)))
     print()
     print(format_written(out_dir, written))
+    return 0
+
+
+def serve(port: int) -> int:
+    """Run the upload page on this computer only, and open it in the browser. Ctrl+C stops it."""
+    from .web import local_server  # only needed here
+
+    try:
+        server = local_server(port)
+    except OSError:
+        return _fail(f"Could not start the page on port {port}; it may be in use. Try another, like --port 8001.")
+    url = f"http://127.0.0.1:{server.server_port}/"
+    print(f"The upload page is at {url}")
+    print("It runs on this computer only. Press Ctrl+C to stop it.")
+    webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    finally:
+        server.server_close()
     return 0
 
 

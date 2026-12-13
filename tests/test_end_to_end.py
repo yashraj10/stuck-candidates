@@ -80,6 +80,12 @@ class SampleRunTest(unittest.TestCase):
         self.assertTrue((self.tmp / "out" / "2026-11-30" / "summary.html").exists())
         self.assertIn("Open out/2026-11-30/summary.html in your browser", result.stdout)
 
+    def test_no_file_and_no_serve_is_one_plain_sentence(self):
+        result = run_cli()
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stderr.strip(),
+                         "Give the CSV file to check, for example: python3 stuck.py data/sample_export.csv")
+
     def test_empty_file_writes_summary_and_no_drafts(self):
         export = self.tmp / "empty.csv"
         export.write_bytes(b"")
