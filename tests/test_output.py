@@ -1,17 +1,20 @@
 import dataclasses
 import email
 import email.policy
+import json
 import re
 import tempfile
 import unittest
 from datetime import date
+from html.parser import HTMLParser
 from pathlib import Path
 
 from stuck_candidates.config import load_config
 from stuck_candidates.models import DISPOSITIONS, OUTCOME_WORDS, Result, StuckItem
 from stuck_candidates.cli import format_result
-from stuck_candidates.output import write_outputs
+from stuck_candidates.output import PAGE_SIZE, SUMMARY_SCRIPT, render_summary, write_outputs
 from stuck_candidates.reader import Issue, Row
+from tests.pipeline_check import fold, list_rows, section
 
 AS_OF = date(2026, 11, 30)
 
@@ -62,6 +65,11 @@ class OutputTests(unittest.TestCase):
             self.out, config if config is not None else self.config, "export.csv",
         )
         return paths, (self.out / "summary.html").read_text(encoding="utf-8")
+
+    def assert_only_our_script(self, page):
+        """The page's one script block is the tool's own, unchanged: nothing from the CSV is ever put in it."""
+        self.assertEqual(page.count("<script"), 1)
+        self.assertEqual(page.split("<script>")[1].split("</script>")[0], SUMMARY_SCRIPT)
 
     def two_managers(self):
         return make_result({
@@ -136,7 +144,8 @@ class OutputTests(unittest.TestCase):
         _, summary = self.run_outputs(result)
         msg, _, _ = parse(self.out / "email-pat-kim.eml")
         self.assertIsNone(msg["To"])
-        self.assertIn("no email address on file; add one to the settings file", summary)
+        self.assertIn('<span class="nm">Pat Kim</span><span class="ct">1</span>'
+                      '<span class="warn">No email address on file; add one to the settings file</span>', summary)
 
     def test_invalid_address_in_config_does_not_crash(self):
         result = make_result({"Pat Kim": [make_item(make_row(2, "Ann Bell", "Pat Kim"))]})
@@ -188,15 +197,17 @@ class OutputTests(unittest.TestCase):
         self.assertIsNone(msg["Bcc"])
         self.assertNotIn(b"\nBcc:", eml.read_bytes())
         self.assertEqual(msg["To"].addresses[0].addr_spec, "dana@example.com")
-        for page in (summary, html):
-            self.assertNotIn("<script>", page)
-            self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", page)
+        self.assertNotIn("<script>", html)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
+        self.assert_only_our_script(summary)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", summary)
 
     def test_script_in_source_name_and_issue_is_escaped(self):
         result = make_result({}, issues=[Issue(3, "bad_date", "<b>bad</b> date")])
         write_outputs(result, [], [], self.out, {}, "<script>x</script>.csv")
         summary = (self.out / "summary.html").read_text(encoding="utf-8")
-        self.assertNotIn("<script>", summary)
+        self.assert_only_our_script(summary)
+        self.assertIn("Made from &lt;script&gt;x&lt;/script&gt;.csv", summary)
         self.assertNotIn("<b>bad</b>", summary)
         self.assertIn("&lt;b&gt;bad&lt;/b&gt; date", summary)
 
@@ -226,8 +237,12 @@ class OutputTests(unittest.TestCase):
         result = make_result({}, extra_dispositions={2: "on_track"})
         paths, summary = self.run_outputs(result, rows=[row])
         self.assertEqual(paths, [self.out / "summary.html"])
-        self.assertIn("nobody is stuck", summary)
-        self.assertIn("<p>1 row in the file:</p><ul><li>On track: 1</li></ul>", summary)
+        self.assertIn('<div class="empty"><h1>Nobody is stuck this week</h1><p class="def">The one candidate in '
+                      "export.csv is not stuck as of 30 Nov 2026. No email drafts were written, because there is "
+                      "nothing to chase.</p>", summary)
+        self.assertIn('<p class="lede">1 row in the file: 0 stuck, 1 on track, 0 finished, 0 copies, older rows or '
+                      "rows with no date.", summary)
+        self.assertNotIn('<table class="list"', summary)
 
     def test_empty_file_says_so_and_writes_no_drafts(self):
         issue = Issue(None, "empty_file", "The file has no candidate rows, so there is nothing to check.")
@@ -246,23 +261,27 @@ class OutputTests(unittest.TestCase):
         result = make_result(result.by_manager, extra_dispositions=dispositions)
         rows = rows_of(result, extra)
         _, summary = self.run_outputs(result, rows=rows)
-        totals = summary.split("<h2>Totals</h2>")[1].split("<h2>")[0]
-        self.assertIn(f"<p>{len(rows)} rows in the file:</p>", totals)
-        self.assertEqual(sum(int(n) for n in re.findall(r": (\d+)</li>", totals)), len(rows))
-        for text in ("Stuck: 4", "On track: 2", "Finished (for example Rejected): 1", "Exact copy of another row: 1",
-                     "Older row, replaced by a newer one: 1", "No status date, so the wait cannot be worked out: 1",
-                     "Status date is in the future: 1"):
-            self.assertIn(f"<li>{text}</li>", totals)
-        left_out = summary.split("<h2>Everyone else, and why</h2>")[1]
-        self.assertIn("<summary>Older row, replaced by a newer one: 1</summary>", left_out)
-        self.assertIn("<details open><summary>On track: 2</summary>", left_out)
-        self.assertNotIn("Stuck", left_out)
+        others = section(summary, "others")
+        self.assertIn("<h2>Everyone else (7)</h2>", others)
+        self.assertIn(f'<p class="lede">{len(rows)} rows in the file: 4 stuck, 2 on track, 1 finished, 3 copies, older '
+                      "rows or rows with no date, 1 dated in the future. Every row is on the list above or in one of "
+                      "these groups.</p>", others)
+        folds = dict(re.findall(r'<summary>([^<]+)<span class="n">(\d+)</span></summary>', others))
+        self.assertEqual(folds, {"On track": "2", "Finished (for example Rejected)": "1",
+                                 "Exact copy of another row": "1", "Older row, replaced by a newer one": "1",
+                                 "No status date, so the wait cannot be worked out": "1",
+                                 "Status date is in the future": "1"})
+        self.assertEqual(sum(int(n) for n in folds.values()) + 4, len(rows))
+        self.assertEqual(len(list_rows(summary)), 4)
+        self.assertNotIn("Stuck", others)
 
     def test_row_without_disposition_is_counted_and_flagged(self):
         result = make_result({})
         _, summary = self.run_outputs(result, rows=[make_row(2, "Ann Bell", "Dana Wu")])
-        self.assertIn("<p>1 row in the file:</p><ul><li>No decision: 1</li></ul>", summary)
-        self.assertIn("given no decision by the tool", summary)
+        self.assertIn("1 row in the file: 0 stuck, 0 on track, 0 finished, 0 copies, older rows or rows with no "
+                      "date, 1 given no decision.", summary)
+        self.assertIn('<p class="warn">1 rows were given no decision by the tool.', summary)
+        self.assertIn('<summary>No decision<span class="n">1</span></summary>', summary)
 
     def test_every_issue_shown_grouped_with_line(self):
         reader_issues = [Issue(None, "missing_column", "No score column.")] + [
@@ -270,21 +289,21 @@ class OutputTests(unittest.TestCase):
         ]
         result = make_result({}, issues=[Issue(7, "status_conflict", "Two statuses for Rosa.")])
         _, summary = self.run_outputs(result, reader_issues=reader_issues)
-        self.assertIn("Candidates with no status date (30)", summary)
+        problems = section(summary, "problems")
+        self.assertIn("<h2>Data problems in the spreadsheet (32)</h2>", problems)
+        self.assertIn('<summary>Candidates with no status date<span class="n">30</span></summary>', problems)
         for n in range(2, 32):
-            self.assertIn(f"<td>{n}</td><td>Person {n} has no status date.</td>", summary)
-        self.assertIn("<td>whole file</td><td>No score column.</td>", summary)
-        self.assertIn("Two statuses for Rosa.", summary)
+            self.assertIn(f'<tr><td class="r">Row {n}</td><td>Person {n} has no status date.</td></tr>', problems)
+        self.assertIn('<tr><td class="r">Whole file</td><td>No score column.</td></tr>', problems)
+        self.assertIn('<tr><td class="r">Row 7</td><td>Two statuses for Rosa.</td></tr>', problems)
 
     def test_summary_lists_unassigned_and_each_manager(self):
         _, summary = self.run_outputs(self.two_managers())
-        unassigned = summary.split("<h2>No hiring manager</h2>")[1].split("<h2>")[0]
-        self.assertIn("Omar Hale", unassigned)
-        lists = summary.split("<h2>Each hiring manager's list</h2>")[1]
-        for name in ("Kai Lopez", "Ann Bell", "Lena Lee"):
-            self.assertIn(name, lists)
-        self.assertNotIn("<script", summary)
-        self.assertNotIn("http", summary)  # self-contained: nothing loaded from the network
+        self.assertEqual(list_rows(summary), [("2", "Dana Wu", "Kai Lopez"), ("3", "Dana Wu", "Ann Bell"),
+                                              ("5", "", "Omar Hale"), ("4", "Mike Torres", "Lena Lee")])
+        self.assert_only_our_script(summary)
+        self.assertIsNone(re.search(r"(src|href)=\"(https?:)?//", summary))  # nothing loaded from the network
+        self.assertNotIn("@import", summary)
 
     # 11
     def test_non_ascii_name_round_trips(self):
@@ -303,43 +322,196 @@ class OutputTests(unittest.TestCase):
         self.assertIn("Hello Zoë Müller,", plain)
 
 
-def section(page, heading):
-    """The part of the page from an <h2> heading to the next <h2>."""
-    return page.split(f"<h2>{heading}</h2>")[1].split("<h2>")[0]
+class AttributeCollector(HTMLParser):
+    """Every start tag's attributes, decoded, to prove escaped values read back exactly."""
+
+    def __init__(self):
+        super().__init__()
+        self.tags = []
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.append((tag, dict(attrs)))
 
 
-class SummaryPolishTests(OutputTests):
-    """Prompt 06: the summary page reads as instructions for the office manager."""
+class SummaryPageTests(OutputTests):
+    """Prompt 10: the summary page is one list of every stuck candidate, longest stuck first."""
 
-    # 1
-    def test_what_to_do_now_comes_first_and_uses_real_counts(self):
+    def page(self, result, rows=None, config=None, links=None, **kwargs):
+        rows = rows if rows is not None else rows_of(result)
+        return render_summary(result, [], rows, config if config is not None else self.config, "export.csv",
+                              links if links is not None else {}, **kwargs)
+
+    # was "What to do now comes first": the header comes first, with the real counts, linking to each section
+    def test_header_comes_first_with_real_counts_and_links(self):
         issues = [Issue(n, "blank_date", f"Person {n} has no status date.") for n in range(20, 23)]
-        _, summary = self.run_outputs(self.two_managers(), reader_issues=issues)
-        self.assertLess(summary.index("<h2>What to do now</h2>"), summary.index("<h2>Totals</h2>"))
-        steps = section(summary, "What to do now")
-        self.assertIn(f"<li>Send the 2 email drafts. They are in the folder {self.out}, next to this page.</li>",
-                      steps)
-        self.assertIn('<li><a href="#no-manager">Give 1 stuck candidate a hiring manager</a>.</li>', steps)
-        self.assertIn('<li><a href="#data-problems">Look over 3 data problems</a>.</li>', steps)
-        self.assertEqual(steps.count("<li>"), 3)
-        self.assertIn('<section id="no-manager">', summary)
-        self.assertIn('<section id="data-problems">', summary)
+        extra = [make_row(9, "On Time", "Dana Wu")]
+        result = make_result(self.two_managers().by_manager, extra_dispositions={9: "on_track"})
+        _, summary = self.run_outputs(result, rows=rows_of(result, extra), reader_issues=issues)
+        self.assertLess(summary.index("<header>"), summary.index('<ul class="sum"'))
+        self.assertIn('<h1>Stuck candidates<span class="c">4</span></h1>', summary)
+        self.assertIn('<p>Week of 30 Nov 2026. <b>Nothing has been sent.</b></p><a href="#problems">3 data problems</a>'
+                      '<a href="#others">1 not stuck</a><a href="#rules">The rules</a>', summary)
+        for section_id in ("problems", "others", "rules"):
+            self.assertIn(f'<section id="{section_id}">', summary)
+        self.assertIn("<title>Stuck candidates, week of 30 Nov 2026</title>", summary)
+        self.assertIn('<meta name="generator" content="stuck-candidates">', summary)
 
-    def test_steps_with_zero_count_are_left_out(self):
+    # was "steps with zero count are left out": a count of one reads in the singular, a zero is shown as 0
+    def test_one_problem_is_singular_and_no_manager_number_shows_zero(self):
         result = make_result({"Dana Wu": [make_item(make_row(2, "Ann Bell", "Dana Wu"))]})
-        _, summary = self.run_outputs(result)
-        steps = section(summary, "What to do now")
-        self.assertIn("Send the 1 email draft.", steps)
-        self.assertNotIn("hiring manager</a>", steps)
-        self.assertNotIn("Look over", steps)
+        page = render_summary(result, [Issue(2, "bad_score", "Bad score.")], rows_of(result), self.config,
+                              "export.csv", {})
+        self.assertIn('<a href="#problems">1 data problem</a>', page)
+        self.assertIn('<span class="v">0</span>with no hiring manager', page)
+        self.assertNotIn('id="nomgrlede"', page)
 
-    def test_nothing_to_do_is_one_sentence(self):
-        result = make_result({}, extra_dispositions={2: "on_track"})
-        _, summary = self.run_outputs(result, rows=[make_row(2, "Ann Bell", "Dana Wu")])
-        self.assertEqual(section(summary, "What to do now").strip(),
-                         "<p>Nothing to do: nobody is stuck and the file has no data problems.</p>")
+    def test_four_summary_numbers(self):
+        page = self.page(self.two_managers())
+        self.assertIn(
+            '<ul class="sum" aria-label="Summary. Each number filters the list.">'
+            '<li><button type="button" data-q="all" aria-pressed="true"><span class="v">4</span>stuck</button></li>'
+            '<li><button type="button" data-q="longest" aria-pressed="false"><span class="v">20<small> days</small>'
+            '</span>longest wait</button></li>'
+            '<li><button type="button" data-q="b3" data-label="Waiting 15 days or more" aria-pressed="false">'
+            '<span class="v">1</span>waiting 15 days or more</button></li>'
+            '<li><button type="button" data-q="nomgr" aria-pressed="false"><span class="v">1</span>'
+            "with no hiring manager</button></li></ul>",
+            page,
+        )
 
-    # 2
+    def test_longest_wait_says_none_when_every_date_is_missing(self):
+        result = make_result({"Dana Wu": [make_item(make_row(2, "Ann Bell", "Dana Wu"), days=None)]})
+        self.assertIn('<span class="v">None</span>longest wait', self.page(result))
+
+    def test_one_list_longest_stuck_first_whatever_the_manager(self):
+        result = make_result({
+            "Dana Wu": [make_item(make_row(2, "Ann Bell", "Dana Wu"), days=9),
+                        make_item(make_row(3, "Undated", "Dana Wu"), days=None)],
+            "Mike Torres": [make_item(make_row(4, "Bo Chan", "Mike Torres"), days=30),
+                            make_item(make_row(5, "Al Ash", "Mike Torres"), days=9)],
+            "": [make_item(make_row(6, "No Boss", ""), days=12)],
+        })
+        page = self.page(result)
+        self.assertEqual(page.count('<table class="list"'), 1)
+        self.assertEqual([name for _, _, name in list_rows(page)], ["Bo Chan", "No Boss", "Al Ash", "Ann Bell",
+                                                                     "Undated"])
+        self.assertIn('data-days="-1"', page)
+        self.assertIn('<span class="days">?</span><span class="sev">No date</span>', page)
+
+    def test_no_manager_row_is_in_the_list_with_assign_first(self):
+        page = self.page(self.two_managers())
+        row = page.split('data-id="5"')[1].split("</tbody>")[0]
+        self.assertIn('<td class="mg"><span class="cl" title="No hiring manager">None</span></td>', row)
+        self.assertIn('<span class="cl nx" title="Assign a hiring manager first">Assign a hiring manager first</span>',
+                      row)
+        self.assertIn("<div><dt>Then</dt><dd>Follow up on the offer</dd></div>", row)
+        self.assertIn('<option value="">No hiring manager (1)</option>', page)
+
+    def test_every_candidate_has_a_details_row_in_the_page(self):
+        result = make_result({"Dana Wu": [
+            make_item(make_row(2, "Ann Bell", "Dana Wu", score=87), also=["Driver (Interview Requested)"]),
+            make_item(dataclasses.replace(make_row(3, "Bo Chan", "Dana Wu", email_addr=""), status_date=None,
+                                          raw_date="soon"), days=None),
+            make_item(dataclasses.replace(make_row(4, "Cy Dee", "Dana Wu"), status_date=None, raw_date=""), days=None),
+        ]})
+        page = self.page(result)
+        self.assertEqual(page.count('<tr class="dt"><td></td><td colspan="7"><dl>'), 3)
+        self.assertIn("<div><dt>Email</dt><dd>ann.bell@example.com</dd></div><div><dt>Assessment score</dt>"
+                      "<dd>87</dd></div><div><dt>Status date</dt><dd>1 Nov 2026</dd></div><div><dt>Spreadsheet row"
+                      "</dt><dd>2</dd></div><div><dt>Also applying for</dt><dd>Driver (Interview Requested)</dd></div>",
+                      page)
+        self.assertIn('<span class="oth">+1 other job</span>', page)
+        self.assertIn("<dt>Email</dt><dd>None on file</dd>", page)
+        self.assertIn("<dt>Status date</dt><dd>Unreadable: soon</dd>", page)
+        self.assertIn("<dt>Status date</dt><dd>Missing</dd>", page)
+        # without the script the details rows show: only the script's own class hides them
+        self.assertIn(".js tr.dt{display:none}", page)
+
+    def test_severity_bands_follow_the_general_limit(self):
+        def bands(config, days):
+            result = make_result({"Dana Wu": [make_item(make_row(2 + n, f"P {d}", "Dana Wu"), days=d)
+                                              for n, d in enumerate(days)]})
+            page = self.page(result, config=config)
+            return re.findall(r'<span class="days">([^<]*)</span><span class="sev">([^<]*)</span>', page)
+
+        self.assertEqual(bands({**self.config, "default_min_days": 8}, [15, 14, 8, 7, None]),
+                         [("15", "Very late"), ("14", "Late"), ("8", "Late"), ("7", "Due"), ("?", "No date")])
+        self.assertEqual(bands({**self.config, "default_min_days": 5}, [9, 8, 5, 4]),
+                         [("9", "Very late"), ("8", "Late"), ("5", "Late"), ("4", "Due")])
+
+    def test_drafts_line_links_each_draft_and_counts_applications(self):
+        result = make_result({"Dana Wu": [
+            make_item(make_row(2, "Ann Bell", "Dana Wu", job="Plumber")),
+            make_item(make_row(3, "Ann Bell", "Dana Wu", job="Driver")),
+            make_item(make_row(4, "Bo Chan", "Dana Wu")),
+        ]})
+        page = self.page(result, links={"Dana Wu": "email-dana-wu.eml"})
+        self.assertIn('<span class="nm">Dana Wu</span><span class="ct">3 applications from 2 candidates</span>'
+                      '<a class="btn cta" href="email-dana-wu.eml">Open draft</a>', page)
+        page = self.page(result, links={"Dana Wu": "data:message/rfc822;base64,AAAA"})
+        self.assertIn('<a class="btn cta" href="data:message/rfc822;base64,AAAA" download="email-dana-wu.eml">',
+                      page)
+
+    def test_only_unassigned_stuck_says_no_drafts(self):
+        result = make_result({"": [make_item(make_row(2, "Ann Bell", ""))]})
+        self.assertIn("No drafts were written, because no stuck candidate has a hiring manager.", self.page(result))
+
+    def test_nobody_stuck_page(self):
+        rows = [make_row(2, "Amy", "Dana Wu", status="New candidate"), make_row(3, "Ben", "Dana Wu", status="Rejected")]
+        result = make_result({}, extra_dispositions={2: "on_track", 3: "closed"})
+        config = {**load_config(None), **self.config}
+        paths, summary = self.run_outputs(result, rows=rows, config=config)
+        self.assertEqual(paths, [self.out / "summary.html"])
+        self.assertIn(
+            '<div class="empty"><h1>Nobody is stuck this week</h1><p class="def">None of the 2 candidates in '
+            "export.csv is stuck as of 30 Nov 2026. No email drafts were written, because there is nothing to chase."
+            '</p><p class="def">A candidate is stuck after 3 or more days at Assessment Completed or Interview '
+            'Requested, or 8 or more days in any other stage.</p></div><section id="problems">', summary)
+        self.assertIn("<h2>Data problems in the spreadsheet (0)</h2><p class=\"lede\">None found.</p>", summary)
+        self.assertIn('<tr><td class="r">Row 2</td><td>Amy</td><td>Plumber</td><td>New candidate</td>'
+                      "<td>29 days</td></tr>", summary)
+        self.assertIn('<summary>Finished (for example Rejected)<span class="n">1</span></summary>', summary)
+        for absent in ('<table class="list"', '<ul class="sum"', '<div class="drafts">'):
+            self.assertNotIn(absent, summary)
+
+    def test_quotes_in_values_do_not_break_attributes(self):
+        manager, name, job = "Dana \"D\" O'Hara", "Ann \"Q\" O'Neil <x>", "Plumber \"night\" & 'day'"
+        result = make_result({manager: [make_item(make_row(2, name, manager, job=job, email_addr="a@example.com",
+                                                           status="Offer \"Sent\""))]})
+        page = self.page(result, links={manager: "email-dana.eml"})
+        self.assertNotIn(name, page)
+        self.assertIn("Ann &quot;Q&quot; O&#x27;Neil &lt;x&gt;", page)
+        parser = AttributeCollector()
+        parser.feed(page)
+        attrs = [a for _, a in parser.tags]
+        self.assertIn({"class": "c b2", "data-id": "2", "data-mgr": manager, "data-stage": 'Offer "Sent"',
+                       "data-band": "b2", "data-days": "10", "data-name": name.lower()}, attrs)
+        for expected in ({"class": "nm", "title": name}, {"class": "sub one", "title": job},
+                         {"type": "checkbox", "class": "sel", "aria-label": f"Select {name}"},
+                         {"type": "button", "class": "x", "aria-expanded": "false", "aria-label": f"Details for {name}"},
+                         {"type": "button", "class": "copym", "data-m": manager},
+                         {"aria-label": f"More for {manager}"}, {"value": manager}, {"value": 'Offer "Sent"'}):
+            self.assertIn(expected, attrs)
+        self.assert_only_our_script(page)
+
+    def test_rows_past_the_first_hundred_are_in_the_page_for_show_more(self):
+        self.assertEqual(PAGE_SIZE, 100)
+        items = [make_item(make_row(n, f"Person {n:03}", "Dana Wu"), days=1000 - n) for n in range(2, 152)]
+        page = self.page(make_result({"Dana Wu": items}))
+        names = [name for _, _, name in list_rows(page)]
+        self.assertEqual(names, [f"Person {n:03}" for n in range(2, 152)])  # all 150, longest first
+        self.assertIn('<div id="morebox" class="hide"><button type="button" class="btn q" id="morebtn">'
+                      "Show 100 more</button></div>", page)
+        self.assertIn("limit=100,PAGE=100", SUMMARY_SCRIPT)  # the script shows 100, then 100 more per click
+        self.assertIn("var vis=ok&&shown<limit", SUMMARY_SCRIPT)
+
+    def test_list_limit_keeps_the_longest_and_the_numbers_true(self):
+        items = [make_item(make_row(n, f"Person {n}", "Dana Wu"), days=100 - n) for n in range(2, 12)]
+        page = self.page(make_result({"Dana Wu": items}), list_limit=3)
+        self.assertEqual([name for _, _, name in list_rows(page)], ["Person 2", "Person 3", "Person 4"])
+        self.assertIn('<h1>Stuck candidates<span class="c">10</span></h1>', page)
+        self.assertIn('<option value="Dana Wu">Dana Wu (10)</option>', page)
+
     def test_every_outcome_has_plain_words_on_page_and_in_terminal(self):
         self.assertEqual(set(OUTCOME_WORDS), set(DISPOSITIONS))
         rows = [make_row(n, f"Person {chr(64 + n)}", "Dana Wu") for n in range(2, 10)]
@@ -350,12 +522,13 @@ class SummaryPolishTests(OutputTests):
         for page in (summary, terminal):
             for word in ("superseded", "closed", "disposition"):
                 self.assertNotIn(word, page.lower())
-        for words in OUTCOME_WORDS.values():
+        for disposition, words in OUTCOME_WORDS.items():
             label = words[0].upper() + words[1:]
-            self.assertIn(f"<li>{label}: 1</li>", summary)
+            if disposition != "stuck":
+                self.assertIn(f'<summary>{label}<span class="n">1</span></summary>', summary)
             self.assertIn(f"  {label}: 1", terminal)
+        self.assertIn("1 stuck", section(summary, "others"))
 
-    # 3
     def test_left_out_lists_name_each_candidate(self):
         rows = [
             make_row(2, "Ann Bell", "Dana Wu", job="Plumber", status="Rejected"),
@@ -363,38 +536,34 @@ class SummaryPolishTests(OutputTests):
         ] + [make_row(n, f"Person {n}", "Dana Wu", job="Driver") for n in range(4, 15)]
         dispositions = {2: "closed", 3: "no_status", **{n: "no_date" for n in range(4, 15)}}
         _, summary = self.run_outputs(make_result({}, extra_dispositions=dispositions), rows=rows)
-        left_out = summary.split("<h2>Everyone else, and why</h2>")[1]
-        head = "<tr><th>Candidate</th><th>Job</th><th>Status</th><th>Spreadsheet row</th></tr>"
-        self.assertIn("<details open><summary>Finished (for example Rejected): 1</summary><table>" + head
-                      + "<tr><td>Ann Bell</td><td>Plumber</td><td>Rejected</td><td>2</td></tr></table></details>",
-                      left_out)
-        self.assertIn("<tr><td>&lt;b&gt;Bo&lt;/b&gt; Chan</td><td>No job title</td><td>No status</td><td>3</td></tr>",
-                      left_out)
-        # 11 entries: still all listed, but the group starts folded away
-        self.assertIn("<details><summary>No status date, so the wait cannot be worked out: 11</summary>", left_out)
+        others = section(summary, "others")
+        head = "<thead><tr><th>Row</th><th>Candidate</th><th>Role</th><th>Stage</th><th>In that stage</th></tr></thead>"
+        self.assertIn('<details class="f"><summary>Finished (for example Rejected)<span class="n">1</span></summary>'
+                      f'<table class="p">{head}<tbody><tr><td class="r">Row 2</td><td>Ann Bell</td><td>Plumber</td>'
+                      "<td>Rejected</td><td>29 days</td></tr></tbody></table></details>", others)
+        self.assertIn('<tr><td class="r">Row 3</td><td>&lt;b&gt;Bo&lt;/b&gt; Chan</td><td>No job title</td>'
+                      "<td>No status</td>", others)
+        # 11 entries: all in the page, inside a group the reader opens
+        self.assertTrue(fold(others, "No status date, so the wait cannot be worked out").startswith("11</span>"))
         for n in range(4, 15):
-            self.assertIn(f"<tr><td>Person {n}</td><td>Driver</td><td>Offer Sent</td><td>{n}</td></tr>", left_out)
+            self.assertIn(f'<tr><td class="r">Row {n}</td><td>Person {n}</td><td>Driver</td><td>Offer Sent</td>',
+                          others)
 
     def test_on_track_candidates_are_named_with_days_waited(self):
-        for count, folded in ((10, "<details open>"), (11, "<details>")):
-            with self.subTest(count=count):
-                rows = [make_row(n, f"Person {n}", "Dana Wu", job="Driver", status="New candidate")
-                        for n in range(2, 2 + count)]
-                result = make_result({}, extra_dispositions={r.line: "on_track" for r in rows})
-                _, summary = self.run_outputs(result, rows=rows)
-                section = summary.split("<h2>Everyone else, and why</h2>")[1]
-                self.assertIn(f"{folded}<summary>On track: {count}</summary><table><tr><th>Candidate</th><th>Job</th>"
-                              "<th>Status</th><th>Spreadsheet row</th><th>Days waited</th></tr>", section)
-                self.assertIn("<tr><td>Person 2</td><td>Driver</td><td>New candidate</td><td>2</td><td>29</td></tr>",
-                              section)  # make_row dates are 1 Nov; AS_OF is 30 Nov
-
-    def test_ten_entries_start_open(self):
-        rows = [make_row(n, f"Person {n}", "Dana Wu") for n in range(2, 12)]
-        result = make_result({}, extra_dispositions={n: "duplicate" for n in range(2, 12)})
+        rows = [make_row(n, f"Person {n}", "Dana Wu", job="Driver", status="New candidate") for n in range(2, 13)]
+        result = make_result({}, extra_dispositions={r.line: "on_track" for r in rows})
         _, summary = self.run_outputs(result, rows=rows)
-        self.assertIn("<details open><summary>Exact copy of another row: 10</summary>", summary)
+        on_track = fold(summary, "On track")
+        self.assertTrue(on_track.startswith("11</span>"))
+        self.assertIn('<tr><td class="r">Row 2</td><td>Person 2</td><td>Driver</td><td>New candidate</td>'
+                      "<td>29 days</td></tr>", on_track)  # make_row dates are 1 Nov; AS_OF is 30 Nov
+        self.assertEqual(on_track.count("<tr><td"), 11)
 
-    # 5
+    def test_one_day_is_singular(self):
+        row = dataclasses.replace(make_row(2, "Ann Bell", "Dana Wu"), status_date=date(2026, 11, 29))
+        _, summary = self.run_outputs(make_result({}, extra_dispositions={2: "on_track"}), rows=[row])
+        self.assertIn("<td>1 day</td>", summary)
+
     def test_no_hiring_manager_rolled_up_by_job(self):
         stuck = [make_item(make_row(n, f"Stuck {n}", "", job="Electrician")) for n in (2, 3)]
         rows = [i.row for i in stuck] + [
@@ -406,61 +575,83 @@ class SummaryPolishTests(OutputTests):
         result = make_result({"": stuck}, extra_dispositions={4: "on_track", 5: "duplicate", 6: "on_track",
                                                                7: "on_track"})
         _, summary = self.run_outputs(result, rows=rows)
-        no_manager = section(summary, "No hiring manager")
-        self.assertIn("<ul><li>Electrician: 3 candidates have no hiring manager (2 of them stuck)</li>"
-                      "<li>Welder: 1 candidate has no hiring manager (not stuck)</li></ul>", no_manager)
-        self.assertLess(no_manager.index("Electrician: 3"), no_manager.index("<table>"))
+        roll_up = ("<ul><li>Electrician: 3 candidates have no hiring manager (2 of them stuck)</li>"
+                   "<li>Welder: 1 candidate has no hiring manager (not stuck)</li></ul>")
+        # always under data problems, and as the list's lede when the "no hiring manager" filter is on
+        self.assertIn(f'<summary>Candidates with no hiring manager, by job</summary><div class="p">{roll_up}</div>',
+                      section(summary, "problems"))
+        self.assertIn(f'<div class="lede hide" id="nomgrlede">{roll_up}</div><table class="list"', summary)
+        self.assertIn("nl.classList.toggle('hide',fm.value!=='')", SUMMARY_SCRIPT)
 
     def test_no_hiring_manager_none_stuck(self):
         rows = [make_row(2, "Ann Bell", "", job="Electrician"), make_row(3, "Bo Chan", "", job="Electrician")]
         result = make_result({}, extra_dispositions={2: "on_track", 3: "on_track"})
         _, summary = self.run_outputs(result, rows=rows)
-        no_manager = section(summary, "No hiring manager")
-        self.assertIn("Electrician: 2 candidates have no hiring manager (none of them stuck)", no_manager)
-        self.assertIn("None of them is stuck.", no_manager)
+        problems = section(summary, "problems")
+        self.assertIn("Electrician: 2 candidates have no hiring manager (none of them stuck)", problems)
+        self.assertIn("None of them is stuck.", problems)
 
-    # 6
     def test_data_problems_say_spreadsheet_row(self):
         _, summary = self.run_outputs(make_result({}), reader_issues=[Issue(4, "blank_date", "No date.")])
-        problems = section(summary, "Data problems")
-        self.assertIn("<th>Spreadsheet row</th><th>Problem</th>", problems)
+        self.assertIn('<tr><td class="r">Row 4</td><td>No date.</td></tr>', section(summary, "problems"))
         self.assertNotIn("Line", summary)
 
-    # 7
     def test_rules_table_comes_from_settings(self):
         config = {**load_config(None), **self.config}
         _, summary = self.run_outputs(self.two_managers(), config=config)
-        self.assertTrue(summary.rstrip().endswith("</body></html>"))
-        rules = summary.split("<h2>How 'stuck' is decided</h2>")[1]
-        self.assertIn("<tr><th>Status</th><th>Stuck after waiting</th><th>Next step</th></tr>", rules)
+        rules = section(summary, "rules")
+        self.assertIn("<thead><tr><th>Stage</th><th>Stuck after</th><th>Next step</th></tr></thead>", rules)
         self.assertIn("<tr><td>New candidate</td><td>8 days or more</td>"
                       "<td>Review the application and send the assessment</td></tr>", rules)
-        self.assertIn("<tr><td>Assessment Completed</td><td>3 days or more, or if the status date is missing</td>"
+        self.assertIn("<tr><td>Assessment Completed</td><td>3 days or more, or no status date</td>"
                       "<td>Call the candidate</td></tr>", rules)
-        self.assertIn("<tr><td>Rejected</td><td>Never: the application is finished</td><td></td></tr>", rules)
-        self.assertIn("<tr><td>Any other status</td><td>8 days or more</td>"
+        self.assertIn("<tr><td>Rejected</td><td>Never. The application is finished.</td><td></td></tr>", rules)
+        self.assertIn("<tr><td>Any other stage</td><td>8 days or more</td>"
                       "<td>Review and move forward or close out</td></tr>", rules)
-        self.assertIn("These rules come from the settings file", rules)
+        self.assertIn("These rules live in the settings file.", rules)
+        self.assertIn("The export has no job ID, so two openings with the same title and hiring manager are treated "
+                      "as one.", rules)
         self.assertEqual(rules.count("<tr>"), len(config["stages"]) + 2)  # header, each stage, general rule
+        self.assertTrue(summary.rstrip().endswith("</script></body></html>"))
 
-    def test_rules_follow_changed_settings(self):
-        config = {**self.config, "default_min_days": 1,
-                  "stages": [{"status": "Phone Screen", "min_days": 1, "reason": "r", "action": "Ring them"}]}
-        _, summary = self.run_outputs(self.two_managers(), config=config)
-        rules = summary.split("<h2>How 'stuck' is decided</h2>")[1]
+    def test_rules_and_definition_follow_a_changed_settings_file(self):
+        settings = json.loads((Path(__file__).resolve().parent.parent / "config" / "default.json").read_text())
+        settings["default_min_days"] = 10
+        settings["stages"] = [
+            {"status": "Phone Screen", "min_days": 1, "reason": "r", "action": "Ring them"},
+            {"status": "Trial Shift", "min_days": 4, "reason": "r", "action": "Book it", "flag_without_date": True},
+            {"status": "Offer Sent", "min_days": 4, "reason": "r", "action": "Chase it"},
+            {"status": "Reference Check", "min_days": 10, "reason": "r", "action": "Call referees"},
+            {"status": "Rejected", "closed": True},
+        ]
+        path = Path(self._tmp.name) / "acme.json"
+        path.write_text(json.dumps(settings), encoding="utf-8")
+        config = load_config(str(path))
+        page = self.page(self.two_managers(), config=config)
+        self.assertIn('<p class="def">A candidate is stuck after 1 or more days at Phone Screen, 4 or more days at '
+                      "Trial Shift or Offer Sent, or 10 or more days in any other stage.</p>", page)
+        rules = section(page, "rules")
         self.assertIn("<tr><td>Phone Screen</td><td>1 day or more</td><td>Ring them</td></tr>", rules)
-        self.assertIn("<tr><td>Any other status</td><td>1 day or more</td>", rules)
+        self.assertIn("<tr><td>Trial Shift</td><td>4 days or more, or no status date</td><td>Book it</td></tr>", rules)
+        self.assertIn("<tr><td>Any other stage</td><td>10 days or more</td>", rules)
+        self.assertEqual(rules.count("<tr>"), 7)
+        self.assertNotIn("New candidate", rules)
+        # the bands follow too: very late from 19 days (2 x 10 - 1), late from 10
+        self.assertIn('data-label="Waiting 19 days or more"', page)
+        self.assertIn('<span class="days">20</span><span class="sev">Very late</span>', page)
+        self.assertIn('<span class="days">12</span><span class="sev">Late</span>', page)
+        self.assertIn('<span class="days">9</span><span class="sev">Due</span>', page)
 
-    # 8
-    def test_long_data_problem_groups_fold_away_but_keep_every_entry(self):
+    def test_long_data_problem_groups_keep_every_entry(self):
         issues = [Issue(n, "blank_date", f"Person {n} has no status date.") for n in range(2, 23)]  # 21
         issues += [Issue(n, "bad_score", f"Person {n} has a bad score.") for n in range(2, 22)]    # 20
         _, summary = self.run_outputs(make_result({}), reader_issues=issues)
-        problems = section(summary, "Data problems")
-        self.assertIn("<details><summary>Candidates with no status date (21)</summary>", problems)
-        self.assertIn("<h3>Candidates whose assessment score is not a whole number (20)</h3>", problems)
+        problems = section(summary, "problems")
+        self.assertIn('<summary>Candidates with no status date<span class="n">21</span></summary>', problems)
+        self.assertIn('<summary>Candidates whose assessment score is not a whole number<span class="n">20</span>'
+                      "</summary>", problems)
         for issue in issues:
-            self.assertIn(f"<td>{issue.line}</td><td>{issue.message}</td>", problems)
+            self.assertIn(f'<tr><td class="r">Row {issue.line}</td><td>{issue.message}</td></tr>', problems)
 
 
 if __name__ == "__main__":

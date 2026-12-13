@@ -15,7 +15,7 @@ from pathlib import Path
 
 from stuck_candidates.config import load_config
 from stuck_candidates.reader import read_export
-from tests.pipeline_check import Run
+from tests.pipeline_check import Run, section
 from tests.test_end_to_end import plain_body
 from tests.test_messy_input import PipelineTestCase
 
@@ -159,8 +159,9 @@ class Finding3ManagerAddedLaterTest(TempDirMixin, PipelineTestCase):
         self.assertEqual(names_listed(run), {"Dana Wu": ["Ben Ray"]})
         self.assertEqual(run.result.dispositions, {2: "superseded", 3: "stuck"})
         self.assertIn("taken from", issues_of(run, "status_conflict")[0].message)
-        no_manager = run.summary.split("<h2>No hiring manager</h2>")[1].split("<h2>")[0]
-        self.assertIn("<p>None.</p>", no_manager)
+        self.assertNotIn("Candidates with no hiring manager, by job", run.summary)  # the roll-up has nobody
+        self.assertIn('data-q="nomgr" aria-pressed="false"><span class="v">0</span>with no hiring manager',
+                      run.summary)  # and the summary number says 0
         # the reader cannot know the manager is filled in later, so its message must be true either way
         (blank,) = issues_of(run, "blank_manager")
         self.assertEqual(blank.message, "Ben Ray has no hiring manager on row 3; the summary page shows where "
@@ -241,7 +242,7 @@ class S2RepeatedHeaderTest(PipelineTestCase):
         (repeat,) = issues_of(run, "repeated_header")
         self.assertEqual((repeat.line, repeat.message), (21, "Row 21 repeats the column headings, so it was skipped."))
         self.assertNotIn("unknown_status", run.codes)
-        self.assertIn("<p>48 rows in the file:</p>", run.summary)
+        self.assertIn('<p class="lede">48 rows in the file: ', run.summary)
 
 
 class Finding7UnreadableDateTest(PipelineTestCase):
@@ -277,9 +278,10 @@ class Finding8PeopleAndApplicationsTest(TempDirMixin, unittest.TestCase):
         out = self.tmp_dir()
         run_cli(str(SAMPLE), "--as-of", "2026-11-30", "--out", str(out))
         page = (out / "summary.html").read_text(encoding="utf-8")
-        table = page.split("<h2>Email drafts written</h2>")[1].split("</table>")[0]
-        self.assertIn("<th>Hiring manager</th><th>Email address</th><th>Applications</th><th>File</th>", table)
-        self.assertIn("<td>Mike Torres</td><td>mike.torres@example.com</td><td>5</td>", table)
+        drafts = page.split('<div class="drafts">')[1].split("</div></details></span></div>")[0]
+        self.assertIn('<span class="nm">Mike Torres</span><span class="ct">5 applications from 4 candidates</span>'
+                      '<a class="btn cta" href="email-mike-torres.eml">Open draft</a>', drafts)
+        self.assertIn('<span class="nm">Dana Wu</span><span class="ct">13</span>', drafts)
 
 
 class Finding9TotalsFromEveryRowTest(TempDirMixin, PipelineTestCase):
@@ -287,10 +289,11 @@ class Finding9TotalsFromEveryRowTest(TempDirMixin, PipelineTestCase):
 
     def test_kitchen_sink_says_30_rows(self):  # 29 when the review ran; prompt 09 added row 31
         run = self.run_fixture("kitchen_sink.csv")
-        totals = run.summary.split("<h2>Totals</h2>")[1].split("<h2>")[0]
-        self.assertIn("<p>30 rows in the file:</p>", totals)
-        self.assertIn("<li>Skipped (empty, no name or email, or a repeat of the headings): 2</li>", totals)
-        self.assertEqual(sum(int(n) for n in re.findall(r": (\d+)</li>", totals)), 30)
+        lede = section(run.summary, "others").split('<p class="lede">')[1].split("</p>")[0]
+        self.assertTrue(lede.startswith("30 rows in the file: "), lede)
+        self.assertIn(", 2 skipped (empty, no name or email, or a repeat of the headings)", lede)
+        counts = lede.split(": ", 1)[1].split(". ")[0]
+        self.assertEqual(sum(int(n) for n in re.findall(r"(\d+) ", counts)), 30)
         result = run_cli(str(FIXTURES / "kitchen_sink.csv"), "--as-of", "2026-11-30", "--out", str(self.tmp_dir()))
         self.assertIn("  Rows in the file:     30\n", result.stdout)
         self.assertIn("  Skipped (empty, no name or email, or a repeat of the headings): 2\n", result.stdout)
@@ -302,7 +305,7 @@ class Finding14NoJobIdTest(TempDirMixin, unittest.TestCase):
     def test_rules_section_says_so(self):
         out = self.tmp_dir()
         run_cli(str(SAMPLE), "--as-of", "2026-11-30", "--out", str(out))
-        rules = (out / "summary.html").read_text(encoding="utf-8").split("<h2>How 'stuck' is decided</h2>")[1]
+        rules = section((out / "summary.html").read_text(encoding="utf-8"), "rules")
         self.assertIn("The export has no job ID, so two openings with the same title and hiring manager "
                       "are treated as one.", rules)
 

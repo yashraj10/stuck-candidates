@@ -74,13 +74,17 @@ def assert_accounted(test, path: Path, run: Run) -> None:
 
 
 def assert_listed(test, path: Path, run: Run) -> None:
-    """Every stuck row is in its manager's draft (plain text and HTML), or on the page's "No hiring manager" list."""
+    """Every stuck row is in the summary page's one list (with its manager, or none), and every stuck row with a
+    hiring manager is in that manager's draft (plain text and HTML)."""
+    expected = Counter(
+        (str(i.row.line), escape(manager), escape(i.row.name or i.row.email))
+        for manager, items in run.result.by_manager.items() for i in items
+    )
+    test.assertEqual(Counter(list_rows(run.summary)), expected, f"{path.name}: the summary page's list")
     for manager, items in run.result.by_manager.items():
-        cells = Counter(escape(i.row.name or i.row.email) for i in items)
         if not manager:
-            section = run.summary.split('<section id="no-manager">')[1].split("</section>")[0]
-            test.assertEqual(Counter(re.findall(r"<tr><td>[^<]*</td><td>([^<]*)</td>", section)), cells, path.name)
             continue
+        cells = Counter(escape(i.row.name or i.row.email) for i in items)
         plain, html = run.manager_drafts[manager]
         lines = Counter(
             f"- {_one_line(i.row.name or i.row.email)}"
@@ -90,6 +94,24 @@ def assert_listed(test, path: Path, run: Run) -> None:
         test.assertEqual(Counter(line for line in plain.splitlines() if line.startswith("- ")), lines,
                          f"{path.name}: {manager}'s plain-text draft")
         test.assertEqual(Counter(re.findall(r"<tr><td>([^<]*)</td>", html)), cells, f"{path.name}: {manager}'s HTML draft")
+
+
+LIST_ROW = re.compile(r'<tbody class="c [^"]*" data-id="(\d+)" data-mgr="([^"]*)".*?<span class="nm" title="[^"]*">([^<]*)</span>')
+
+
+def list_rows(page: str) -> list[tuple[str, str, str]]:
+    """(spreadsheet row, hiring manager, name) for each row of the summary page's list, in page order."""
+    return LIST_ROW.findall(page)
+
+
+def section(page: str, section_id: str) -> str:
+    """The part of the summary page inside <section id="...">."""
+    return page.split(f'<section id="{section_id}">')[1].split("</section>")[0]
+
+
+def fold(page: str, heading: str) -> str:
+    """The table inside the folded group whose summary starts with `heading` (heading then its count)."""
+    return page.split(f'<summary>{heading}<span class="n">')[1].split("</details>")[0]
 
 
 def _one_line(text: str) -> str:

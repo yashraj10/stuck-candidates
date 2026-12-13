@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.pipeline_check import AS_OF, Run, assert_accounted, assert_told, run_pipeline
+from tests.pipeline_check import AS_OF, Run, assert_accounted, assert_told, fold, list_rows, run_pipeline
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures"
@@ -32,8 +32,7 @@ class PipelineTestCase(unittest.TestCase):
 class NoHiringManagerTest(PipelineTestCase):
     def test_blank_manager_goes_on_unassigned_list(self):
         run = self.run_fixture("messy_rows.csv", "blank_manager")
-        section = run.summary.split("<h2>No hiring manager</h2>")[1].split("<h2>")[0]
-        self.assertIn("Gus Hale", section)
+        self.assertIn("Gus Hale", [name for _, manager, name in list_rows(run.summary) if manager == ""])
         self.assertFalse(any("Gus Hale" in body for body in run.drafts.values()))
 
 
@@ -44,7 +43,8 @@ class NoStatusDateTest(PipelineTestCase):
         draft = run.drafts["email-jo-park.eml"]
         self.assertEqual(draft.count("Waiting: date missing"), 1)  # Ada Park: no date at all
         self.assertEqual(draft.count("Waiting: status date unreadable: soon"), 1)  # Bo Lind
-        self.assertIn("<summary>No status date, so the wait cannot be worked out: 1</summary>", run.summary)
+        self.assertIn('<summary>No status date, so the wait cannot be worked out<span class="n">1</span></summary>',
+                      run.summary)
 
 
 class MixedDateFormatsTest(PipelineTestCase):
@@ -64,13 +64,17 @@ class DuplicateCandidatesTest(PipelineTestCase):
 
     def test_copies_shown_with_the_kept_rows_spelling(self):
         run = self.run_fixture("duplicates.csv")
-        copies = run.summary.split("<summary>Exact copy of another row: 2</summary>")[1].split("</details>")[0]
-        self.assertIn("<tr><td>Amy Fox</td><td>Plumber</td><td>Offer Sent</td><td>4</td></tr>", copies)
+        copies = fold(run.summary, "Exact copy of another row")
+        self.assertTrue(copies.startswith("2</span>"))
+        self.assertIn('<tr><td class="r">Row 4</td><td>Amy Fox</td><td>Plumber</td><td>Offer Sent</td>', copies)
         self.assertNotIn("plumber", copies)
 
     def test_sample_names_on_track_candidates(self):
         run = self.run_file(ROOT / "data" / "sample_export.csv")
-        self.assertIn("<details><summary>On track: 14</summary>", run.summary)  # more than 10, so folded
+        on_track = fold(run.summary, "On track")
+        self.assertTrue(on_track.startswith("14</span>"))
+        self.assertIn('<tr><td class="r">Row 24</td><td>Tara Reyes</td><td>HVAC Technician</td><td>New candidate</td>'
+                      "<td>0 days</td></tr>", on_track)
 
 
 class SamePersonTwoJobsTest(PipelineTestCase):

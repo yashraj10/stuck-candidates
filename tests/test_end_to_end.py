@@ -44,12 +44,16 @@ class SampleRunTest(unittest.TestCase):
 
         summary = (out / "summary.html").read_text(encoding="utf-8")
         self.assertIn(
-            "<p>47 rows in the file:</p><ul><li>Stuck: 23</li><li>On track: 14</li>"
-            "<li>Finished (for example Rejected): 4</li><li>Exact copy of another row: 1</li>"
-            "<li>Older row, replaced by a newer one: 2</li>"
-            "<li>No status date, so the wait cannot be worked out: 3</li></ul>",
+            '<p class="lede">47 rows in the file: 23 stuck, 14 on track, 4 finished, 6 copies, older rows or rows '
+            "with no date. Every row is on the list above or in one of these groups.</p>",
             summary,
         )
+        for heading, n in (("On track", 14), ("Finished (for example Rejected)", 4), ("Exact copy of another row", 1),
+                           ("Older row, replaced by a newer one", 2),
+                           ("No status date, so the wait cannot be worked out", 3)):
+            self.assertIn(f'<summary>{heading}<span class="n">{n}</span></summary>', summary)
+        self.assertIn('<h1>Stuck candidates<span class="c">23</span></h1>', summary)
+        self.assertIn('<a class="btn cta" href="email-dana-wu.eml">Open draft</a>', summary)
 
         self.assertIn(f"Files written to {out}", result.stdout)
         self.assertIn(f"Summary page: {out / 'summary.html'}", result.stdout)

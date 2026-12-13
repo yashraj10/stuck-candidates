@@ -22,6 +22,7 @@ MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 EML_POLICY = email.policy.default.clone(linesep="\r\n")  # .eml files use CRLF line endings
 DRAFT_HEADER = "X-Stuck-Candidates"  # value "draft": marks a draft this tool wrote, so a rerun may replace it
 GENERATOR_META = '<meta name="generator" content="stuck-candidates">'  # the same mark on summary.html
+WRAP_OPEN = '<div class="wrap">'  # the summary page body starts here; the web version adds its notices after it
 
 # Plain-English heading per issue code, in the order the groups are shown.
 ISSUE_HEADINGS = {
@@ -53,9 +54,11 @@ class OutputError(Exception):
 
 
 NO_DECISION = "no_decision"  # a row the rules gave no disposition; should not happen, but never hide it
-OPEN_UP_TO = 10   # an "Everyone else, and why" group this long or shorter starts open
-LONG_GROUP = 20   # a "Data problems" group longer than this starts collapsed
+SEVERITY = {"b3": "Very late", "b2": "Late", "b1": "Due", "none": "No date"}  # always shown as words, not colour alone
+PAGE_SIZE = 100  # list rows the script shows before "Show 100 more"; the same number is PAGE in SUMMARY_SCRIPT
+FALLBACK_MIN_DAYS = 8  # only hand-made settings in tests lack default_min_days; load_config requires it
 
+# Plain styling for the HTML part of each email draft.
 CSS = """
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
        max-width: 1100px; margin: 2em auto; padding: 0 1em; color: #222; line-height: 1.4; }
@@ -91,35 +94,42 @@ def write_outputs(
         else:
             slugs.add(old.name[len("email-"):-len(".eml")])
 
+    eml_paths, links = [], {}
+    for manager, data in drafts_for(result, config):
+        path = out / f"email-{_unique_slug(manager, slugs)}.eml"
+        path.write_bytes(data)
+        eml_paths.append(path)
+        links[manager] = path.name
+    summary.write_text(render_summary(result, reader_issues, rows, config, source_name, links), encoding="utf-8")
+    return [summary, *eml_paths]
+
+
+# ---------- email drafts ----------
+
+def drafts_for(result: Result, config: dict) -> list[tuple[str, bytes]]:
+    """(hiring manager, .eml bytes) for each named manager with a stuck candidate, in the order of the result."""
     addresses = _manager_addresses(config)
     sender_text = config.get("office_manager_email", "")
     sender = _address("", sender_text) if isinstance(sender_text, str) and sender_text.strip() else None
-    drafts = []  # (manager, address text or "", problem with the address or "", items, file name)
-    eml_paths = []
+    drafts = []
     for manager, items in result.by_manager.items():
         if not manager or not items:
             continue
         raw_address = addresses.get(_key(manager), "")
         to = _address(manager, raw_address) if raw_address else None
-        if not raw_address:
-            problem = "no email address on file; add one to the settings file"
-        elif to is None:
-            problem = f"the email address on file ({raw_address}) is not valid; fix it in the settings file"
-        else:
-            problem = ""
-        path = out / f"email-{_unique_slug(manager, slugs)}.eml"
-        path.write_bytes(_draft(manager, items, result.as_of, to, sender).as_bytes(policy=EML_POLICY))
-        eml_paths.append(path)
-        drafts.append((manager, raw_address if to else "", problem, items, path.name))
-
-    summary.write_text(
-        _summary(result, reader_issues, rows, drafts, source_name, datetime.now(), out, config),
-        encoding="utf-8",
-    )
-    return [summary, *eml_paths]
+        drafts.append((manager, _draft(manager, items, result.as_of, to, sender).as_bytes(policy=EML_POLICY)))
+    return drafts
 
 
-# ---------- email drafts ----------
+def _address_problem(manager: str, config: dict) -> str:
+    """What is wrong with a manager's address in the settings, or "" when it can be used."""
+    raw_address = _manager_addresses(config).get(_key(manager), "")
+    if not raw_address:
+        return "No email address on file; add one to the settings file"
+    if _address(manager, raw_address) is None:
+        return f"The email address on file ({raw_address}) is not valid; fix it in the settings file"
+    return ""
+
 
 def _draft(
     manager: str, items: list[StuckItem], as_of: date, to: Optional[Address], sender: Optional[Address]
@@ -188,104 +198,276 @@ def _by_job(items: list[StuckItem]) -> list[tuple[str, list[StuckItem]]]:
 
 # ---------- summary page ----------
 
-def _summary(
-    result: Result, reader_issues: list[Issue], rows: list[Row], drafts: list, source_name: str, now: datetime,
-    out_dir: Path, config: dict,
+def render_summary(
+    result: Result, reader_issues: list[Issue], rows: list[Row], config: dict, source_name: str,
+    draft_links: dict[str, str], list_limit: Optional[int] = None,
 ) -> str:
+    """The summary page as text. `draft_links` maps each hiring manager to the href of their draft.
+
+    `list_limit` keeps only that many of the longest-stuck rows in the list (the web version uses it to
+    keep a page small); every number on the page still counts the whole file.
+    """
     issues = [*reader_issues, *result.issues]
-    unassigned = result.by_manager.get("", [])
-    parts = [
-        f"<h1>Stuck candidates: {escape(source_name)}</h1>",
-        f"<p>As of {_day(result.as_of)}. Generated {_day(now.date())} at {now:%H:%M}.</p>",
-        "<h2>What to do now</h2>",
-        _to_do_html(len(drafts), len(unassigned), len(issues), out_dir),
-    ]
+    items = _longest_first(result)
+    week = _day(result.as_of)
     counts = _disposition_counts(result, rows)
     skipped = sum(1 for i in reader_issues if i.code in SKIP_CODES)
-    parts += ["<h2>Totals</h2>", _totals_html(len(rows), skipped, counts)]
-    if counts.get(NO_DECISION):
-        parts.append(
-            f'<p class="warn">{counts[NO_DECISION]} rows were given no decision by the tool. '
-            "This is a fault in the tool; please report it.</p>"
-        )
-
-    parts.append("<h2>Email drafts written</h2>")
-    if drafts:
-        body = "".join(
-            f"<tr><td>{escape(manager)}</td><td>"
-            + (f'<span class="warn">{escape(problem)}</span>' if problem else escape(address))
-            + f"</td><td>{len(items)}</td><td>{escape(file_name)}</td></tr>"
-            for manager, address, problem, items, file_name in drafts
-        )
-        parts.append(
-            "<table><tr><th>Hiring manager</th><th>Email address</th><th>Applications</th><th>File</th></tr>"
-            f"{body}</table>"
-        )
-    elif not rows:
-        parts.append("<p>No drafts were written: the file had no candidates.</p>")
-    elif not any(result.by_manager.values()):
-        parts.append("<p>No drafts were written: nobody is stuck.</p>")
+    if items:
+        parts = [
+            _header_html(len(items), len(issues), len(rows) - len(items), week, config),
+            _numbers_html(items, result, config),
+            _drafts_html(result, config, draft_links),
+            _controls_html(items, result),
+            _no_manager_lede(result, rows),
+            _list_html(items if list_limit is None else items[:list_limit], config),
+        ]
     else:
-        parts.append("<p>No drafts were written: every stuck candidate has no hiring manager (see below).</p>")
-
-    parts.append('<section id="no-manager"><h2>No hiring manager</h2>')
-    parts.append(_no_manager_html(result, rows))
-    parts.append(_items_table(unassigned, show_job=True) + "</section>" if unassigned else "</section>")
-
-    if drafts:
-        parts.append("<h2>Each hiring manager's list</h2>")
-        parts.append('<p class="muted">The same lists as the email drafts, in case a draft will not open.</p>')
-        for manager, _, _, items, _ in drafts:
-            parts += [f"<h3>{escape(manager)} ({len(items)})</h3>", _items_table(items, show_job=True)]
-
-    parts += ['<section id="data-problems"><h2>Data problems</h2>', _issues_html(issues), "</section>"]
-    parts += ["<h2>Everyone else, and why</h2>", _left_out_html(result, rows)]
-    parts.append(_rules_html(config))
-    return _page(f"Stuck candidates: {source_name}", "\n".join(parts))
+        parts = [_nobody_html(rows, source_name, week, config)]
+    parts += [
+        _problems_html(issues, result, rows),
+        _others_html(result, rows, counts, skipped),
+        _rules_html(config),
+        f"<footer>Made from {escape(source_name)} by the stuck-candidates tool. "
+        "Nothing on this page has been sent to anyone.</footer>",
+    ]
+    return _summary_page(f"Stuck candidates, week of {week}", "".join(parts))
 
 
-def _to_do_html(n_drafts: int, n_unassigned: int, n_issues: int, out_dir: Path) -> str:
-    """Numbered steps from the real counts; a step whose count is zero is left out."""
-    steps = []
-    if n_drafts:
-        steps.append(
-            f"Send the {_count(n_drafts, 'email draft')}. They are in the folder "
-            f"{escape(str(out_dir))}, next to this page."
+def _longest_first(result: Result) -> list[StuckItem]:
+    """Every stuck application, the longest wait first, missing dates last, then by name."""
+    items = [i for group in result.by_manager.values() for i in group]
+    return sorted(items, key=lambda i: (i.days is None, -(i.days or 0), text_key(i.row.name or i.row.email),
+                                        i.row.line))
+
+
+def _general_limit(config: dict) -> int:
+    return config.get("default_min_days", FALLBACK_MIN_DAYS)
+
+
+def _band(days: Optional[int], config: dict) -> str:
+    """Severity band: "b3" Very late, "b2" Late, "b1" Due, "none" No date. Limits come from the settings."""
+    if days is None:
+        return "none"
+    general = _general_limit(config)
+    return "b3" if days >= 2 * general - 1 else "b2" if days >= general else "b1"
+
+
+def _days(n: int) -> str:
+    """'8 or more days', for sentences."""
+    return f"{n} or more days"
+
+
+def _definition(config: dict) -> str:
+    """One sentence saying when a candidate is stuck, built from the stages in the settings."""
+    general = _general_limit(config)
+    by_days: dict[int, list[str]] = {}
+    for stage in config.get("stages", []):
+        if not stage.get("closed") and stage["min_days"] != general:
+            by_days.setdefault(stage["min_days"], []).append(stage["status"])
+    if not by_days:
+        return f"A candidate is stuck after {_days(general)} in any stage."
+    special = ", ".join(f"{_days(n)} at {_either(names)}" for n, names in sorted(by_days.items()))
+    return f"A candidate is stuck after {special}, or {_days(general)} in any other stage."
+
+
+def _either(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} or {names[-1]}"
+
+
+def _header_html(n: int, n_issues: int, n_others: int, week: str, config: dict) -> str:
+    return (
+        f'<header><div><h1>Stuck candidates<span class="c">{n}</span></h1>'
+        f'<p class="def">{escape(_definition(config))}</p></div>'
+        f'<div class="side"><p>Week of {week}. <b>Nothing has been sent.</b></p>'
+        f'<a href="#problems">{_count(n_issues, "data problem")}</a><a href="#others">{n_others} not stuck</a>'
+        '<a href="#rules">The rules</a></div></header>'
+    )
+
+
+def _numbers_html(items: list[StuckItem], result: Result, config: dict) -> str:
+    """The four summary numbers; with the script on, each one filters the list."""
+    longest = max((i.days for i in items if i.days is not None), default=None)
+    very_late = sum(1 for i in items if _band(i.days, config) == "b3")
+    threshold = f"Waiting {2 * _general_limit(config) - 1} days or more"
+    buttons = [
+        ("all", str(len(items)), "stuck", ""),
+        ("longest", "None" if longest is None else f"{longest}<small> {'day' if longest == 1 else 'days'}</small>",
+         "longest wait", ""),
+        ("b3", str(very_late), threshold[:1].lower() + threshold[1:], f' data-label="{threshold}"'),
+        ("nomgr", str(len(result.by_manager.get("", []))), "with no hiring manager", ""),
+    ]
+    return '<ul class="sum" aria-label="Summary. Each number filters the list.">' + "".join(
+        f'<li><button type="button" data-q="{q}"{extra} aria-pressed="{str(q == "all").lower()}">'
+        f'<span class="v">{value}</span>{label}</button></li>'
+        for q, value, label, extra in buttons
+    ) + "</ul>"
+
+
+def _drafts_html(result: Result, config: dict, draft_links: dict[str, str]) -> str:
+    """One entry per hiring manager with a draft: name, count, any address problem and "Open draft"."""
+    parts = ['<div class="drafts"><span class="h">Drafts to send</span>']
+    taken: set[str] = set()
+    managers = [m for m, items in result.by_manager.items() if m and items]
+    for manager in managers:
+        items = result.by_manager[manager]
+        n, people = len(items), len({candidate_key(i.row) for i in items})
+        count = str(n) if people == n else f"{n} applications from {_count(people, 'candidate')}"
+        problem = _address_problem(manager, config)
+        name = escape(manager)
+        href = draft_links.get(manager)
+        # a data: link has no file name of its own, so the browser is given one to save it under
+        save_as = f' download="email-{_unique_slug(manager, taken)}.eml"' if href and href.startswith("data:") else ""
+        parts.append(
+            f'<span class="d"><span class="nm">{name}</span><span class="ct">{escape(count)}</span>'
+            + (f'<span class="warn">{escape(problem)}</span>' if problem else "")
+            + (f'<a class="btn cta" href="{escape(href)}"{save_as}>Open draft</a>' if href else "")
+            + f'<details class="more"><summary aria-label="More for {name}">&#8943;</summary><div class="menu">'
+            f'<button type="button" class="copym" data-m="{name}">Copy {name}\'s list as text</button>'
+            f'<button type="button" class="showm" data-m="{name}">Show only {name}</button></div></details></span>'
         )
-    if n_unassigned:
-        steps.append(f'<a href="#no-manager">Give {_count(n_unassigned, "stuck candidate")} a hiring manager</a>.')
-    if n_issues:
-        steps.append(f'<a href="#data-problems">Look over {_count(n_issues, "data problem")}</a>.')
-    if not steps:
-        return "<p>Nothing to do: nobody is stuck and the file has no data problems.</p>"
-    return "<ol>" + "".join(f"<li>{step}</li>" for step in steps) + "</ol>"
+    if not managers:
+        parts.append('<span class="ct">No drafts were written, because no stuck candidate has a hiring manager.</span>')
+    return "".join(parts) + "</div>"
 
 
-def _disposition_counts(result: Result, rows: list[Row]) -> dict[str, int]:
-    counts: dict[str, int] = {}
-    for row in rows:
-        disposition = result.dispositions.get(row.line, NO_DECISION)
-        counts[disposition] = counts.get(disposition, 0) + 1
-    return counts
+def _controls_html(items: list[StuckItem], result: Result) -> str:
+    """Search, filters and sort. Hidden until the script shows them: without it they would do nothing."""
+    managers = [m for m, group in result.by_manager.items() if m and group]
+    unassigned = result.by_manager.get("", [])
+    manager_options = "".join(
+        f'<option value="{escape(m)}">{escape(m)} ({len(result.by_manager[m])})</option>' for m in managers
+    ) + (f'<option value="">No hiring manager ({len(unassigned)})</option>' if unassigned else "")
+    stage_options = "".join(
+        f'<option value="{escape(s)}">{escape(s)}</option>' for s in sorted({i.row.status for i in items})
+    )
+    return (
+        '<div class="ctl" id="ctl" hidden><div class="row">\n'
+        '<label class="sr" for="q">Search name or role</label>'
+        '<input id="q" type="search" placeholder="Search name or role" autocomplete="off">\n'
+        '<button type="button" class="btn q" id="ftoggle" aria-expanded="false">Filters</button>\n'
+        '<label class="sr" for="fm">Hiring manager</label><select id="fm" class="f2">'
+        f'<option value="*">All hiring managers</option>{manager_options}</select>\n'
+        '<label class="sr" for="fs">Stage</label><select id="fs" class="f2">'
+        f'<option value="*">All stages</option>{stage_options}</select>\n'
+        '<label class="sr" for="so">Sort</label><select id="so" class="f2"><option value="days">Longest stuck first'
+        '</option><option value="daysasc">Shortest stuck first</option><option value="name">Name, A to Z</option>'
+        '<option value="mgr">Hiring manager</option></select>\n'
+        '<label class="t f2"><input type="checkbox" id="hd">Hide done</label></div>\n'
+        '<div class="st"><span id="chips"></span><span class="bulk" id="bulk"><b id="nsel"></b>'
+        '<button type="button" class="btn q" id="bdone">Mark done</button>'
+        '<button type="button" class="btn q" id="bundo">Mark not done</button>'
+        '<button type="button" class="btn q" id="bcopy">Copy</button>'
+        '<button type="button" class="btn q" id="bclear">Clear</button></span>'
+        '<span class="r" id="count" aria-live="polite"></span></div></div>'
+    )
 
 
-def _ordered(dispositions) -> list[str]:
-    """Known dispositions in the usual order, anything else after."""
-    return sorted(dispositions, key=lambda d: DISPOSITIONS.index(d) if d in DISPOSITIONS else len(DISPOSITIONS))
+def _no_manager_lede(result: Result, rows: list[Row]) -> str:
+    """The roll-up per job, shown above the list by the script when "no hiring manager" is chosen."""
+    if not result.by_manager.get(""):
+        return ""
+    return f'<div class="lede hide" id="nomgrlede">{_no_manager_html(result, rows)}</div>'
 
 
-def _totals_html(n_rows: int, skipped: int, counts: dict[str, int]) -> str:
-    """Every data row in the file: the rows read, by outcome, then the rows skipped."""
-    shown = "".join(f"<li>{escape(outcome_label(d))}: {counts[d]}</li>" for d in _ordered(counts) if counts[d])
-    if skipped:
-        shown += f"<li>{escape(SKIPPED_LABEL)}: {skipped}</li>"
-    n_rows += skipped
-    head = f"<p>{n_rows} {'row' if n_rows == 1 else 'rows'} in the file{':' if shown else '.'}</p>"
-    return head + (f"<ul>{shown}</ul>" if shown else "")
+def _list_html(items: list[StuckItem], config: dict) -> str:
+    """One table of every stuck application. Each row's details are in the page; the script folds them."""
+    head = (
+        '<table class="list" id="list"><thead><tr><th class="c1"><input type="checkbox" class="sel" id="all" '
+        'aria-label="Select all shown"></th><th class="c2">Candidate</th><th class="c3">Stage</th>'
+        '<th>Why they are stuck</th><th class="c5 num">Days stuck</th><th class="c6">Hiring manager</th>'
+        '<th class="c7">Next step</th><th class="c8"><span class="sr">Details</span></th></tr></thead>'
+    )
+    tail = (
+        '</table><div class="msg hide" id="nores"><p>No stuck candidate matches these filters.</p>'
+        '<button type="button" class="btn q" id="clr">Clear filters</button></div>'
+        f'<div id="morebox" class="hide"><button type="button" class="btn q" id="morebtn">'
+        f"Show {PAGE_SIZE} more</button></div>"
+    )
+    return head + "".join(_list_row(item, config) for item in items) + tail
+
+
+def _list_row(item: StuckItem, config: dict) -> str:
+    row = item.row
+    who, manager, job = escape(row.name or row.email), escape(row.hiring_manager), escape(row.job_title)
+    status, reason = escape(row.status), escape(item.reason)
+    band = _band(item.days, config)
+    action = escape(item.action if row.hiring_manager else "Assign a hiring manager first")
+    others = len(item.also_applying)
+    other_jobs = f'<span class="oth">+{_count(others, "other job")}</span>' if others else ""
+    if row.status_date:
+        dated = _day(row.status_date)
+    else:
+        dated = f"Unreadable: {row.raw_date}" if row.raw_date else "Missing"
+    details = [
+        ("Email", row.email or "None on file"),
+        ("Assessment score", "None" if row.score is None else str(row.score)),
+        ("Status date", dated),
+        ("Spreadsheet row", str(row.line)),
+    ]
+    if not row.hiring_manager:
+        details.append(("Then", item.action))
+    if item.also_applying:
+        details.append(("Also applying for", ", ".join(item.also_applying)))
+    detail_list = "".join(f"<div><dt>{escape(k)}</dt><dd>{escape(v)}</dd></div>" for k, v in details)
+    return (
+        f'<tbody class="c {band}" data-id="{row.line}" data-mgr="{manager}" data-stage="{status}" '
+        f'data-band="{band}" data-days="{-1 if item.days is None else item.days}" '
+        f'data-name="{escape((row.name or row.email).lower())}">'
+        f'<tr class="m"><td class="cb"><input type="checkbox" class="sel" aria-label="Select {who}"></td>'
+        f'<td><div class="one"><span class="nm" title="{who}">{who}</span><span class="tag">Done</span>{other_jobs}'
+        f'</div><div class="sub one" title="{job}">{job or "No job title"}</div></td>'
+        f'<td class="st2"><span class="cl" title="{status}">{status}</span></td>'
+        f'<td><span class="cl why" title="{reason}">{reason}</span></td>'
+        f'<td class="num dy"><span class="days">{"?" if item.days is None else item.days}</span>'
+        f'<span class="sev">{SEVERITY[band]}</span></td>'
+        f'<td class="mg"><span class="cl" title="{manager or "No hiring manager"}">{manager or "None"}</span></td>'
+        f'<td><span class="cl nx" title="{action}">{action}</span></td>'
+        f'<td class="ex"><button type="button" class="x" aria-expanded="false" aria-label="Details for {who}">'
+        f'</button></td></tr><tr class="dt"><td></td><td colspan="7"><dl>{detail_list}</dl></td></tr></tbody>'
+    )
+
+
+def _nobody_html(rows: list[Row], source_name: str, week: str, config: dict) -> str:
+    name = escape(source_name)
+    if not rows:
+        return (
+            f'<div class="empty"><h1>No candidates in this file</h1><p class="def">{name} has no candidate rows, '
+            "so there is nothing to check. No email drafts were written: the file had no candidates.</p></div>"
+        )
+    who = f"None of the {len(rows)} candidates in {name} is" if len(rows) > 1 else f"The one candidate in {name} is not"
+    return (
+        f'<div class="empty"><h1>Nobody is stuck this week</h1><p class="def">{who} stuck as of {week}. '
+        "No email drafts were written, because there is nothing to chase.</p>"
+        f'<p class="def">{escape(_definition(config))}</p></div>'
+    )
+
+
+def _problems_html(issues: list[Issue], result: Result, rows: list[Row]) -> str:
+    """Every data problem, grouped, each with its spreadsheet row; then the no-manager roll-up per job."""
+    parts = [
+        f'<section id="problems"><h2>Data problems in the spreadsheet ({len(issues)})</h2><p class="lede">',
+        "The tool kept going and nobody was lost. Fix these in Discovered when you can." if issues else "None found.",
+        "</p>",
+    ]
+    groups: dict[str, list[Issue]] = {}
+    for issue in issues:
+        groups.setdefault(issue.code, []).append(issue)
+    order = [c for c in ISSUE_HEADINGS if c in groups] + [c for c in groups if c not in ISSUE_HEADINGS]
+    for code in order:
+        heading = ISSUE_HEADINGS.get(code, code.replace("_", " ").capitalize())
+        body = "".join(
+            f'<tr><td class="r">{"Whole file" if i.line is None else f"Row {i.line}"}</td><td>{escape(i.message)}</td></tr>'
+            for i in groups[code]
+        )
+        parts.append(_fold(heading, len(groups[code]), f'<table class="p"><tbody>{body}</tbody></table>'))
+    roll_up = _no_manager_html(result, rows)
+    if roll_up:
+        parts.append(_fold("Candidates with no hiring manager, by job", None, f'<div class="p">{roll_up}</div>'))
+    return "".join(parts) + "</section>"
 
 
 def _no_manager_html(result: Result, rows: list[Row]) -> str:
-    """One line per job with candidates who have no hiring manager, then whether any are stuck."""
+    """One line per job with candidates who have no hiring manager, then whether any are stuck; "" if none."""
     jobs: dict[str, list] = {}  # job key -> [title as first written, candidates, stuck]
     for row in rows:
         # copies and older rows of an application are not extra candidates
@@ -295,7 +477,7 @@ def _no_manager_html(result: Result, rows: list[Row]) -> str:
     for item in result.by_manager.get("", []):
         jobs.setdefault(text_key(item.row.job_title), [item.row.job_title or "No job title", 0, 0])[2] += 1
     if not jobs:
-        return "<p>None.</p>"
+        return ""
     lines = []
     for title, n, n_stuck in sorted(jobs.values(), key=lambda job: -job[1]):
         if n == 1:
@@ -312,86 +494,98 @@ def _no_manager_html(result: Result, rows: list[Row]) -> str:
     return roll_up
 
 
-def _issues_html(issues: list[Issue]) -> str:
-    if not issues:
-        return "<p>No data problems found.</p>"
-    groups: dict[str, list[Issue]] = {}
-    for issue in issues:
-        groups.setdefault(issue.code, []).append(issue)
-    order = [c for c in ISSUE_HEADINGS if c in groups] + [c for c in groups if c not in ISSUE_HEADINGS]
-    parts = []
-    for code in order:
-        title = f"{ISSUE_HEADINGS.get(code, code.replace('_', ' ').capitalize())} ({len(groups[code])})"
-        body = "".join(
-            f"<tr><td>{'whole file' if i.line is None else i.line}</td><td>{escape(i.message)}</td></tr>"
-            for i in groups[code]
-        )
-        table = f"<table><tr><th>Spreadsheet row</th><th>Problem</th></tr>{body}</table>"
-        if len(groups[code]) > LONG_GROUP:
-            parts.append(_details(title, table, open_=False))
-        else:
-            parts.append(f"<h3>{escape(title)}</h3>{table}")
-    return "\n".join(parts)
+def _disposition_counts(result: Result, rows: list[Row]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for row in rows:
+        disposition = result.dispositions.get(row.line, NO_DECISION)
+        counts[disposition] = counts.get(disposition, 0) + 1
+    return counts
 
 
-def _left_out_html(result: Result, rows: list[Row]) -> str:
-    """Every row that is not stuck, named and grouped by outcome; on-track rows also show the days waited.
+def _ordered(dispositions) -> list[str]:
+    """Known dispositions in the usual order, anything else after."""
+    return sorted(dispositions, key=lambda d: DISPOSITIONS.index(d) if d in DISPOSITIONS else len(DISPOSITIONS))
 
-    Names, jobs and statuses are spelt as on the row that was kept, as in the drafts.
-    """
-    if not rows:
-        return "<p>None.</p>"
+
+def _others_html(result: Result, rows: list[Row], counts: dict[str, int], skipped: int) -> str:
+    """Every row in the file counted, then every row that is not stuck named in its group."""
+    stuck = counts.get("stuck", 0)
+    n_others = len(rows) - stuck
+    parts = [f'<section id="others"><h2>Everyone else ({n_others})</h2>']
+    total = len(rows) + skipped
+    if not total:
+        return "".join(parts) + '<p class="lede">None: the file has no rows.</p></section>'
+    on_track, closed = counts.get("on_track", 0), counts.get("closed", 0)
+    copies = sum(counts.get(d, 0) for d in ("duplicate", "superseded", "no_date"))
+    extra = [(counts.get("no_status", 0), "with no status"), (counts.get("future_date", 0), "dated in the future"),
+             (counts.get(NO_DECISION, 0), "given no decision"), (skipped, SKIPPED_LABEL[:1].lower() + SKIPPED_LABEL[1:])]
+    lede = (f"{_count(total, 'row')} in the file: {stuck} stuck, {on_track} on track, {closed} finished, "
+            f"{copies} copies, older rows or rows with no date"
+            + "".join(f", {n} {words}" for n, words in extra if n)
+            + ". Every row is on the list above or in one of these groups"
+            + (", and skipped rows are under data problems." if skipped else "."))
+    share = [(stuck, "var(--b2)"), (on_track, "var(--teal)"), (closed, "#9aa9ab"),
+             (total - stuck - on_track - closed, "#d5dddd")]
+    parts.append(
+        f'<p class="lede">{lede}</p><div class="filebar" role="img" aria-label="Share of rows in each group">'
+        + "".join(f'<i style="width:{n / total * 100:.2f}%;background:{colour}"></i>' for n, colour in share)
+        + "</div>"
+    )
+    if counts.get(NO_DECISION):
+        parts.append(f'<p class="warn">{counts[NO_DECISION]} rows were given no decision by the tool. '
+                     "This is a fault in the tool; please report it.</p>")
     groups: dict[str, list[Row]] = {}
-    for row in _with_first_spellings(rows):
+    for row in _with_first_spellings(rows):  # spelt as on the row that was kept, as in the drafts
         disposition = result.dispositions.get(row.line, NO_DECISION)
         if disposition != "stuck":
             groups.setdefault(disposition, []).append(row)
-    if not groups:
-        return "<p>Nobody else: every candidate is on a stuck list above.</p>"
-    parts = []
+    head = "<tr><th>Row</th><th>Candidate</th><th>Role</th><th>Stage</th><th>In that stage</th></tr>"
     for disposition in _ordered(groups):
-        group = groups[disposition]
-        on_track = disposition == "on_track"
         body = "".join(
-            "<tr>" + "".join(f"<td>{escape(c)}</td>" for c in (
-                row.name or row.email, row.job_title or "No job title", row.status or "No status", str(row.line),
-                *([str((result.as_of - row.status_date).days) if row.status_date else ""] if on_track else []),
+            f'<tr><td class="r">Row {row.line}</td>' + "".join(f"<td>{escape(c)}</td>" for c in (
+                row.name or row.email, row.job_title or "No job title", row.status or "No status",
+                _count((result.as_of - row.status_date).days, "day") if row.status_date else "No date",
             )) + "</tr>"
-            for row in group
+            for row in groups[disposition]
         )
-        head = "<th>Candidate</th><th>Job</th><th>Status</th><th>Spreadsheet row</th>"
-        head += "<th>Days waited</th>" if on_track else ""
-        table = f"<table><tr>{head}</tr>{body}</table>"
-        parts.append(_details(f"{outcome_label(disposition)}: {len(group)}", table, open_=len(group) <= OPEN_UP_TO))
-    return "\n".join(parts)
+        parts.append(_fold(outcome_label(disposition), len(groups[disposition]),
+                           f'<table class="p"><thead>{head}</thead><tbody>{body}</tbody></table>'))
+    return "".join(parts) + "</section>"
 
 
 def _rules_html(config: dict) -> str:
     """The stuck rules from the settings, so the office manager can see why someone is listed."""
-    stages = config.get("stages")
-    if not stages:  # only a hand-made settings dict in tests lacks stages; load_config requires them
-        return ""
     rules = []
-    for stage in stages:
+    for stage in config.get("stages", []):
         if stage.get("closed"):
-            rules.append((stage["status"], "Never: the application is finished", ""))
-            continue
-        when = f"{_count(stage['min_days'], 'day')} or more"
-        if stage.get("flag_without_date"):
-            when += ", or if the status date is missing"
-        rules.append((stage["status"], when, stage["action"]))
-    if "default_min_days" in config:
-        rules.append(("Any other status", f"{_count(config['default_min_days'], 'day')} or more", DEFAULT_ACTION))
+            rules.append((stage["status"], "Never. The application is finished.", ""))
+        else:
+            when = f"{_count(stage['min_days'], 'day')} or more"
+            rules.append((stage["status"], when + (", or no status date" if stage.get("flag_without_date") else ""),
+                          stage["action"]))
+    rules.append(("Any other stage", f"{_count(_general_limit(config), 'day')} or more", DEFAULT_ACTION))
     body = "".join("<tr>" + "".join(f"<td>{escape(c)}</td>" for c in rule) + "</tr>" for rule in rules)
     return (
-        "<h2>How 'stuck' is decided</h2>"
-        "<p>A candidate is stuck when they have been at the same status for at least the time below, "
-        "counted from the status date to the as-of date. The export has no job ID, so two openings with the "
-        "same title and hiring manager are treated as one.</p>"
-        "<table><tr><th>Status</th><th>Stuck after waiting</th><th>Next step</th></tr>"
-        f"{body}</table>"
-        '<p class="muted">These rules come from the settings file (config/default.json unless another '
-        "was chosen); change them there.</p>"
+        '<section id="rules"><h2>How stuck is decided</h2><p class="lede">Days are counted from the status date '
+        "to the week shown at the top. The export has no job ID, so two openings with the same title and hiring "
+        "manager are treated as one. These rules live in the settings file.</p><table class=\"p\"><thead>"
+        "<tr><th>Stage</th><th>Stuck after</th><th>Next step</th></tr></thead>"
+        f"<tbody>{body}</tbody></table></section>"
+    )
+
+
+def _fold(heading: str, n: Optional[int], body: str) -> str:
+    """A closed group the reader can open; everything in it is in the page."""
+    count = "" if n is None else f'<span class="n">{n}</span>'
+    return f'<details class="f"><summary>{escape(heading)}{count}</summary>{body}</details>'
+
+
+def _summary_page(title: str, body: str) -> str:
+    return (
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+        f'<meta name="viewport" content="width=device-width, initial-scale=1">{GENERATOR_META}'
+        f"<title>{escape(title)}</title><style>{SUMMARY_CSS}</style></head><body>{WRAP_OPEN}{body}</div>"
+        f"<script>{SUMMARY_SCRIPT}</script></body></html>\n"
     )
 
 
@@ -411,11 +605,6 @@ def _items_table(items: list[StuckItem], show_job: bool) -> str:
         body.append("<tr>" + "".join(f"<td>{escape(c)}</td>" for c in cells) + "</tr>")
     header = "".join(f"<th>{h}</th>" for h in head)
     return f"<table><tr>{header}</tr>{''.join(body)}</table>"
-
-
-def _details(summary: str, body: str, open_: bool) -> str:
-    """A section the reader can fold away; `summary` is plain text and stays visible."""
-    return f"<details{' open' if open_ else ''}><summary>{escape(summary)}</summary>{body}</details>"
 
 
 def _page(title: str, body: str) -> str:
@@ -483,3 +672,168 @@ def waiting(item: StuckItem) -> str:
 
 def _day(day: date) -> str:
     return f"{day.day} {MONTHS[day.month - 1]} {day.year}"
+
+
+# ---------- summary page styling and script ----------
+# Taken from the approved design. The script only adds filtering, sorting, selection, "show 100 more" and
+# remembering "done" ticks; the page is complete without it. Nothing from the CSV is ever put in the script.
+
+SUMMARY_CSS = r'''
+:root{--ink:#1d2b2e;--text:#3a474a;--soft:#5d6b6f;--line:#dfe6e6;--wash:#f3f7f7;--teal:#17705f;--cta:#ff9f2c;--ctad:#f08a0b;--b1:#8a6100;--b2:#b4500b;--b3:#b3261e;--s:13px;--m:15px;--l:26px}
+*{box-sizing:border-box} html{scroll-behavior:smooth} @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:#fff;color:var(--text);font:400 var(--m)/1.5 Poppins,"Avenir Next",Avenir,"Century Gothic","Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px 64px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+a{color:var(--teal)} b,strong,th,h1,h2{font-weight:600}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px;border-radius:4px}
+header{display:flex;gap:16px 40px;justify-content:space-between;flex-wrap:wrap;padding:32px 0 0}
+h1{font-size:var(--l);line-height:1.2;margin:0;color:var(--ink)} h1 .c{color:var(--soft);font-weight:400;margin-left:8px}
+.def{margin:8px 0 0;max-width:62ch} .side{text-align:right;font-size:var(--s);color:var(--soft)} .side p{margin:0 0 8px;color:var(--ink);font-size:var(--m)}
+.side a{margin-left:16px;white-space:nowrap}
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 0;padding:0;list-style:none}
+.sum button{font:inherit;text-align:left;background:none;border:0;border-radius:8px;padding:8px 24px 8px 8px;cursor:pointer;color:var(--soft);font-size:var(--s);min-width:150px}
+.sum button:hover{background:var(--wash)} .sum button[aria-pressed=true]{background:var(--wash);box-shadow:inset 0 -3px 0 var(--teal)}
+.sum .v{display:block;font-size:var(--l);line-height:1.2;font-weight:600;color:var(--ink)} .sum .v small{font-size:var(--m);font-weight:400}
+.drafts{display:flex;gap:8px 32px;align-items:center;flex-wrap:wrap;margin:16px 0 0;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.drafts .h{font-weight:600;color:var(--ink)} .d{display:flex;gap:8px;align-items:center} .d .nm{color:var(--ink)} .d .ct{color:var(--soft);font-size:var(--s)}
+.btn{font:inherit;font-weight:600;font-size:var(--s);cursor:pointer;border-radius:999px;padding:6px 16px;text-decoration:none;border:1px solid transparent;display:inline-block}
+.btn.cta{background:var(--cta);color:var(--ink)} .btn.cta:hover{background:var(--ctad)}
+.btn.q{background:#fff;border-color:#aebbbb;color:var(--ink)} .btn.q:hover{background:var(--wash)}
+.warn{color:var(--b3);font-size:var(--s)}
+.more{position:relative} .more summary{list-style:none;cursor:pointer;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--soft)} .more summary::-webkit-details-marker{display:none}
+.more summary:hover{background:var(--wash)} .more[open] .menu{position:absolute;right:0;top:36px;z-index:9;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(29,43,46,.16);padding:8px;min-width:190px}
+.menu button{font:inherit;font-size:var(--s);background:none;border:0;padding:8px;width:100%;text-align:left;cursor:pointer;border-radius:4px;color:var(--ink)} .menu button:hover{background:var(--wash)}
+.ctl{position:sticky;top:0;z-index:5;background:#fff;padding:16px 0 8px;margin-top:8px}
+.ctl .row{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap}
+.ctl input[type=search],.ctl select{font:inherit;font-size:var(--s);color:var(--ink);height:40px;border:1px solid #aebbbb;border-radius:8px;background:#fff;padding:0 12px}
+.ctl input[type=search]{flex:1 1 220px;max-width:320px} .ctl label.t{font-size:var(--s);display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+.ctl input[type=checkbox],.sel{width:16px;height:16px;accent-color:var(--teal);cursor:pointer}
+#ftoggle{display:none}
+.st{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:32px;margin-top:8px;font-size:var(--s);color:var(--soft)}
+.chip{font:inherit;font-size:var(--s);border:1px solid #aebbbb;background:#fff;border-radius:999px;padding:2px 8px 2px 12px;cursor:pointer;color:var(--ink)} .chip::after{content:" \00d7";color:var(--soft)} .chip:hover{background:var(--wash)}
+.st .r{margin-left:auto} .bulk{display:none;gap:8px;align-items:center;color:var(--ink)} .bulk.on{display:flex}
+table.list{border-collapse:collapse;width:100%;table-layout:fixed}
+.list th{font-size:var(--s);color:var(--soft);text-align:left;padding:8px;border-bottom:1px solid var(--ink);white-space:nowrap}
+.list td{padding:8px;vertical-align:top;height:64px} .list tbody.c>tr.m>td{border-top:1px solid var(--line)} .list tbody.c:first-of-type>tr.m>td{border-top:0}
+.list tbody.c:hover>tr.m{background:var(--wash)} .list .num{text-align:right}
+.c1{width:40px}.c2{width:19%}.c3{width:13%}.c5{width:92px}.c6{width:12%}.c7{width:19%}.c8{width:40px}
+.cl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden} .one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm{color:var(--ink);font-weight:600} .sub{font-size:var(--s);color:var(--soft)} .oth{font-size:var(--s);color:var(--teal);margin-left:8px;font-weight:400;white-space:nowrap}
+.days{font-weight:600;color:var(--ink);white-space:nowrap} .sev{display:block;font-size:var(--s);font-weight:600}
+.b3 .sev{color:var(--b3)} .b2 .sev{color:var(--b2)} .b1 .sev{color:var(--b1)} .none .sev{color:var(--soft)}
+.sev::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:currentColor}
+.none .sev::before{background:none;border:1.5px solid currentColor}
+.x{font:inherit;background:none;border:0;cursor:pointer;width:32px;height:32px;border-radius:50%;color:var(--soft);display:none} .x:hover{background:var(--wash)}
+.js .x{display:inline-grid;place-items:center} .x::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-top:-4px}
+.x[aria-expanded=true]::before{transform:rotate(-135deg);margin-top:4px}
+tr.dt td{height:auto;padding:0 8px 16px;font-size:var(--s);color:var(--text)} .js tr.dt{display:none} .js tbody.open tr.dt{display:table-row}
+.dt dl{display:flex;gap:8px 32px;flex-wrap:wrap;margin:0;padding:8px 16px;background:var(--wash);border-radius:8px} .dt dt{color:var(--soft)} .dt dd{margin:0;color:var(--ink)}
+tbody.done>tr.m{opacity:.5} tbody.done .nm{text-decoration:line-through} .tag{display:none;font-size:var(--s);font-weight:400;color:var(--soft);margin-left:8px} tbody.done .tag{display:inline}
+.hide{display:none!important} .msg{padding:40px 8px;text-align:center;color:var(--ink)} .msg p{margin:0 0 16px}
+#morebox{text-align:center;padding:16px}
+h2{font-size:var(--m);color:var(--ink);margin:48px 0 4px} .lede{margin:0 0 8px;font-size:var(--s);color:var(--soft);max-width:80ch}
+details.f{border-top:1px solid var(--line)} details.f summary{cursor:pointer;padding:12px 8px;color:var(--ink)} details.f summary .n{color:var(--soft);margin-left:8px}
+table.p{border-collapse:collapse;width:100%;font-size:var(--s);margin-bottom:12px} .p td,.p th{padding:6px 8px;text-align:left;vertical-align:top} .p th{color:var(--soft);font-weight:600} .p .r{white-space:nowrap;color:var(--soft);width:96px}
+.filebar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:8px 0;max-width:560px} .filebar i{display:block;height:100%}
+footer{margin-top:48px;font-size:var(--s);color:var(--soft)}
+.empty{padding:64px 0} .empty h1{margin-bottom:8px}
+@media (max-width:860px){header{display:block}.side{text-align:left;margin-top:16px}.side a{margin:0 16px 0 0}
+ #ftoggle{display:inline-block}.js .ctl .f2{display:none}.js .ctl.openf .f2{display:inline-flex}.ctl{position:static}
+ .list,.list tbody,.list tr,.list td{display:block;width:auto}.list thead{display:none}.list td{height:auto;padding:0 8px 0 40px}
+ .list tr.m{position:relative;padding:12px 0}.list tbody.c>tr.m>td{border-top:0}.list tbody.c>tr.m{border-top:1px solid var(--line)}.list tbody.c:first-of-type>tr.m{border-top:0}.cl{display:inline}.one{white-space:normal}tbody.c:not(.none) .days::after{content:" days"}.sum{display:grid;grid-template-columns:1fr 1fr}.sum button{min-width:0;width:100%}.list td.cb{position:absolute;left:0;top:12px;padding:0 8px}.list td.ex{position:absolute;right:0;top:4px;padding:0}
+ .list td.dy{padding-top:4px}.list .num{text-align:left}.sev{display:inline;margin-left:8px}.list td.mg::before{content:"Hiring manager: ";color:var(--soft)}.list td.st2::before{content:"Stage: ";color:var(--soft)}
+ .js tbody.open tr.dt{display:block}tr.dt td{padding:0 8px 12px 40px}}
+@media print{.ctl,.drafts .btn,.more,.x,.cb,.c1,.c8,.ex,#morebox,.side a{display:none!important}body{font-size:10pt}.wrap{max-width:none;padding:0}
+ tr.dt{display:table-row!important}tbody.c{break-inside:avoid}.hide{display:revert!important}details.f>*{display:block}h2{break-after:avoid}}
+:root{--deep:#0f3833;--mint:#e7f4f4;--teal2:#33b29c;--line:#d5e3e2;--wash:#f1f8f8}
+body{background:var(--mint);font-family:"Avenir Next",Avenir,Poppins,"Century Gothic","Segoe UI",system-ui,sans-serif;font-size:16px}
+:root{--s:14px;--m:16px;--l:30px}
+header{background:var(--deep);box-shadow:0 0 0 100vmax var(--deep);clip-path:inset(0 -100vmax);padding:40px 0 88px;color:#cfe9e4}
+h1{color:#fff;font-size:34px;font-weight:700;letter-spacing:-.01em} h1 .c{color:#7fd6c5;font-weight:600}
+.def{color:#cfe9e4} .side{color:#cfe9e4} .side p{color:#fff} .side a{color:#9be3d5}
+.sum{margin:-56px 0 0;gap:16px;display:grid;grid-template-columns:repeat(4,1fr)}
+.sum{position:relative;z-index:1} .c5{width:124px} .sev{white-space:nowrap} .c2{width:18%}.c3{width:12%}.c6{width:12%}.c7{width:18%}
+.sum button{width:100%;min-width:0;background:#fff;border-radius:18px;padding:18px 20px;box-shadow:0 6px 22px rgba(15,56,51,.13);border:2px solid transparent;font-size:var(--m);color:var(--text);transition:border-color .15s,transform .15s}
+.sum button:hover{background:#fff;border-color:var(--teal2);transform:translateY(-2px)}
+.sum button[aria-pressed=true]{background:#fff;box-shadow:0 6px 22px rgba(15,56,51,.13);border-color:var(--teal)}
+.sum .v{font-size:44px;font-weight:700;color:var(--teal);line-height:1.1} .sum .v small{font-size:18px;font-weight:600}
+.drafts{background:#fff;border:0;border-radius:18px;padding:14px 20px;margin-top:16px}
+.btn{padding:8px 18px;font-size:var(--s)} .btn.cta{color:#3b2400}
+.ctl{background:rgba(231,244,244,.95);backdrop-filter:blur(6px);margin-top:12px}
+.ctl input[type=search],.ctl select{border:2px solid transparent;border-radius:999px;height:44px;padding:0 18px;box-shadow:0 1px 3px rgba(15,56,51,.12)}
+.ctl input[type=search]{padding-left:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235d6b6f' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M21 21l-4.3-4.3'/%3E%3C/svg%3E") 15px 50%/17px no-repeat}
+.ctl input[type=search]:focus,.ctl select:focus{outline:0;border-color:var(--teal2)}
+.chip{border-color:var(--line);padding:4px 10px 4px 14px} .btn.q{border-color:var(--line)}
+table.list{background:#fff;border-radius:18px;border-collapse:separate;border-spacing:0;box-shadow:0 2px 10px rgba(15,56,51,.07)}
+.list th{border-bottom:1px solid var(--line);padding:14px 8px 10px} .list th:first-child,.list td:first-child{padding-left:20px} .list th:last-child,.list td:last-child{padding-right:16px}
+.c1{width:52px}.c8{width:52px}
+.list tbody.c:hover>tr.m{background:#f6fbfb} .list tbody.c:last-of-type>tr:last-child>td:first-child{border-bottom-left-radius:18px} .list tbody.c:last-of-type>tr:last-child>td:last-child{border-bottom-right-radius:18px}
+.days{font-size:20px;font-weight:700} .b3 .days{color:var(--b3)} .b2 .days{color:var(--b2)} .b1 .days{color:var(--b1)}
+.dt dl{background:var(--mint)}
+.msg{background:#fff;border-radius:18px}
+h2{font-size:20px;margin-top:40px} details.f{background:#fff;border:0;border-radius:14px;margin-top:10px} details.f summary{padding:14px 20px;font-weight:600} table.p td,table.p th{padding-left:20px}
+#rules table.p{background:#fff;border-radius:14px}
+.empty{background:var(--deep);box-shadow:0 0 0 100vmax var(--deep);clip-path:inset(0 -100vmax);color:#cfe9e4;padding:56px 0} .empty .def{color:#cfe9e4}
+@media (max-width:860px){.sum{grid-template-columns:1fr 1fr;margin-top:-48px}.sum .v{font-size:32px}header{padding:28px 0 72px}h1{font-size:28px}.list th:first-child,.list td:first-child{padding-left:8px}.list tr.m{padding:12px 12px 12px 8px}}
+@media print{body{background:#fff}header,.empty{background:#fff;box-shadow:none;color:#000;padding:0 0 12px}h1,.side p{color:#000}.def,.side{color:#333}.sum{margin-top:0}.sum button,table.list,.drafts,details.f{box-shadow:none;border:1px solid #bbb}}
+'''
+
+SUMMARY_SCRIPT = r'''
+(function(){var D=document,$=function(s,r){return [].slice.call((r||D).querySelectorAll(s))},id=function(i){return D.getElementById(i)};
+var list=id('list');if(!list)return;D.documentElement.classList.add('js');id('ctl').hidden=false;
+var q=id('q'),fm=id('fm'),fs=id('fs'),so=id('so'),hd=id('hd'),chips=id('chips'),count=id('count'),quick='all',limit=100,PAGE=100;
+var all=$('tbody.c',list),KEY='stuck-done:'+D.title,done={};try{done=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}}
+var maxd=Math.max.apply(null,all.map(function(b){return +b.dataset.days}));
+all.forEach(function(b){if(done[b.dataset.id])b.classList.add('done')});
+function sorted(){var k=so.value,a=all.slice();a.sort(function(x,y){var dx=+x.dataset.days,dy=+y.dataset.days;
+ if(k==='name')return x.dataset.name<y.dataset.name?-1:1;
+ if(k==='mgr'){var mx=x.dataset.mgr||'\uffff',my=y.dataset.mgr||'\uffff';if(mx!==my)return mx<my?-1:1}
+ if(k==='daysasc'){if((dx<0)!==(dy<0))return dx<0?1:-1;return dx-dy||(x.dataset.name<y.dataset.name?-1:1)}
+ if((dx<0)!==(dy<0))return dx<0?1:-1;return dy-dx||(x.dataset.name<y.dataset.name?-1:1)});return a}
+function match(b){var t=q.value.trim().toLowerCase();
+ if(t&&b.querySelector('tr.m').textContent.toLowerCase().indexOf(t)<0)return false;
+ if(fm.value!=='*'&&b.dataset.mgr!==fm.value)return false; if(fs.value!=='*'&&b.dataset.stage!==fs.value)return false;
+ if(hd.checked&&b.classList.contains('done'))return false;
+ if(quick==='b3'&&b.dataset.band!=='b3')return false; if(quick==='longest'&&+b.dataset.days!==maxd)return false; return true}
+function chip(label,fn){var c=D.createElement('button');c.type='button';c.className='chip';c.textContent=label;c.setAttribute('aria-label','Remove filter: '+label);c.onclick=function(){fn();render()};chips.appendChild(c)}
+function render(){var a=sorted(),shown=0,total=0;
+ a.forEach(function(b){list.appendChild(b);var ok=match(b);if(ok)total++;var vis=ok&&shown<limit;if(vis)shown++;b.classList.toggle('hide',!vis);if(!ok)b.querySelector('.sel').checked=false});
+ chips.textContent='';var any=false;
+ if(q.value.trim()){any=true;chip('"'+q.value.trim()+'"',function(){q.value=''})}
+ if(fm.value!=='*'){any=true;chip(fm.value||'No hiring manager',function(){fm.value='*';if(quick==='nomgr')quick='all'})}
+ if(fs.value!=='*'){any=true;chip(fs.value,function(){fs.value='*'})}
+ if(quick==='b3'){any=true;chip(D.querySelector('.sum [data-q=b3]').dataset.label,function(){quick='all'})}
+ if(quick==='longest'){any=true;chip('Longest wait',function(){quick='all'})}
+ if(hd.checked){any=true;chip('Hiding done',function(){hd.checked=false})}
+ if(any)chips.insertBefore(D.createTextNode('Filtered by: '),chips.firstChild);
+ var nd=all.filter(function(b){return b.classList.contains('done')}).length;
+ count.textContent=(any?'Showing '+total+' of '+all.length+'. ':'')+nd+' of '+all.length+' done';
+ id('nores').classList.toggle('hide',total>0);list.classList.toggle('hide',total===0);
+ id('morebox').classList.toggle('hide',total<=shown);
+ var nl=id('nomgrlede');if(nl)nl.classList.toggle('hide',fm.value!=='');
+ $('.sum button').forEach(function(b){var k=b.dataset.q,on=k==='all'?!any:k==='nomgr'?fm.value==='':k===quick;b.setAttribute('aria-pressed',on)});
+ bulk()}
+function selected(){return all.filter(function(b){return !b.classList.contains('hide')&&b.querySelector('.sel').checked})}
+function bulk(){var s=selected();id('bulk').classList.toggle('on',s.length>0);id('nsel').textContent=s.length+' selected';
+ var vis=all.filter(function(b){return !b.classList.contains('hide')});id('all').checked=vis.length>0&&s.length===vis.length}
+function text(b){var g=function(s){return b.querySelector(s).textContent};return '- '+g('.nm')+' ('+g('.sub')+', '+g('.st2')+'): '+g('.why')+'. '+(+b.dataset.days<0?'No status date':b.dataset.days+' days')+'. Next: '+g('.nx')+'.'}
+function copy(lines,btn){var t=lines.join('\n');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){var o=btn.textContent;btn.textContent='Copied';setTimeout(function(){btn.textContent=o},1400)},function(){})}
+function reset(){q.value='';fm.value='*';fs.value='*';hd.checked=false;quick='all';limit=PAGE}
+[q,fm,fs,so,hd].forEach(function(el){el.addEventListener(el===q?'input':'change',function(){limit=PAGE;if(el===fm&&quick==='nomgr')quick='all';render()})});
+$('.sum button').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.q;reset();if(k==='nomgr')fm.value='';else if(k!=='all')quick=k;so.value='days';render()})});
+id('clr').onclick=function(){reset();render()};id('morebtn').onclick=function(){limit+=PAGE;render()};
+id('ftoggle').onclick=function(){var o=id('ctl').classList.toggle('openf');this.setAttribute('aria-expanded',o)};
+list.addEventListener('click',function(ev){var x=ev.target.closest('.x');if(!x)return;var b=x.closest('tbody');var o=b.classList.toggle('open');x.setAttribute('aria-expanded',o)});
+list.addEventListener('change',function(ev){if(ev.target.id==='all'){var on=ev.target.checked;all.forEach(function(b){if(!b.classList.contains('hide'))b.querySelector('.sel').checked=on})}bulk()});
+function mark(v){selected().forEach(function(b){b.classList.toggle('done',v);if(v)done[b.dataset.id]=1;else delete done[b.dataset.id];b.querySelector('.sel').checked=false});save();render()}
+id('bdone').onclick=function(){mark(true)};id('bundo').onclick=function(){mark(false)};
+id('bclear').onclick=function(){all.forEach(function(b){b.querySelector('.sel').checked=false});bulk()};
+id('bcopy').onclick=function(){copy(selected().map(text),this)};
+$('.copym').forEach(function(b){b.onclick=function(){var m=b.dataset.m;copy([m].concat(sorted().filter(function(x){return x.dataset.mgr===m}).map(text)),b)}});
+$('.showm').forEach(function(b){b.onclick=function(){reset();fm.value=b.dataset.m;render();b.closest('details').open=false;list.scrollIntoView()}});
+D.addEventListener('click',function(ev){$('.more[open]').forEach(function(d){if(!d.contains(ev.target))d.open=false})});
+var keep;window.addEventListener('beforeprint',function(){keep=so.value;so.value='mgr';var l=limit;limit=1e9;render();limit=l});
+window.addEventListener('afterprint',function(){if(keep){so.value=keep;render()}});
+render()})();
+'''
