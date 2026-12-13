@@ -57,6 +57,7 @@ class OutputError(Exception):
 NO_DECISION = "no_decision"  # a row the rules gave no disposition; should not happen, but never hide it
 SEVERITY = {"b3": "Very late", "b2": "Late", "b1": "Due", "none": "No date"}  # always shown as words, not colour alone
 GMAIL_COMPOSE = "https://mail.google.com/mail/"  # Gmail's new-message page; ?view=cm&fs=1 opens it full size
+PASTE_HINT = "Paste the copied list here (Cmd+V on Mac, Ctrl+V on Windows), then delete this line."
 PAGE_SIZE = 100  # list rows the script shows before "Show 100 more"; the same number is PAGE in SUMMARY_SCRIPT
 FALLBACK_MIN_DAYS = 8  # only hand-made settings in tests lack default_min_days; load_config requires it
 
@@ -181,12 +182,14 @@ def _plain_body(name: str, opening: str, closing: str, items: list[StuckItem]) -
 
 
 def _gmail_link(manager: str, items: list[StuckItem], as_of: date, config: dict) -> str:
-    """A link that opens a new Gmail message with the address and subject filled in. It never carries the body
-    or anything about a candidate: links end up in browser history and server logs."""
+    """A link that opens a new Gmail message with the address and subject filled in, and a body that only says
+    where to paste. It never carries the email text or anything about a candidate: links end up in browser history
+    and server logs."""
     raw_address = _manager_addresses(config).get(_key(manager), "")
     to = _address(manager, raw_address) if raw_address else None
     query = "view=cm&fs=1" + (f"&to={quote(to.addr_spec, safe='')}" if to else "")
-    return f"{GMAIL_COMPOSE}?{query}&su={quote(_wording(manager, items, as_of)[0], safe='')}"
+    return (f"{GMAIL_COMPOSE}?{query}&su={quote(_wording(manager, items, as_of)[0], safe='')}"
+            f"&body={quote(PASTE_HINT, safe='')}")
 
 
 def _plain_item(item: StuckItem) -> list[str]:

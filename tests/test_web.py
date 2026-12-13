@@ -64,7 +64,10 @@ class UploadPageTest(unittest.TestCase):
         self.assertEqual(headers["Content-Type"], "text/html; charset=utf-8")
         self.assertIn("Demo. Use made-up data only. Your file is checked in memory and is not stored.", page)
         self.assertIn('<input type="file" id="file"', page)
-        self.assertIn(f'<input type="date" id="asof" value="{date.today().isoformat()}">', page)
+        # the date comes from the user's own clock, set by the page's script, not from the server's
+        self.assertIn('<input type="date" id="asof" required>', page)
+        self.assertIn("id('asof').value=today();", page)
+        self.assertIn("t.getFullYear()+'-'+two(t.getMonth()+1)+'-'+two(t.getDate())", page)
         self.assertIn('id="try">Try the sample file</button>', page)
         self.assertIn("'sample_export.csv','2026-11-30'", page)
         # the sample is in the page, escaped, for the sample button to send
@@ -116,6 +119,14 @@ class UploadPageTest(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn(escape(str(raised.exception)), page)
         self.assertIn("The file has no &#x27;Status&#x27; column", page)
+
+    def test_no_date_gets_400(self):
+        for query in ("", "as_of="):
+            with self.subTest(query=query):
+                status, headers, page = check(SAMPLE.read_bytes(), query)
+                self.assertEqual(status, 400)
+                self.assertIn("The check needs the date to check as of; choose it with the date picker.", page)
+                self.assertEqual(headers["X-Robots-Tag"], "noindex")
 
     def test_bad_date_gets_400(self):
         status, _, page = check(SAMPLE.read_bytes(), "as_of=30/11/2026")

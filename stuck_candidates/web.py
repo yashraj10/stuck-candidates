@@ -6,7 +6,7 @@ contents) is logged or printed.
 from __future__ import annotations
 
 import base64
-from datetime import date, datetime
+from datetime import datetime
 from html import escape
 from pathlib import Path
 from typing import Callable, Optional
@@ -70,6 +70,9 @@ function send(body,name,day){say('Checking '+name+'...');
  .then(function(r){return r.text()})
  .then(function(page){D.open();D.write(page);D.close();window.scrollTo(0,0)},
   function(){say('The file could not be sent. Check your internet connection and try again.')})}
+function today(){var t=new Date(),two=function(n){return (n<10?'0':'')+n};  // the user's own clock, not the server's
+ return t.getFullYear()+'-'+two(t.getMonth()+1)+'-'+two(t.getDate())}
+id('asof').value=today();
 file.addEventListener('change',function(){choose(file.files[0])});
 ['dragenter','dragover'].forEach(function(e){drop.addEventListener(e,function(ev){ev.preventDefault();
  drop.classList.add('over')})});
@@ -96,7 +99,7 @@ def app(environ: dict, start_response: Callable) -> list[bytes]:
                                                            "request."), [("Allow", ", ".join(ROUTES[path]))])
     try:
         if method == "GET":
-            return _respond(start_response, 200, upload_page(date.today()))
+            return _respond(start_response, 200, upload_page())
         return _check(environ, start_response)
     except Exception:  # never show a traceback or anything from the file; nothing is logged either
         return _respond(start_response, 500, _message_page(
@@ -130,8 +133,12 @@ def _check(environ: dict, start_response: Callable) -> list[bytes]:
     # the name comes in a header, so it stays out of the address and out of request logs
     name = " ".join(unquote(environ.get("HTTP_X_FILE_NAME", "")).split())[:200] or "upload.csv"
     as_of_text = (query.get("as_of") or [""])[0]
+    if not as_of_text:  # the page sends the date from the user's own clock; the server's may be a day out
+        return _respond(start_response, 400, _message_page(
+            "No date to check as of", "The check needs the date to check as of; choose it with the date picker.",
+            back=True))
     try:
-        as_of = datetime.strptime(as_of_text, "%Y-%m-%d").date() if as_of_text else date.today()
+        as_of = datetime.strptime(as_of_text, "%Y-%m-%d").date()
     except ValueError:
         return _respond(start_response, 400, _message_page(
             "The date could not be read", "The as-of date could not be read; choose it again with the date picker.",
@@ -193,8 +200,9 @@ def _too_big(start_response: Callable) -> list[bytes]:
         "This file is too big for the web version", TOO_BIG, back=True))
 
 
-def upload_page(today: date) -> str:
-    """The upload page. The bundled sample is in a hidden text box so "Try the sample file" can send it."""
+def upload_page() -> str:
+    """The upload page. The bundled sample is in a hidden text box so "Try the sample file" can send it.
+    The as-of date is filled in by the page's script from the user's own clock."""
     sample = escape(SAMPLE.read_text(encoding="utf-8-sig"))
     body = (
         '<header><div><h1>Stuck candidates</h1><p class="def">Upload the applicant export from Discovered (a CSV '
@@ -203,7 +211,7 @@ def upload_page(today: date) -> str:
         f'<p class="notice">{NOTICE}</p></div></header>'
         '<div class="card"><label class="drop" id="drop" for="file"><b>Drop your CSV file here</b>'
         'or choose it<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv"></label>'
-        f'<div class="go"><label for="asof">Check as of <input type="date" id="asof" value="{today.isoformat()}">'
+        '<div class="go"><label for="asof">Check as of <input type="date" id="asof" required>'
         '</label><button type="button" class="btn cta" id="go">Check the file</button>'
         '<button type="button" class="btn q" id="try">Try the sample file</button></div>'
         f'<p id="msg" aria-live="polite"></p><p id="toobig" hidden>{escape(TOO_BIG)}</p>'

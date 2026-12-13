@@ -672,7 +672,7 @@ if __name__ == "__main__":
 
 
 class GmailTests(OutputTests):
-    """Follow-up to prompt 10: "Write in Gmail" beside each draft. The link carries the address and subject only; the email
+    """Follow-up to prompt 10: "Write in Gmail" beside each draft. The link carries the address, subject and a paste hint; the email
     text sits escaped in a hidden box per manager, which the script copies (or shows) when the link is clicked."""
 
     def page(self, result, config=None, links=None):
@@ -701,7 +701,7 @@ class GmailTests(OutputTests):
             out[manager] = (msg["Subject"], msg.get_body(("plain",)).get_content().replace("\r\n", "\n"))
         return out
 
-    def test_link_has_the_address_and_subject_and_no_body(self):
+    def test_link_has_the_address_subject_and_paste_hint_only(self):
         result = self.two_managers()
         links, drafts = self.gmail_links(self.page(result)), self.drafts(result)
         self.assertEqual(set(links), {"Dana Wu", "Mike Torres"})
@@ -710,9 +710,12 @@ class GmailTests(OutputTests):
                 href, attrs = links[manager]
                 parts = urlsplit(href)
                 self.assertEqual((parts.scheme, parts.netloc, parts.path), ("https", "mail.google.com", "/mail/"))
-                self.assertEqual(parse_qs(parts.query), {"view": ["cm"], "fs": ["1"], "to": [address],
-                                                         "su": [drafts[manager][0]]})
-                for leak in ("body", "Kai", "Ann", "Lopez", "Bell", "Office"):
+                self.assertEqual(parse_qs(parts.query), {
+                    "view": ["cm"], "fs": ["1"], "to": [address], "su": [drafts[manager][0]],
+                    "body": ["Paste the copied list here (Cmd+V on Mac, Ctrl+V on Windows), then delete this line."]})
+                self.assertTrue(href.endswith("&body=Paste%20the%20copied%20list%20here%20%28Cmd%2BV%20on%20Mac%2C%20"
+                                              "Ctrl%2BV%20on%20Windows%29%2C%20then%20delete%20this%20line."))
+                for leak in ("Kai", "Ann", "Lopez", "Bell", "Office"):  # nothing about a candidate in the link
                     self.assertNotIn(leak, href)
                 self.assertEqual((attrs["target"], attrs["rel"]), ("_blank", "noopener noreferrer"))
                 self.assertIn("hidden", attrs)  # shown by the script only: without it the click copies nothing
@@ -755,7 +758,7 @@ class GmailTests(OutputTests):
         links = self.gmail_links(page)
         for manager in ("Dana Wu", "Mike Torres"):
             query = parse_qs(urlsplit(links[manager][0]).query)
-            self.assertEqual(set(query), {"view", "fs", "su"})
+            self.assertEqual(set(query), {"view", "fs", "su", "body"})
         self.assertIn("No email address on file; add one to the settings file", page)
         self.assertIn("The email address on file (not an address &lt;&lt;) is not valid", page)
 
