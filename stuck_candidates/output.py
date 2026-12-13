@@ -45,6 +45,7 @@ ISSUE_HEADINGS = {
     "blank_date": "Candidates with no status date",
     "bad_date": "Candidates whose status date could not be read",
     "bad_score": "Candidates whose assessment score is not a whole number",
+    "suspect_text": "Names or titles that look like code or a formula (kept; check them)",
     "matched_by_name": "Candidates with no email, matched by name (check them)",
     "duplicate_row": "Rows that appear twice (counted once)",
     "status_conflict": "Candidates with two statuses for the same job (the latest was used)",

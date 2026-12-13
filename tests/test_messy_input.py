@@ -129,7 +129,7 @@ class KitchenSinkTest(PipelineTestCase):
     EXPECTED_CODES = {
         "unknown_column", "unclosed_quote", "bad_date", "blank_manager", "blank_date", "blank_status",
         "no_identity", "blank_row", "bad_score", "extra_fields", "duplicate_row", "status_conflict",
-        "future_date", "unknown_status",
+        "future_date", "unknown_status", "suspect_text",  # suspect_text: the name "Zed <b>Bold</b>, Jr"
     }
 
     def test_no_crash_full_accounting_every_problem_reported(self):

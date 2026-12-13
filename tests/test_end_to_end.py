@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import email
+import html
 import email.policy
 import subprocess
 import sys
@@ -9,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.pipeline_check import visible
+from tests.pipeline_check import list_rows, section, visible
 
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLE = ROOT / "data" / "sample_export.csv"
@@ -63,6 +64,35 @@ class SampleRunTest(unittest.TestCase):
         self.assertTrue(result.stdout.rstrip().endswith(
             f"Open {out / 'summary.html'} in your browser, check it, then send each draft."
         ))
+
+    def test_text_that_looks_like_code_is_flagged_and_the_candidate_still_listed(self):
+        export = self.tmp / "suspect.csv"
+        export.write_text(
+            "Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date\n"
+            '"=HYPERLINK(""http://x.example"",""Ann"")",ann@example.com,<b>Plumber</b>,Dana Wu,New candidate,2026-11-01\n'
+            "Bo Chan,bo@example.com,Plumber,Dana Wu,New candidate,2026-11-01\n", encoding="utf-8")
+        out = self.tmp / "suspect"
+        result = run_cli(str(export), "--as-of", "2026-11-30", "--out", str(out))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        page = (out / "summary.html").read_text(encoding="utf-8")
+        names = [name for _, _, name in list_rows(page)]
+        self.assertIn(html.escape('=HYPERLINK("http://x.example","Ann")'), names)  # still on the stuck list
+        self.assertEqual(len(names), 2)
+        problems = section(page, "problems")
+        self.assertIn("Names or titles that look like code or a formula (kept; check them)", problems)
+        self.assertIn(html.escape("The candidate name on row 2 looks like code or a formula "
+                                  """('=HYPERLINK("http://x.example","Ann")'), so check it in Discovered. """
+                                  "The row was kept."), problems)
+        self.assertIn(html.escape("The job title on row 2 looks like code or a formula ('<b>Plumber</b>')"), problems)
+        self.assertNotIn("<b>Plumber</b>", page)  # still escaped everywhere it is shown
+        _, plain = plain_body(out / "email-dana-wu.eml")
+        self.assertIn('=HYPERLINK("http://x.example","Ann")', plain)  # the draft lists them as before
+
+    def test_sample_still_reports_18_data_problems(self):
+        result = run_cli(str(SAMPLE), "--as-of", "2026-11-30", "--out", str(self.tmp / "s"))
+        self.assertIn("Data problems found:  18", result.stdout)
+        self.assertIn("Rows in the file:     47", result.stdout)
+        self.assertIn("Stuck: 23", result.stdout)
 
     def test_internal_outcome_names_never_shown(self):
         # Prompt 06 item 2: page, drafts and terminal use plain words only

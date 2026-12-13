@@ -12,7 +12,7 @@ from datetime import date
 from pathlib import Path
 
 from stuck_candidates.config import ConfigError, load_config
-from stuck_candidates.reader import ExportError, Issue, Row, read_export
+from stuck_candidates.reader import ExportError, Issue, Row, read_export, read_export_bytes
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures"
@@ -26,6 +26,11 @@ def read(name: str):
 
 def codes(issues: list[Issue]) -> list[tuple]:
     return [(i.line, i.code) for i in issues]
+
+
+def read_csv_rows(*rows: str):
+    """Read data rows (each a CSV line) under the usual headings (HEADER, below)."""
+    return read_export_bytes(("\n".join([HEADER.rstrip("\n"), *rows]) + "\n").encode("utf-8"), CONFIG)
 
 
 class TempFileMixin:
@@ -408,3 +413,58 @@ class TrailingCommaTest(TempFileMixin, unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SuspectTextTest(unittest.TestCase):
+    """Names and titles that look like code or a formula are flagged; the row is kept exactly as it was."""
+
+    def flagged(self, name="Ann Bell", job="Plumber", manager="Jo Park"):
+        line = ",".join(f'"{v.replace(chr(34), chr(34) * 2)}"' for v in
+                        (name, "ann@example.com", job, manager, "New candidate", "2026-11-01"))
+        rows, issues = read_csv_rows(line)
+        self.assertEqual(len(rows), 1)  # never rejected
+        self.assertEqual((rows[0].name, rows[0].job_title, rows[0].hiring_manager), (name, job, manager))  # nor altered
+        return [i for i in issues if i.code == "suspect_text"]
+
+    def test_code_and_formulas_are_flagged(self):
+        cases = {
+            "tag": ("<b>Ann</b>", "candidate name"),
+            "script": ("<script>alert(1)</script>", "candidate name"),
+            "tag with text after": ("Ann <img src=x onerror=alert(1)> Bell", "candidate name"),
+            "formula": ('=HYPERLINK("http://x.example","Ann")', "candidate name"),
+            "plus formula": ("+SUM(A1:A9)", "candidate name"),
+            "at formula": ("@SUM(A1)", "candidate name"),
+        }
+        for label, (value, column) in cases.items():
+            with self.subTest(label):
+                issues = self.flagged(name=value)
+                self.assertEqual(len(issues), 1)
+                self.assertEqual(issues[0].line, 2)
+                quoted = value if len(value) <= 60 else value[:60] + "..."
+                self.assertEqual(issues[0].message, f"The {column} on row 2 looks like code or a formula ('{quoted}'), "
+                                                    "so check it in Discovered. The row was kept.")
+
+    def test_job_title_and_hiring_manager_are_checked_too(self):
+        issues = self.flagged(job="=SUM(A1:A2)", manager="<i>Jo</i>")
+        self.assertEqual([i.message for i in issues], [
+            "The job title on row 2 looks like code or a formula ('=SUM(A1:A2)'), so check it in Discovered. "
+            "The row was kept.",
+            "The hiring manager on row 2 looks like code or a formula ('<i>Jo</i>'), so check it in Discovered. "
+            "The row was kept.",
+        ])
+
+    def test_at_most_60_characters_are_quoted(self):
+        value = "=" + "A" * 99
+        (issue,) = self.flagged(name=value)
+        self.assertIn(f"('{value[:60]}...')", issue.message)
+        self.assertNotIn(value[:61], issue.message)
+
+    def test_ordinary_names_are_not_flagged(self):
+        for value in ("O'Neil", "Díaz-O'Neil", "Garza, Eli", "Smith (Jr.)", "A+ Plumbing", "R&D Lead", "3 < 5 rule",
+                      "lou.moss@example.com", "=", "+44", "@", "=1+1", "Ann > Bell", "C++ Developer"):
+            with self.subTest(value):
+                self.assertEqual(self.flagged(name=value, job=value, manager=value), [])
+
+    def test_sample_has_none(self):
+        _, issues = read_export(SAMPLE, CONFIG)
+        self.assertNotIn("suspect_text", {i.code for i in issues})

@@ -16,6 +16,11 @@ CLOCK_TIME = re.compile(r"[\sT]\d{1,2}:\d\d")  # " 14:32", "T14:32", " 2:32"
 SLASH_DATE = re.compile(r"\s*(\d{1,2})/(\d{1,2})/\d")  # 11/25/2026 or 25/11/2026: the first two numbers
 SEPARATORS = ",;\t"  # tried in this order; a tie goes to the first
 SKIP_CODES = frozenset({"blank_row", "no_identity", "repeated_header"})  # issues for rows that were left out
+# A value that looks like markup ("<" then later ">") or a spreadsheet formula ("=", "+" or "@" then a letter).
+# Only flagged for a person to check: the value is kept as it is, and escaped wherever it is shown.
+SUSPECT_TEXT = re.compile(r"<.*>|^[=+@][^\W\d_]", re.S)
+SUSPECT_FIELDS = (("name", "candidate name"), ("job_title", "job title"), ("hiring_manager", "hiring manager"))
+SUSPECT_QUOTE = 60  # characters of the value quoted in the message
 
 
 @dataclass(frozen=True)
@@ -326,6 +331,15 @@ def _clean_row(
             line, "bad_date",
             f"{who}'s status date '{raw_date}' could not be read; they were kept, with the date marked as missing.",
         ))
+    for field, label in SUSPECT_FIELDS:
+        text = value(field)
+        if SUSPECT_TEXT.search(text):
+            quoted = text if len(text) <= SUSPECT_QUOTE else text[:SUSPECT_QUOTE] + "..."
+            issues.append(Issue(
+                line, "suspect_text",
+                f"The {label} on row {line} looks like code or a formula ('{quoted}'), so check it in Discovered. "
+                "The row was kept.",
+            ))
     raw_score = value("score")
     score = _parse_score(raw_score) if raw_score else None
     if raw_score and score is None:
