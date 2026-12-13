@@ -7,6 +7,8 @@ from __future__ import annotations
 import email
 import email.policy
 import io
+import re
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from html import escape
@@ -29,6 +31,7 @@ class Run:
     result: Result
     summary: str             # summary.html as text
     drafts: dict[str, str]   # file name -> plain-text body
+    manager_drafts: dict[str, tuple[str, str]]  # hiring manager -> (plain-text body, HTML body)
 
     @property
     def issues(self) -> list[Issue]:
@@ -42,12 +45,15 @@ class Run:
 def run_pipeline(path: Path, out_dir: Path) -> Run:
     rows, reader_issues = read_export(path, CONFIG)
     result = find_stuck(rows, CONFIG, AS_OF)
-    write_outputs(result, reader_issues, rows, out_dir, CONFIG, path.name)
-    drafts = {}
-    for eml in sorted(Path(out_dir).glob("email-*.eml")):
+    written = write_outputs(result, reader_issues, rows, out_dir, CONFIG, path.name)
+    drafts, manager_drafts = {}, {}
+    managers = [m for m, items in result.by_manager.items() if m and items]  # write_outputs keeps this order
+    for manager, eml in zip(managers, written[1:]):
         msg = email.message_from_bytes(eml.read_bytes(), policy=email.policy.default)
         drafts[eml.name] = msg.get_body(("plain",)).get_content()
-    return Run(rows, reader_issues, result, (Path(out_dir) / "summary.html").read_text(encoding="utf-8"), drafts)
+        manager_drafts[manager] = (drafts[eml.name], msg.get_body(("html",)).get_content())
+    summary = (Path(out_dir) / "summary.html").read_text(encoding="utf-8")
+    return Run(rows, reader_issues, result, summary, drafts, manager_drafts)
 
 
 def assert_accounted(test, path: Path, run: Run) -> None:
@@ -64,6 +70,30 @@ def assert_accounted(test, path: Path, run: Run) -> None:
     n_lines = len(list(io.StringIO(text, newline="")))
     if run.rows or skipped:  # header on line 1, so data is lines 2..n
         test.assertEqual({r.line for r in run.rows} | skipped, set(range(2, n_lines + 1)), path.name)
+    assert_listed(test, path, run)
+
+
+def assert_listed(test, path: Path, run: Run) -> None:
+    """Every stuck row is in its manager's draft (plain text and HTML), or on the page's "No hiring manager" list."""
+    for manager, items in run.result.by_manager.items():
+        cells = Counter(escape(i.row.name or i.row.email) for i in items)
+        if not manager:
+            section = run.summary.split('<section id="no-manager">')[1].split("</section>")[0]
+            test.assertEqual(Counter(re.findall(r"<tr><td>[^<]*</td><td>([^<]*)</td>", section)), cells, path.name)
+            continue
+        plain, html = run.manager_drafts[manager]
+        lines = Counter(
+            f"- {_one_line(i.row.name or i.row.email)}"
+            + (f" <{_one_line(i.row.email)}>" if i.row.name and i.row.email else "")
+            for i in items
+        )
+        test.assertEqual(Counter(line for line in plain.splitlines() if line.startswith("- ")), lines,
+                         f"{path.name}: {manager}'s plain-text draft")
+        test.assertEqual(Counter(re.findall(r"<tr><td>([^<]*)</td>", html)), cells, f"{path.name}: {manager}'s HTML draft")
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.split())
 
 
 def assert_told(test, run: Run, *codes: str) -> None:

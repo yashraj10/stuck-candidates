@@ -1,18 +1,20 @@
 To: Mike Torres <mike.torres@example.com>
-Subject: Stuck candidates: 5 need your attention (as of 30 Nov 2026)
+Subject: Stuck candidates: 5 applications from 4 candidates need your
+ attention (as of 30 Nov 2026)
 X-Unsent: 1
+X-Stuck-Candidates: draft
 MIME-Version: 1.0
 Content-Type: multipart/alternative;
- boundary="===============8388220379784244482=="
+ boundary="===============8467542223574097097=="
 
---===============8388220379784244482==
+--===============8467542223574097097==
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 
 Hello Mike Torres,
 
-5 of your candidates have been waiting longer than they should as of 30 Nov 2=
-026. The longest wait is first.
+5 applications from 4 of your candidates have been waiting longer than they s=
+hould as of 30 Nov 2026. The longest wait is first.
 
 Plumber
 -------
@@ -49,14 +51,15 @@ quested)
 
 Please update their status in Discovered once you have acted. Thank you.
 
---===============8388220379784244482==
+--===============8467542223574097097==
 Content-Type: text/html; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 MIME-Version: 1.0
 
 <!DOCTYPE html>
-<html lang=3D"en"><head><meta charset=3D"utf-8"><title>Stuck candidates: 5 ne=
-ed your attention (as of 30 Nov 2026)</title><style>
+<html lang=3D"en"><head><meta charset=3D"utf-8"><meta name=3D"generator" cont=
+ent=3D"stuck-candidates"><title>Stuck candidates: 5 applications from 4 candi=
+dates need your attention (as of 30 Nov 2026)</title><style>
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ar=
 ial, sans-serif;
        max-width: 1100px; margin: 2em auto; padding: 0 1em; color: #222; line=
@@ -72,8 +75,8 @@ th { background: #f0f0f0; }
 </style></head>
 <body>
 <p>Hello Mike Torres,</p>
-<p>5 of your candidates have been waiting longer than they should as of 30 No=
-v 2026. The longest wait is first.</p>
+<p>5 applications from 4 of your candidates have been waiting longer than the=
+y should as of 30 Nov 2026. The longest wait is first.</p>
 <h3>Plumber</h3>
 <table><tr><th>Candidate</th><th>Email</th><th>Why</th><th>Waiting</th><th>Ne=
 xt step</th><th>Score</th><th>Also applying for</th></tr><tr><td>Kai Brown</t=
@@ -99,4 +102,4 @@ ber (Interview Requested)</td></tr></table>
 p>
 </body></html>
 
---===============8388220379784244482==--
+--===============8467542223574097097==--

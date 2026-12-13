@@ -1,4 +1,5 @@
 Read data/sample_export.csv
+  Rows in the file:     47
   Candidate rows read:  47
   Rows skipped:         0
   Data problems found:  18

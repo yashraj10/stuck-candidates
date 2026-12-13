@@ -1,5 +1,6 @@
 Read tests/fixtures/kitchen_sink.csv
-  Candidate rows read:  27
+  Rows in the file:     30
+  Candidate rows read:  28
   Rows skipped:         2
   Data problems found:  15
 
@@ -48,7 +49,7 @@ Candidates whose status date is in the future (not checked) (1)
 Checked as of 2026-11-30
 
 What happened to each row
-  Stuck: 17
+  Stuck: 18
   On track: 4
   Finished (for example Rejected): 1
   Exact copy of another row: 1
@@ -56,11 +57,13 @@ What happened to each row
   No status date, so the wait cannot be worked out: 1
   No status: 1
   Status date is in the future: 1
+  Skipped (empty, no name or email, or a repeat of the headings): 2
 
-Dana Wu (10 stuck)
+Dana Wu (11 stuck)
   Ivy Tran | Office Assistant | In 'On Hold' for more than a week | 29 days | Review and move forward or close out
   Tia Wu | Office Assistant | New candidate, not reviewed for more than a week | 28 days | Review the application and send the assessment
   Kai Lopez | Office Assistant | Interview scheduled more than a week ago, no update since | 20 days | Confirm the interview happened and update the status
+  Vi Noel | no job title | Invited to interview but has not booked | 20 days | Chase the interview booking
   Ana Kim | Customer Service Rep | Assessment not completed after more than a week | 18 days | Check the assessment was sent and remind the candidate
   Zed <b>Bold</b>, Jr | Customer Service Rep | Offer sent more than a week ago, no answer recorded | 16 days | Follow up on the offer
   Rae Bell | Office Assistant | Offer sent more than a week ago, no answer recorded | 14 days | Follow up on the offer

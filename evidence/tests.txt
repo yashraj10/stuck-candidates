@@ -116,6 +116,33 @@ test_unclosed_quote_on_last_row_runs_to_end_of_file (test_reader.UnclosedQuoteTe
 test_unclosed_quote_rows_recovered (test_reader.UnclosedQuoteTest.test_unclosed_quote_rows_recovered) ... ok
 test_unclosed_quote_without_final_newline (test_reader.UnclosedQuoteTest.test_unclosed_quote_without_final_newline) ... ok
 test_utf16_little_and_big_endian (test_reader.Utf16Test.test_utf16_little_and_big_endian) ... ok
+test_settings_with_byte_order_mark_load (test_review_findings.Finding10SettingsWithBomTest.test_settings_with_byte_order_mark_load) ... ok
+test_workbook_stops_with_save_as_advice (test_review_findings.Finding12ExcelWorkbookTest.test_workbook_stops_with_save_as_advice) ... ok
+test_sep_line_is_skipped_and_rows_match_the_sample (test_review_findings.Finding13SepLineTest.test_sep_line_is_skipped_and_rows_match_the_sample) ... ok
+test_sep_line_names_the_separator (test_review_findings.Finding13SepLineTest.test_sep_line_names_the_separator) ... ok
+test_rules_section_says_so (test_review_findings.Finding14NoJobIdTest.test_rules_section_says_so) ... ok
+test_three_walk_ins_are_three_people (test_review_findings.Finding1PlaceholderEmailTest.test_three_walk_ins_are_three_people) ... ok
+test_amy_fox_listed_once (test_review_findings.Finding2EmailAddedLaterTest.test_amy_fox_listed_once) ... ok
+test_name_shared_by_two_emailed_candidates_stays_separate (test_review_findings.Finding2EmailAddedLaterTest.test_name_shared_by_two_emailed_candidates_stays_separate) ... ok
+test_ben_ray_once_on_dana_wus_list_only (test_review_findings.Finding3ManagerAddedLaterTest.test_ben_ray_once_on_dana_wus_list_only) ... ok
+test_latest_row_has_no_manager_still_listed_under_the_named_one (test_review_findings.Finding3ManagerAddedLaterTest.test_latest_row_has_no_manager_still_listed_under_the_named_one) ... ok
+test_two_named_managers_keep_the_blank_row_apart (test_review_findings.Finding3ManagerAddedLaterTest.test_two_named_managers_keep_the_blank_row_apart) ... ok
+test_conflict_between_emailed_rows_does_not_say_it (test_review_findings.Finding4SameNameNoEmailTest.test_conflict_between_emailed_rows_does_not_say_it) ... ok
+test_conflict_says_matched_by_name_only (test_review_findings.Finding4SameNameNoEmailTest.test_conflict_says_matched_by_name_only) ... ok
+test_a_day_first_only_date_makes_the_file_day_first (test_review_findings.Finding5DayFirstDatesTest.test_a_day_first_only_date_makes_the_file_day_first) ... ok
+test_both_kinds_stay_month_first_with_a_warning (test_review_findings.Finding5DayFirstDatesTest.test_both_kinds_stay_month_first_with_a_warning) ... ok
+test_month_first_files_have_no_warning (test_review_findings.Finding5DayFirstDatesTest.test_month_first_files_have_no_warning) ... ok
+test_hired_and_withdrawn_are_finished (test_review_findings.Finding6ClosedStatusesTest.test_hired_and_withdrawn_are_finished) ... ok
+test_offer_answers_are_finished (test_review_findings.Finding6ClosedStatusesTest.test_offer_answers_are_finished) ... ok
+test_unreadable_date_is_quoted (test_review_findings.Finding7UnreadableDateTest.test_unreadable_date_is_quoted) ... ok
+test_mike_torres_has_five_applications_from_four_people (test_review_findings.Finding8PeopleAndApplicationsTest.test_mike_torres_has_five_applications_from_four_people) ... ok
+test_kitchen_sink_says_30_rows (test_review_findings.Finding9TotalsFromEveryRowTest.test_kitchen_sink_says_30_rows) ... ok
+test_a_rerun_replaces_its_own_drafts_and_summary (test_review_findings.S1OwnFilesOnlyTest.test_a_rerun_replaces_its_own_drafts_and_summary) ... ok
+test_old_own_draft_removed_when_its_manager_has_nobody_stuck (test_review_findings.S1OwnFilesOnlyTest.test_old_own_draft_removed_when_its_manager_has_nobody_stuck) ... ok
+test_other_eml_files_survive_and_a_taken_name_moves_aside (test_review_findings.S1OwnFilesOnlyTest.test_other_eml_files_survive_and_a_taken_name_moves_aside) ... ok
+test_someone_elses_summary_stops_the_run_and_nothing_is_written (test_review_findings.S1OwnFilesOnlyTest.test_someone_elses_summary_stops_the_run_and_nothing_is_written) ... ok
+test_repeated_header_row_is_skipped_and_reported (test_review_findings.S2RepeatedHeaderTest.test_repeated_header_row_is_skipped_and_reported) ... ok
+test_semicolon_and_tab_files_match_the_sample (test_review_findings.S3OtherSeparatorsTest.test_semicolon_and_tab_files_match_the_sample) ... ok
 test_rules_fixture (test_rules.AccountingTest.test_rules_fixture) ... ok
 test_sample_and_every_fixture (test_rules.AccountingTest.test_sample_and_every_fixture) ... ok
 test_same_title_under_two_managers (test_rules.AmbiguousJobTest.test_same_title_under_two_managers) ... ok
@@ -131,6 +158,7 @@ test_blank_status (test_rules.FutureAndBlankStatusTest.test_blank_status) ... ok
 test_future_date (test_rules.FutureAndBlankStatusTest.test_future_date) ... ok
 test_status_date_on_as_of_day_is_zero_days (test_rules.FutureAndBlankStatusTest.test_status_date_on_as_of_day_is_zero_days) ... ok
 test_blank_email_falls_back_to_name (test_rules.IdentityTest.test_blank_email_falls_back_to_name) ... ok
+test_blank_email_matches_the_one_emailed_candidate_of_that_name (test_rules.IdentityTest.test_blank_email_matches_the_one_emailed_candidate_of_that_name) ... ok
 test_email_case_and_spaces_are_one_candidate (test_rules.IdentityTest.test_email_case_and_spaces_are_one_candidate) ... ok
 test_named_case_is_stuck_without_a_date (test_rules.MissingDateTest.test_named_case_is_stuck_without_a_date) ... ok
 test_grouping_and_sorting (test_rules.OrderTest.test_grouping_and_sorting) ... ok
@@ -148,6 +176,6 @@ test_reason_and_action_come_from_config (test_rules.ThresholdTest.test_reason_an
 test_default_rule_and_one_issue_per_status (test_rules.UnknownStatusTest.test_default_rule_and_one_issue_per_status) ... ok
 
 ----------------------------------------------------------------------
-Ran 148 tests in 1.576s
+Ran 176 tests in 2.415s
 
 OK

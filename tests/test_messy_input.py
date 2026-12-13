@@ -120,7 +120,7 @@ class KitchenSinkTest(PipelineTestCase):
     def test_no_crash_full_accounting_every_problem_reported(self):
         run = self.run_fixture("kitchen_sink.csv", *self.EXPECTED_CODES)
         self.assertEqual(run.codes, self.EXPECTED_CODES)
-        self.assertEqual(len(run.rows), 27)
+        self.assertEqual(len(run.rows), 28)
 
     def test_dates_with_a_time_and_every_style_are_read(self):
         run = self.run_fixture("kitchen_sink.csv")

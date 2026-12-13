@@ -1,11 +1,12 @@
 To: Dana Wu <dana.wu@example.com>
 Subject: Stuck candidates: 13 need your attention (as of 30 Nov 2026)
 X-Unsent: 1
+X-Stuck-Candidates: draft
 MIME-Version: 1.0
 Content-Type: multipart/alternative;
- boundary="===============8468991049690724842=="
+ boundary="===============7108395052286356811=="
 
---===============8468991049690724842==
+--===============7108395052286356811==
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 
@@ -87,14 +88,15 @@ Customer Service Rep
 
 Please update their status in Discovered once you have acted. Thank you.
 
---===============8468991049690724842==
+--===============7108395052286356811==
 Content-Type: text/html; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 MIME-Version: 1.0
 
 <!DOCTYPE html>
-<html lang=3D"en"><head><meta charset=3D"utf-8"><title>Stuck candidates: 13 n=
-eed your attention (as of 30 Nov 2026)</title><style>
+<html lang=3D"en"><head><meta charset=3D"utf-8"><meta name=3D"generator" cont=
+ent=3D"stuck-candidates"><title>Stuck candidates: 13 need your attention (as =
+of 30 Nov 2026)</title><style>
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ar=
 ial, sans-serif;
        max-width: 1100px; margin: 2em auto; padding: 0 1em; color: #222; line=
@@ -157,4 +159,4 @@ Assessment Completed)</td></tr></table>
 p>
 </body></html>
 
---===============8468991049690724842==--
+--===============7108395052286356811==--

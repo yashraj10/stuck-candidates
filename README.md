@@ -47,6 +47,7 @@ It prints a report. These are the lines to look for:
 
 ```
 Read data/sample_export.csv
+  Rows in the file:     47
   Candidate rows read:  47
   Rows skipped:         0
   Data problems found:  18
@@ -85,9 +86,17 @@ Export the applicant list from Discovered as a CSV file (a plain spreadsheet fil
 python3 stuck.py path/to/export.csv
 ```
 
-Replace `path/to/export.csv` with where your file is, for example `~/Downloads/applicants.csv`. Without `--as-of`, the tool counts days up to today.
+Replace `path/to/export.csv` with where your file is, for example `~/Downloads/applicants.csv` on a Mac. In Windows Command Prompt, write `%USERPROFILE%\Downloads\applicants.csv` instead. Without `--as-of`, the tool counts days up to today.
 
 The results go into a folder named after the date, inside `out`. For example, a run on 14 December 2026 writes to `out/2026-12-14`.
+
+**Choosing the folder.** To put the results somewhere else, add `--out` and a folder name:
+
+```bash
+python3 stuck.py path/to/export.csv --out results/acme
+```
+
+The tool only replaces its own files in that folder: the summary page and drafts from an earlier run. Your other files are left alone. If one of your own files is already called, say, `email-dana-wu.eml`, the new draft is saved as `email-dana-wu-2.eml`. If the folder has a `summary.html` that the tool did not write, it stops, writes nothing, and asks you to choose another folder.
 
 Then:
 
@@ -103,15 +112,15 @@ If you run the tool twice on the same day, the second run replaces that day's su
 
 **One email draft per hiring manager** (`email-dana-wu.eml`, `email-mike-torres.eml`). Each lists that manager's stuck candidates, grouped by job, with the job that has the longest wait first. Each candidate has the reason, the days waiting and a suggested next step.
 
-Here is the start of Mike Torres's draft from the sample:
+Here is the start of Mike Torres's draft from the sample. Lena Lee has two stuck applications with him, so it counts 5 applications from 4 people:
 
 ```
 To: Mike Torres <mike.torres@example.com>
-Subject: Stuck candidates: 5 need your attention (as of 30 Nov 2026)
+Subject: Stuck candidates: 5 applications from 4 candidates need your attention (as of 30 Nov 2026)
 
 Hello Mike Torres,
 
-5 of your candidates have been waiting longer than they should as of 30 Nov 2026. The longest wait is first.
+5 applications from 4 of your candidates have been waiting longer than they should as of 30 Nov 2026. The longest wait is first.
 
 Plumber
 -------
@@ -147,7 +156,7 @@ A candidate is stuck when they have stayed at one status for too long. These rul
 | Interview Requested | 3 or more days | Listed as stuck, marked "date missing" | Chase the interview booking |
 | Interview Scheduled | 8 or more days | Not listed; reported as a problem | Confirm the interview happened and update the status |
 | Offer Sent | 8 or more days | Not listed; reported as a problem | Follow up on the offer |
-| Rejected | Never: the application is finished | Not listed | None |
+| Rejected, Hired, Withdrawn, Offer Accepted, Offer Declined | Never: the application is finished | Not listed | None |
 | Any other status | 8 or more days | Not listed; reported as a problem | Review and move forward or close out |
 
 **A status the tool does not know**, such as "On Hold", is stuck after more than a week. It is also listed under Data problems, so you can add it to the settings.
@@ -160,9 +169,14 @@ Capital letters and extra spaces do not matter. "interview requested" and "Inter
 
 | What is in the spreadsheet | What the tool does | Where you see it |
 |---|---|---|
-| A blank hiring manager | Keeps the candidate. If stuck, they go on a "No hiring manager" list, not in any email. | Summary page: "No hiring manager", and Data problems |
-| A blank or unreadable status date | Keeps the candidate. "Assessment Completed" and "Interview Requested" are still listed, marked "date missing". Others are left out, with the reason. | Summary page: Data problems, and "Not on any list, and why" |
+| A blank hiring manager | Keeps the candidate. If stuck, they go on a "No hiring manager" list, not in any email. If another row for the same person and job names exactly one manager, they count as that manager's. | Summary page: "No hiring manager", and Data problems |
+| A blank or unreadable status date | Keeps the candidate. "Assessment Completed" and "Interview Requested" are still listed, marked "date missing", or "status date unreadable" with the date as written. Others are left out, with the reason. | Summary page: Data problems, and "Not on any list, and why" |
 | Dates written in different ways | Reads 2026-11-05, 05 Nov 2026, 11/05/2026, 5 November 2026 and Nov 5, 2026 as the same day. | Nothing to see; dates it cannot read are reported |
+| Day-first dates, such as 25/11/2026 | Dates with slashes are read month first (11/25/2026), as in the sample. If a date in the file can only be day first, and none can only be month first, every slash date in that file is read day first. If the file has both kinds, it stays month first and warns you. | Summary page: "Order of day and month in dates" |
+| An email that is not an address, such as "n/a" | Treats the email as blank, so people sharing it are not merged. | Summary page: "Emails that are not email addresses" |
+| A row with no email | Matches it by name to the one candidate of that name who has an email, and asks you to check. If several do, it keeps the row as a separate person and says so. | Summary page: "Candidates with no email, matched by name" |
+| The column headings repeated partway down | Skips that row. | Summary page: "Rows that repeat the column headings" |
+| A file separated by semicolons or tabs | Reads it the same as a comma file. A first line such as `sep=;` is understood and skipped. | Nothing to see |
 | The same row twice | Counts it once. | Summary page: "Rows that appear twice" |
 | Same person, same job, two statuses | Uses the row with the latest date and tells you. | Summary page: "two statuses for the same job" |
 | Same person on two jobs | Lists them under each job, with "Also applying for" naming the other job. | The email drafts and the summary page |
@@ -196,20 +210,20 @@ The name must match the Hiring Manager column. If a manager has no address, thei
 
 Change the `reason` too, because the old one says "more than a week". `min_days` means "this many days or more", so 8 means "more than a week".
 
-**Add a status.** Add a line to the `stages` list, like the others:
+**Add a status.** Add a line to the `stages` list, like the others, straight after a line that ends with a comma:
 
 ```json
 {"status": "Interview Booked", "min_days": 3, "reason": "Interview booked, no update since", "action": "Confirm the interview happened"},
 ```
 
-**Mark a status as finished.** Statuses like "Hired" or "Withdrawn" mean the application is over. If they are not in the settings, the tool chases them after a week. Add them like "Rejected":
+**Mark a status as finished.** Rejected, Hired, Withdrawn, Offer Accepted and Offer Declined are already in the settings as finished. If your export uses another one, such as "Not Interested", the tool chases it after a week until you add it. Add a line straight after the "Rejected" line, which already ends with a comma:
 
 ```json
-{"status": "Hired", "closed": true},
-{"status": "Withdrawn", "closed": true},
+    {"status": "Rejected", "closed": true},
+    {"status": "Not Interested", "closed": true},
 ```
 
-Every line in the list ends with a comma, except the last one.
+The first line above is already in the file; add only the second. Every line in the list ends with a comma, except the last one. So if you add a line at the very end of the list instead, give the line before it a comma and leave yours without one.
 
 **Add a column name.** If your export calls the name column "Applicant", add it to the list under `columns`:
 
@@ -239,14 +253,15 @@ When the tool cannot run, it prints one message and writes nothing.
 | `The file has no 'Status' column, so it cannot be checked. Columns found: Candidate Name, Email, Job Title.` | Export again with the Status column. If it has another name, add that name under `columns` in the settings. |
 | `The settings file bad.json is not valid JSON (problem on line 23).` | Open the settings file and look at that line and the one before it. Usually a comma or quotation mark is missing. |
 | `The --as-of date '30/11/2026' could not be read; write it like 2026-11-30.` | Write the date as year-month-day. |
-
-If the "Columns found" list shows every heading joined by semicolons, see "Known limits".
+| `This looks like an Excel workbook, not a CSV file. In Excel choose Save As, then CSV (comma delimited).` | The file is an Excel workbook with a .csv name. Open it in Excel and save it as CSV. |
+| `The folder out/2026-11-30 already has a summary.html that this tool did not write, so nothing was saved; please choose another folder with --out.` | Run again with `--out` and a new folder name, or move that `summary.html` somewhere else first. |
 
 ## Known limits
 
-- **There is no job ID in the export.** Two openings with the same title and the same manager look like one job.
-- **Dates with slashes are read as month/day/year.** So 11/12/2026 is 12 November, not 11 December.
-- **Only comma-separated files can be read.** A file separated by semicolons or tabs gives the "no 'Status' column" message.
+- **There is no job ID in the export.** Two openings with the same title and the same manager look like one job. The summary page says so too.
+- **Dates with slashes are read month first unless the file shows otherwise.** In a file where every slash date could be either way, 11/12/2026 is 12 November, not 11 December.
+- **Two different people with the same name and no email are treated as one person.** The summary page flags it ("Matched by name only"), so you can check.
+- **A manager's address with no dot after the @, such as `dana.wu@example`, is not caught.** Check the addresses in the settings file.
 - **A row with a stray quotation mark and a line break inside a value can make one extra row.** That row is reported, so you can check it.
 - **"Interview Scheduled" is flagged after a week.** The export has no interview date, so the tool cannot tell whether the interview has happened yet.
 - **The tool does not send email.** You send each draft yourself.

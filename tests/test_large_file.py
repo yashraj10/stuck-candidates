@@ -14,7 +14,7 @@ from tests.pipeline_check import assert_accounted, assert_told, run_pipeline
 ROOT = Path(__file__).resolve().parent.parent
 GENERATOR = ROOT / "tools" / "make_big_export.py"
 ROWS = 10_000
-TIME_LIMIT = 30  # seconds, from the definition of done
+TIME_LIMIT = 5  # seconds; measured times are in evidence/large-file.txt
 
 
 def generate(path: Path, rows: int, seed: int) -> None:

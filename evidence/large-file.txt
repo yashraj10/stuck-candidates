@@ -1,35 +1,42 @@
 Large-file timing, 2026-12-12, Python 3.12.4, macOS 27.0.1, Apple M3
+Measured by hand with the commands below. The automated test guards a 5-second limit for 10,000 rows (see the end).
 
 $ python3 tools/make_big_export.py --rows 10000 --seed 1 --out out/big-10000.csv
   file: 10000 data rows, 840K
 $ /usr/bin/time -l python3 stuck.py out/big-10000.csv --as-of 2026-11-30 --out out/big-10000
   exit code: 0
+  Rows in the file:     10000
   Candidate rows read:  9830
   Rows skipped:         170
-  Data problems found:  742
-  time: 0.30 seconds (wall clock)
-  peak memory: 48 MB
+  Data problems found:  741 (742 before prompt 09: one made-up status is now a finished status, Hired or Withdrawn)
+  time: 0.36 seconds (wall clock)
+  peak memory: 49 MB
   output folder: 4.5M, 9 files
-  summary.html: 1,832,685 bytes (1.7 MB; was 1,692,679 bytes before prompt 06)
+  summary.html: 1,830,668 bytes (1.7 MB)
 
 $ python3 tools/make_big_export.py --rows 100000 --seed 1 --out out/big-100000.csv
-  file: 100000 data rows, 8.3M
+  file: 100000 data rows, 9.0M
 $ /usr/bin/time -l python3 stuck.py out/big-100000.csv --as-of 2026-11-30 --out out/big-100000
   exit code: 0
+  Rows in the file:     100000
   Candidate rows read:  98383
   Rows skipped:         1617
-  Data problems found:  7249
-  time: 2.94 seconds (wall clock)
-  peak memory: 237 MB
+  Data problems found:  7250 (7249 before prompt 09: 2 rows with no hiring manager now join the same
+                        person's application for that job, giving 2 more conflicts, and 1 status is now finished)
+  time: 3.40 seconds (wall clock)
+  peak memory: 249 MB
   output folder: 44M, 9 files
-  summary.html: 18,234,838 bytes (17 MB)
+  summary.html: 18,210,765 bytes (17 MB)
 
-Automated test (tests/test_large_file.py, 10,000 rows, reader + rules + output, limit 30 s):
+Automated test (tests/test_large_file.py, 10,000 rows, reader + rules + output, fails above 5 seconds):
 $ python3 -m unittest tests.test_large_file -v
   test_same_seed_same_file (tests.test_large_file.LargeFileTest.test_same_seed_same_file) ... ok
   test_ten_thousand_rows_accounted_for_in_time (tests.test_large_file.LargeFileTest.test_ten_thousand_rows_accounted_for_in_time) ... ok
-  
+
   ----------------------------------------------------------------------
-  Ran 2 tests in 0.543s
-  
+  Ran 2 tests in 0.606s
+
   OK
+
+Mutation check: adding a 10-second delay to the rules makes this test fail (it did not before prompt 09,
+when the limit was 30 seconds). See evidence/independent-review.md.

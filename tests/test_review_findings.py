@@ -273,14 +273,14 @@ class Finding8PeopleAndApplicationsTest(TempDirMixin, unittest.TestCase):
 class Finding9TotalsFromEveryRowTest(TempDirMixin, PipelineTestCase):
     """Finding 9: totals start from every data row in the file, skipped rows included."""
 
-    def test_kitchen_sink_says_29_rows(self):
+    def test_kitchen_sink_says_30_rows(self):  # 29 when the review ran; prompt 09 added row 31
         run = self.run_fixture("kitchen_sink.csv")
         totals = run.summary.split("<h2>Totals</h2>")[1].split("<h2>")[0]
-        self.assertIn("<p>29 rows in the file:</p>", totals)
+        self.assertIn("<p>30 rows in the file:</p>", totals)
         self.assertIn("<li>Skipped (empty, no name or email, or a repeat of the headings): 2</li>", totals)
-        self.assertEqual(sum(int(n) for n in re.findall(r": (\d+)</li>", totals)), 29)
+        self.assertEqual(sum(int(n) for n in re.findall(r": (\d+)</li>", totals)), 30)
         result = run_cli(str(FIXTURES / "kitchen_sink.csv"), "--as-of", "2026-11-30", "--out", str(self.tmp_dir()))
-        self.assertIn("  Rows in the file:     29\n", result.stdout)
+        self.assertIn("  Rows in the file:     30\n", result.stdout)
         self.assertIn("  Skipped (empty, no name or email, or a repeat of the headings): 2\n", result.stdout)
 
 
