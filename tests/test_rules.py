@@ -100,6 +100,8 @@ class DuplicateAndConflictTest(unittest.TestCase):
         result = run(row(2, "A", "Offer Sent", 20), row(3, "A", "Interview Requested", None))
         self.assertEqual(result.dispositions, {2: "stuck", 3: "superseded"})
         self.assertIn("the one with a date was used", result.issues[0].message)
+        self.assertIn("'Interview Requested' with no date (row 3)", result.issues[0].message)
+        self.assertNotIn("on no date", result.issues[0].message)
 
     def test_conflict_tie_goes_to_later_line(self):
         result = run(row(2, "A", "Offer Sent", 20), row(3, "A", "Interview Scheduled", 20))

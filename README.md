@@ -136,7 +136,7 @@ Plumber
   Also applying for: Electrician (Interview Scheduled), HVAC Technician (Interview Requested)
 ```
 
-**One summary page for you** (`summary.html`). It starts with what to do now, then the totals. Next come the stuck candidates who have no hiring manager, and each manager's list. It ends with every problem found in the spreadsheet and every candidate who is on no list, with the reason.
+**One summary page for you** (`summary.html`). It starts with what to do now, then the totals. Next come the stuck candidates who have no hiring manager, and each manager's list. It ends with every problem found in the spreadsheet, then everyone who is not stuck (on track, finished, copies and so on), with the reason.
 
 ## Why email drafts and a summary page
 
@@ -170,7 +170,7 @@ Capital letters and extra spaces do not matter. "interview requested" and "Inter
 | What is in the spreadsheet | What the tool does | Where you see it |
 |---|---|---|
 | A blank hiring manager | Keeps the candidate. If stuck, they go on a "No hiring manager" list, not in any email. If another row for the same person and job names exactly one manager, they count as that manager's. | Summary page: "No hiring manager", and Data problems |
-| A blank or unreadable status date | Keeps the candidate. "Assessment Completed" and "Interview Requested" are still listed, marked "date missing", or "status date unreadable" with the date as written. Others are left out, with the reason. | Summary page: Data problems, and "Not on any list, and why" |
+| A blank or unreadable status date | Keeps the candidate. "Assessment Completed" and "Interview Requested" are still listed, marked "date missing", or "status date unreadable" with the date as written. Others are left out, with the reason. | Summary page: Data problems, and "Everyone else, and why" |
 | Dates written in different ways | Reads 2026-11-05, 05 Nov 2026, 11/05/2026, 5 November 2026 and Nov 5, 2026 as the same day. | Nothing to see; dates it cannot read are reported |
 | Day-first dates, such as 25/11/2026 | Dates with slashes are read month first (11/25/2026), as in the sample. If a date in the file can only be day first, and none can only be month first, every slash date in that file is read day first. If the file has both kinds, it stays month first and warns you. | Summary page: "Order of day and month in dates" |
 | An email that is not an address, such as "n/a" | Treats the email as blank, so people sharing it are not merged. | Summary page: "Emails that are not email addresses" |

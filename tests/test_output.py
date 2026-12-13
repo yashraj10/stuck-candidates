@@ -253,9 +253,10 @@ class OutputTests(unittest.TestCase):
                      "Older row, replaced by a newer one: 1", "No status date, so the wait cannot be worked out: 1",
                      "Status date is in the future: 1"):
             self.assertIn(f"<li>{text}</li>", totals)
-        left_out = summary.split("<h2>Not on any list, and why</h2>")[1]
+        left_out = summary.split("<h2>Everyone else, and why</h2>")[1]
         self.assertIn("<summary>Older row, replaced by a newer one: 1</summary>", left_out)
-        self.assertNotIn("On track", left_out)
+        self.assertIn("<details open><summary>On track: 2</summary>", left_out)
+        self.assertNotIn("Stuck", left_out)
 
     def test_row_without_disposition_is_counted_and_flagged(self):
         result = make_result({})
@@ -362,7 +363,7 @@ class SummaryPolishTests(OutputTests):
         ] + [make_row(n, f"Person {n}", "Dana Wu", job="Driver") for n in range(4, 15)]
         dispositions = {2: "closed", 3: "no_status", **{n: "no_date" for n in range(4, 15)}}
         _, summary = self.run_outputs(make_result({}, extra_dispositions=dispositions), rows=rows)
-        left_out = summary.split("<h2>Not on any list, and why</h2>")[1]
+        left_out = summary.split("<h2>Everyone else, and why</h2>")[1]
         head = "<tr><th>Candidate</th><th>Job</th><th>Status</th><th>Spreadsheet row</th></tr>"
         self.assertIn("<details open><summary>Finished (for example Rejected): 1</summary><table>" + head
                       + "<tr><td>Ann Bell</td><td>Plumber</td><td>Rejected</td><td>2</td></tr></table></details>",
@@ -373,6 +374,19 @@ class SummaryPolishTests(OutputTests):
         self.assertIn("<details><summary>No status date, so the wait cannot be worked out: 11</summary>", left_out)
         for n in range(4, 15):
             self.assertIn(f"<tr><td>Person {n}</td><td>Driver</td><td>Offer Sent</td><td>{n}</td></tr>", left_out)
+
+    def test_on_track_candidates_are_named_with_days_waited(self):
+        for count, folded in ((10, "<details open>"), (11, "<details>")):
+            with self.subTest(count=count):
+                rows = [make_row(n, f"Person {n}", "Dana Wu", job="Driver", status="New candidate")
+                        for n in range(2, 2 + count)]
+                result = make_result({}, extra_dispositions={r.line: "on_track" for r in rows})
+                _, summary = self.run_outputs(result, rows=rows)
+                section = summary.split("<h2>Everyone else, and why</h2>")[1]
+                self.assertIn(f"{folded}<summary>On track: {count}</summary><table><tr><th>Candidate</th><th>Job</th>"
+                              "<th>Status</th><th>Spreadsheet row</th><th>Days waited</th></tr>", section)
+                self.assertIn("<tr><td>Person 2</td><td>Driver</td><td>New candidate</td><td>2</td><td>29</td></tr>",
+                              section)  # make_row dates are 1 Nov; AS_OF is 30 Nov
 
     def test_ten_entries_start_open(self):
         rows = [make_row(n, f"Person {n}", "Dana Wu") for n in range(2, 12)]

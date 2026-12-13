@@ -6,7 +6,9 @@ test_sample_writes_summary_and_two_drafts (test_end_to_end.SampleRunTest.test_sa
 test_same_seed_same_file (test_large_file.LargeFileTest.test_same_seed_same_file) ... ok
 test_ten_thousand_rows_accounted_for_in_time (test_large_file.LargeFileTest.test_ten_thousand_rows_accounted_for_in_time) ... ok
 test_reordered_columns_give_the_same_drafts (test_messy_input.ColumnOrderTest.test_reordered_columns_give_the_same_drafts) ... ok
+test_copies_shown_with_the_kept_rows_spelling (test_messy_input.DuplicateCandidatesTest.test_copies_shown_with_the_kept_rows_spelling) ... ok
 test_duplicates_counted_once_and_conflict_reported (test_messy_input.DuplicateCandidatesTest.test_duplicates_counted_once_and_conflict_reported) ... ok
+test_sample_names_on_track_candidates (test_messy_input.DuplicateCandidatesTest.test_sample_names_on_track_candidates) ... ok
 test_zero_bytes_header_only_and_blank_lines (test_messy_input.EmptyFileTest.test_zero_bytes_header_only_and_blank_lines) ... ok
 test_dates_with_a_time_and_every_style_are_read (test_messy_input.KitchenSinkTest.test_dates_with_a_time_and_every_style_are_read) ... ok
 test_html_in_a_name_is_escaped (test_messy_input.KitchenSinkTest.test_html_in_a_name_is_escaped) ... ok
@@ -57,6 +59,7 @@ test_nobody_stuck (test_output.SummaryPolishTests.test_nobody_stuck) ... ok
 test_non_ascii_manager_gets_ascii_slug (test_output.SummaryPolishTests.test_non_ascii_manager_gets_ascii_slug) ... ok
 test_non_ascii_name_round_trips (test_output.SummaryPolishTests.test_non_ascii_name_round_trips) ... ok
 test_nothing_to_do_is_one_sentence (test_output.SummaryPolishTests.test_nothing_to_do_is_one_sentence) ... ok
+test_on_track_candidates_are_named_with_days_waited (test_output.SummaryPolishTests.test_on_track_candidates_are_named_with_days_waited) ... ok
 test_row_without_disposition_is_counted_and_flagged (test_output.SummaryPolishTests.test_row_without_disposition_is_counted_and_flagged) ... ok
 test_rules_follow_changed_settings (test_output.SummaryPolishTests.test_rules_follow_changed_settings) ... ok
 test_rules_table_comes_from_settings (test_output.SummaryPolishTests.test_rules_table_comes_from_settings) ... ok
@@ -177,6 +180,6 @@ test_reason_and_action_come_from_config (test_rules.ThresholdTest.test_reason_an
 test_default_rule_and_one_issue_per_status (test_rules.UnknownStatusTest.test_default_rule_and_one_issue_per_status) ... ok
 
 ----------------------------------------------------------------------
-Ran 177 tests in 2.511s
+Ran 180 tests in 2.503s
 
 OK

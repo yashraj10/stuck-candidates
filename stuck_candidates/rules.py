@@ -178,9 +178,9 @@ def _conflict_issue(old: Row, kept: Row, no_email: set[int], filled: set[int]) -
     return Issue(
         old.line, "status_conflict",
         " ".join([
-            f"{_who(kept)} has two statuses for {_job(kept)}: '{old.status or 'no status'}' on "
-            f"{_day(old.status_date)} (row {old.line}) and '{kept.status or 'no status'}' on "
-            f"{_day(kept.status_date)} (row {kept.line}); {why}, '{kept.status or 'no status'}'.",
+            f"{_who(kept)} has two statuses for {_job(kept)}: '{old.status or 'no status'}' "
+            f"{_dated(old.status_date)} (row {old.line}) and '{kept.status or 'no status'}' "
+            f"{_dated(kept.status_date)} (row {kept.line}); {why}, '{kept.status or 'no status'}'.",
             *notes,
         ]),
     )
@@ -271,6 +271,10 @@ def _who(row: Row) -> str:
 
 def _job(row: Row) -> str:
     return row.job_title or "no job title"
+
+
+def _dated(day: Optional[date]) -> str:
+    return f"on {_day(day)}" if day else "with no date"
 
 
 def _day(day: Optional[date]) -> str:

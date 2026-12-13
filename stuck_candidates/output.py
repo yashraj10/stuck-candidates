@@ -16,7 +16,7 @@ from typing import Optional
 from .config import text_key
 from .models import DISPOSITIONS, SKIPPED_LABEL, Result, StuckItem, outcome_label
 from .reader import SKIP_CODES, Issue, Row
-from .rules import DEFAULT_ACTION, candidate_key
+from .rules import DEFAULT_ACTION, _with_first_spellings, candidate_key
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 EML_POLICY = email.policy.default.clone(linesep="\r\n")  # .eml files use CRLF line endings
@@ -53,7 +53,7 @@ class OutputError(Exception):
 
 
 NO_DECISION = "no_decision"  # a row the rules gave no disposition; should not happen, but never hide it
-OPEN_UP_TO = 10   # a "Not on any list" group this long or shorter starts open
+OPEN_UP_TO = 10   # an "Everyone else, and why" group this long or shorter starts open
 LONG_GROUP = 20   # a "Data problems" group longer than this starts collapsed
 
 CSS = """
@@ -239,7 +239,7 @@ def _summary(
             parts += [f"<h3>{escape(manager)} ({len(items)})</h3>", _items_table(items, show_job=True)]
 
     parts += ['<section id="data-problems"><h2>Data problems</h2>', _issues_html(issues), "</section>"]
-    parts += ["<h2>Not on any list, and why</h2>", _left_out_html(result, rows)]
+    parts += ["<h2>Everyone else, and why</h2>", _left_out_html(result, rows)]
     parts.append(_rules_html(config))
     return _page(f"Stuck candidates: {source_name}", "\n".join(parts))
 
@@ -335,24 +335,33 @@ def _issues_html(issues: list[Issue]) -> str:
 
 
 def _left_out_html(result: Result, rows: list[Row]) -> str:
-    """Every row that is neither stuck nor on track, named, grouped by why it is on no list."""
+    """Every row that is not stuck, named and grouped by outcome; on-track rows also show the days waited.
+
+    Names, jobs and statuses are spelt as on the row that was kept, as in the drafts.
+    """
+    if not rows:
+        return "<p>None.</p>"
     groups: dict[str, list[Row]] = {}
-    for row in rows:
+    for row in _with_first_spellings(rows):
         disposition = result.dispositions.get(row.line, NO_DECISION)
-        if disposition not in ("stuck", "on_track"):
+        if disposition != "stuck":
             groups.setdefault(disposition, []).append(row)
     if not groups:
-        return "<p>Every row is either stuck or on track.</p>"
+        return "<p>Nobody else: every candidate is on a stuck list above.</p>"
     parts = []
     for disposition in _ordered(groups):
         group = groups[disposition]
+        on_track = disposition == "on_track"
         body = "".join(
             "<tr>" + "".join(f"<td>{escape(c)}</td>" for c in (
                 row.name or row.email, row.job_title or "No job title", row.status or "No status", str(row.line),
+                *([str((result.as_of - row.status_date).days) if row.status_date else ""] if on_track else []),
             )) + "</tr>"
             for row in group
         )
-        table = f"<table><tr><th>Candidate</th><th>Job</th><th>Status</th><th>Spreadsheet row</th></tr>{body}</table>"
+        head = "<th>Candidate</th><th>Job</th><th>Status</th><th>Spreadsheet row</th>"
+        head += "<th>Days waited</th>" if on_track else ""
+        table = f"<table><tr>{head}</tr>{body}</table>"
         parts.append(_details(f"{outcome_label(disposition)}: {len(group)}", table, open_=len(group) <= OPEN_UP_TO))
     return "\n".join(parts)
 

@@ -62,6 +62,16 @@ class DuplicateCandidatesTest(PipelineTestCase):
         self.assertEqual(run.result.dispositions, {2: "stuck", 3: "duplicate", 4: "duplicate", 5: "superseded", 6: "on_track"})
         self.assertEqual(run.drafts["email-jo-park.eml"].count("- Amy Fox"), 1)
 
+    def test_copies_shown_with_the_kept_rows_spelling(self):
+        run = self.run_fixture("duplicates.csv")
+        copies = run.summary.split("<summary>Exact copy of another row: 2</summary>")[1].split("</details>")[0]
+        self.assertIn("<tr><td>Amy Fox</td><td>Plumber</td><td>Offer Sent</td><td>4</td></tr>", copies)
+        self.assertNotIn("plumber", copies)
+
+    def test_sample_names_on_track_candidates(self):
+        run = self.run_file(ROOT / "data" / "sample_export.csv")
+        self.assertIn("<details><summary>On track: 14</summary>", run.summary)  # more than 10, so folded
+
 
 class SamePersonTwoJobsTest(PipelineTestCase):
     """Not a data problem, so there is no issue code: each draft names the other job instead."""
