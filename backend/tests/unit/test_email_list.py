@@ -72,27 +72,28 @@ class RendererTest(unittest.TestCase):
     def test_one_row_per_candidate_longest_wait_first_across_jobs_no_date_last(self):
         table = Table(self.fragment())
         self.assertEqual(table.rows[0], ["Candidate", "Job", "Waiting", "Why", "Next step"])
-        self.assertEqual([a.get("scope") for a in table.th], ["col"] * 5)
-        names = [r[0].split("\n")[0] for r in table.rows[1:]]
+        self.assertEqual([a.get("scope") for a in table.th], ["col"] * 5 + ["rowgroup"] * 4)  # + a heading per band
+        people = [r for r in table.rows[1:] if len(r) == 5]
+        names = [r[0].split("\n")[0] for r in people]
         # ties (Ed Fox, Flo Gee at 10 days) keep the order they came in
         self.assertEqual(names, ["Ann Bell", "Di Eng", "Ed Fox", "Flo Gee", "Bo Chan", "Cy Dore"])
-        self.assertEqual([r[1] for r in table.rows[1:]], ["Plumber", "Driver", "Driver", "Welder", "Plumber", "Welder"])
+        self.assertEqual([r[1] for r in people], ["Plumber", "Driver", "Driver", "Welder", "Plumber", "Welder"])
 
     def test_cells_hold_the_name_email_also_applying_days_word_reason_and_action(self):
-        rows = {r[0].split("\n")[0]: r for r in Table(self.fragment()).rows[1:]}
+        rows = {r[0].split("\n")[0]: r for r in Table(self.fragment()).rows[1:] if len(r) == 5}
         self.assertEqual(rows["Di Eng"][0].split("\n"),
                          ["Di Eng", "di.eng@example.com", "Also applying for: Plumber (Interview Requested)"])
         self.assertEqual(rows["Ann Bell"][0].split("\n"), ["Ann Bell", "ann.bell@example.com"])
-        # with no default_min_days the limit is 8: 15 days or more is Very late, 8 or more Late, below that Due
+        # the group heading names the band, so a row shows only the days (and why, when there is no date)
         self.assertEqual([rows[n][2] for n in ("Ann Bell", "Ed Fox", "Bo Chan", "Cy Dore")],
-                         ["30 days\nVery late", "10 days\nLate", "3 days\nDue", "No date\ndate missing"])
+                         ["30 days", "10 days", "3 days", "No date\ndate missing"])
         self.assertEqual(rows["Ann Bell"][3:], ["Offer sent, no answer recorded", "Follow up on the offer"])
 
     def test_severity_uses_the_pages_band_colours_and_bold_days(self):
         fragment = self.fragment()
-        for colour, word in (("#b3261e", "Very late"), ("#b4500b", "Late"), ("#8a6100", "Due")):
-            self.assertRegex(fragment, f'<span style="[^"]*color:{colour}[^"]*">{word}</span>')
-        self.assertIn("<b>30 days</b>", fragment)
+        for colour, days in (("#b3261e", "30 days"), ("#b4500b", "10 days"), ("#8a6100", "3 days"),
+                             ("#5d6b6f", "No date")):
+            self.assertRegex(fragment, f'<b style="color:{colour}">{days}</b>')
         self.assertIn("<b>Ann Bell</b>", fragment)
         self.assertIn("background:#0F3833;color:#ffffff", fragment)
         self.assertIn("max-width:680px", fragment)
@@ -100,8 +101,9 @@ class RendererTest(unittest.TestCase):
     def test_greeting_opening_and_made_from_line(self):
         fragment = self.fragment()
         self.assertIn("Hello Dana Wu,", fragment)
-        self.assertIn("6 of your candidates have been waiting longer than they should as of 30 Nov 2026. The longest "
-                      "wait is first.", fragment)
+        self.assertIn("6 of your candidates have been waiting longer than they should as of 30 Nov 2026. The most "
+                      "overdue are first.", fragment)
+        self.assertNotIn("longest wait is first", fragment)
         self.assertIn("This list was made from export.csv on 30 Nov 2026.", fragment)
         self.assertLess(fragment.index("</table>"), fragment.index("This list was made from"))
 
@@ -119,12 +121,109 @@ class RendererTest(unittest.TestCase):
         names = ["Ann Bell", "Di Eng", "Ed Fox", "Flo Gee", "Bo Chan", "Cy Dore"]
         for part in (plain, fragment):
             self.assertEqual([part.index(n) for n in names], sorted(part.index(n) for n in names))
-        self.assertIn("- Di Eng <di.eng@example.com>\n  Job: Driver\n  Waiting: 20 days (Very late)\n"
+        self.assertIn("- Di Eng <di.eng@example.com>\n  Job: Driver\n  Waiting: 20 days\n"
                       "  Why: Offer sent, no answer recorded\n  Next step: Follow up on the offer\n"
                       "  Also applying for: Plumber (Interview Requested)\n", plain.replace("\r\n", "\n"))
         self.assertIn("  Waiting: No date (date missing)", plain)
         self.assertNotIn("\nPlumber\n---", plain.replace("\r\n", "\n"))  # no job headings any more
         self.assertTrue(plain.replace("\r\n", "\n").rstrip().endswith("This list was made from export.csv on 30 Nov 2026."))
+
+
+class SeverityGroupsTest(unittest.TestCase):
+    """The counts strip and one group per severity band, in the table, the plain text and the list page."""
+
+    BANDS = ("Very late", "Late", "Due", "No date")
+
+    def parts(self, result=None):
+        """The plain text and HTML of Dana Wu's draft, and her list page."""
+        result = result or mixed()
+        _, data = drafts_for(result, CONFIG, "export.csv")[0]
+        msg = email.message_from_bytes(data, policy=email.policy.default)
+        plain = msg.get_body(("plain",)).get_content().replace("\r\n", "\n")
+        return plain, msg.get_body(("html",)).get_content(), list_pages_for(result, CONFIG, "export.csv")[0][1]
+
+    def groups(self, fragment):
+        """[(heading, [names])] in table order: a one-cell row is a band heading, a five-cell row a candidate."""
+        found = []
+        for row in Table(fragment).rows[1:]:
+            if len(row) == 1:
+                found.append((row[0], []))
+            else:
+                found[-1][1].append(row[0].split("\n")[0])
+        return found
+
+    def test_counts_strip_matches_each_group_and_sums_to_the_total(self):
+        _, fragment, _ = self.parts()
+        groups = self.groups(fragment)
+        self.assertEqual(groups, [("Very late (2)", ["Ann Bell", "Di Eng"]), ("Late (2)", ["Ed Fox", "Flo Gee"]),
+                                  ("Due (1)", ["Bo Chan"]), ("No date (1)", ["Cy Dore"])])
+        strip = re.search(r'<p[^>]*>((?:<span style="color:#\w+">\d+ [A-Za-z ]+</span>'
+                          r'(?: <span style="color:#5d6b6f">·</span> )?)+)</p>', fragment)
+        self.assertIsNotNone(strip)
+        counts = re.findall(r">(\d+) ([A-Za-z ]+)<", strip.group(1))
+        self.assertEqual(counts, [("2", "Very late"), ("2", "Late"), ("1", "Due"), ("1", "No date")])
+        for (n, band), (heading, names) in zip(counts, groups):
+            self.assertEqual(heading, f"{band} ({n})")
+            self.assertEqual(int(n), len(names))
+        self.assertEqual(sum(int(n) for n, _ in counts), 6)
+        # the strip sits between the opening sentence and the table
+        self.assertLess(fragment.index("most overdue are first"), strip.start())
+        self.assertLessEqual(strip.end(), fragment.index("<table"))
+
+    def test_strip_and_headings_use_the_band_colours(self):
+        _, fragment, _ = self.parts()
+        for colour, band, n in (("#b3261e", "Very late", 2), ("#b4500b", "Late", 2), ("#8a6100", "Due", 1),
+                                ("#5d6b6f", "No date", 1)):
+            self.assertRegex(fragment, f'<span style="color:{colour}">{n} {band}</span>')
+            self.assertRegex(fragment, f'<th colspan="5" scope="rowgroup" style="[^"]*color:{colour}[^"]*">'
+                                       f'{band} \\({n}\\)</th>')
+        self.assertEqual(fragment.count("<table"), 1)  # still one table
+        self.assertEqual(fragment.count('<th scope="col"'), 5)  # with the five columns
+
+    def test_bands_with_no_one_are_left_out(self):
+        result = dana(make_item(make_row(2, "Long Wait", "Dana Wu"), days=30),
+                      make_item(make_row(3, "Short Wait", "Dana Wu"), days=2))
+        plain, fragment, page = self.parts(result)
+        self.assertEqual(self.groups(fragment), [("Very late (1)", ["Long Wait"]), ("Due (1)", ["Short Wait"])])
+        self.assertIn("1 Very late · 1 Due", plain)
+        for part in (plain, fragment, page):
+            self.assertIn("1 Very late · 1 Due", re.sub(r"<[^>]+>", "", part))
+            for missing in ("Late (", "No date (", "0 Late", "0 No date"):
+                self.assertNotIn(missing, part.replace("Very late (", ""))
+
+    def test_group_order_is_fixed_whatever_order_the_rows_come_in(self):
+        result = dana(make_item(dataclasses.replace(make_row(2, "No Date", "Dana Wu"), status_date=None, raw_date=""),
+                                days=None),
+                      make_item(make_row(3, "Is Due", "Dana Wu"), days=1),
+                      make_item(make_row(4, "Is Late", "Dana Wu"), days=9),
+                      make_item(make_row(5, "Very Late", "Dana Wu"), days=40))
+        plain, fragment, _ = self.parts(result)
+        self.assertEqual([h for h, _ in self.groups(fragment)], ["Very late (1)", "Late (1)", "Due (1)", "No date (1)"])
+        headings = [line for line in plain.split("\n") if re.fullmatch(r"(Very late|Late|Due|No date) \(\d+\)", line)]
+        self.assertEqual(headings, ["Very late (1)", "Late (1)", "Due (1)", "No date (1)"])
+
+    def test_plain_text_has_the_counts_line_then_a_heading_per_band_with_the_same_people(self):
+        plain, fragment, page = self.parts()
+        self.assertIn("The most overdue are first.\n\n2 Very late · 2 Late · 1 Due · 1 No date\n\nVery late (2)\n\n"
+                      "- Ann Bell <ann.bell@example.com>\n", plain)
+        self.assertIn("  Also applying for: Plumber (Interview Requested)\n\nLate (2)\n\n- Ed Fox", plain)
+        self.assertIn("  Waiting: 30 days\n", plain)
+        self.assertIn("  Waiting: No date (date missing)\n", plain)
+        for band in ("Very late", "Late", "Due"):
+            self.assertNotIn(f"days ({band})", plain)
+        plain_names = re.findall(r"^- (\S+ \S+)", plain, re.M)
+        self.assertEqual(plain_names, [n for _, names in self.groups(fragment) for n in names])
+        self.assertEqual(self.groups(page), self.groups(fragment))  # the list page is the same table
+
+    def test_gmail_copy_on_the_summary_page_has_the_strip_and_groups(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = mixed()
+            write_outputs(result, [], rows_of(result), Path(tmp), CONFIG, "export.csv")
+            summary = (Path(tmp) / "summary.html").read_text(encoding="utf-8")
+        copy = html.unescape(summary)
+        self.assertIn('2 Very late</span> <span style="color:#5d6b6f">·</span> <span', copy)
+        self.assertIn("Very late (2)</th>", copy)
+        self.assertIn("2 Very late · 2 Late · 1 Due · 1 No date", copy)  # the plain text the copy carries
 
 
 class EscapingTest(unittest.TestCase):

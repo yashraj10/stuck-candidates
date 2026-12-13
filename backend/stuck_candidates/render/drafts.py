@@ -26,6 +26,8 @@ EMAIL_FONT = "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,s
 EMAIL_INK, EMAIL_SOFT, EMAIL_LINE, EMAIL_HEAD = "#1d2b2e", "#5d6b6f", "#d5e3e2", "#0F3833"
 BAND_COLOURS = {"b3": "#b3261e", "b2": "#b4500b", "b1": "#8a6100", "none": EMAIL_SOFT}  # the page's --b3/--b2/--b1
 EMAIL_COLUMNS = ("Candidate", "Job", "Waiting", "Why", "Next step")
+EMAIL_WASH = "#f1f8f8"  # the page's --wash: the band heading rows
+BAND_ORDER = ("b3", "b2", "b1", "none")  # most urgent first: the counts line and the groups
 
 
 def drafts_for(result: Result, config: dict, source_name: str = "the export") -> list[tuple[str, bytes]]:
@@ -90,7 +92,7 @@ def _wording(manager: str, items: list[StuckItem], as_of: date) -> tuple[str, st
     who = f"{n} of your candidates" if people == n else f"{n} applications from {people} of your candidates"
     opening = (
         f"{who} {'has' if n == 1 else 'have'} been waiting longer than they should "
-        f"as of {_day(as_of)}. The longest wait is first."
+        f"as of {_day(as_of)}. The most overdue are first."
     )
     closing = "Please update their status in Discovered once you have acted. Thank you."
     return subject, _one_line(manager), opening, closing
@@ -100,9 +102,12 @@ def _plain_body(manager: str, items: list[StuckItem], as_of: date, config: dict,
     """The plain-text email: the draft's text part, and the text "Write in Gmail" copies. The same candidates in the
     same order as the table in manager_list_html, so the two never disagree."""
     _, name, opening, closing = _wording(manager, items, as_of)
-    lines = [f"Hello {name},", "", opening]
-    for item in _email_order(items):
-        lines += ["", *_plain_item(item, config)]
+    groups = _band_groups(items, config)
+    lines = [f"Hello {name},", "", opening, "", " · ".join(f"{len(g)} {SEVERITY[b]}" for b, g in groups)]
+    for band, group in groups:
+        lines += ["", f"{SEVERITY[band]} ({len(group)})"]
+        for item in group:
+            lines += ["", *_plain_item(item, config)]
     lines += ["", closing, _made_from(source_name, as_of), ""]
     return "\n".join(lines)
 
@@ -120,10 +125,9 @@ def _gmail_link(manager: str, items: list[StuckItem], as_of: date, config: dict)
 def _plain_item(item: StuckItem, config: dict) -> list[str]:
     row = item.row
     who = _one_line(row.name or row.email)
-    days, word = _waiting_words(item, config)
     lines = [f"- {who}" + (f" <{_one_line(row.email)}>" if row.name and row.email else ""),
              f"  Job: {_one_line(row.job_title) or 'No job title'}",
-             f"  Waiting: {days} ({word})",
+             f"  Waiting: {_waiting_plain(item)}",
              f"  Why: {_one_line(item.reason)}",
              f"  Next step: {_one_line(item.action)}"]
     if item.also_applying:
@@ -132,21 +136,30 @@ def _plain_item(item: StuckItem, config: dict) -> list[str]:
 
 
 def manager_list_html(manager: str, items: list[StuckItem], as_of: date, config: dict, source_name: str) -> str:
-    """One manager's list as email-safe HTML: the greeting, one table with a row per stuck candidate (longest wait
-    first, no date last), and where the list came from. Used as the draft's HTML body, the formatted text "Write in
+    """One manager's list as email-safe HTML: the greeting, a line of counts by severity band, one table with a heading
+    row per band (most urgent first) and a row per stuck candidate (longest wait first, no date last), and where the
+    list came from. Used as the draft's HTML body, the formatted text "Write in
     Gmail" copies and the downloadable page. Tables and inline styles only: no classes, links, images or styles
     block, and every value from the file is escaped. With every style stripped it still reads as a table."""
     _, name, opening, closing = _wording(manager, items, as_of)
     cell = f"padding:10px 12px;border-bottom:1px solid {EMAIL_LINE};text-align:left;vertical-align:top"
     head = "".join(f'<th scope="col" style="{cell};background:{EMAIL_HEAD};color:#ffffff;font-weight:600">{h}</th>'
                    for h in EMAIL_COLUMNS)
-    body = "".join(_email_row(item, config, cell) for item in _email_order(items))
+    groups = _band_groups(items, config)
+    strip = f' <span style="color:{EMAIL_SOFT}">·</span> '.join(
+        f'<span style="color:{BAND_COLOURS[b]}">{len(g)} {SEVERITY[b]}</span>' for b, g in groups)
+    body = "".join(
+        f'<tbody><tr><th colspan="5" scope="rowgroup" style="{cell};background:{EMAIL_WASH};color:{BAND_COLOURS[b]};'
+        f'font-weight:700">{SEVERITY[b]} ({len(g)})</th></tr>'
+        + "".join(_email_row(item, config, cell) for item in g) + "</tbody>"
+        for b, g in groups)
     para = "margin:0 0 14px"
     return (
         f'<div style="max-width:680px;font-family:{EMAIL_FONT};font-size:14px;line-height:1.45;color:{EMAIL_INK};'
         f'background:#ffffff"><p style="{para}">Hello {escape(name)},</p><p style="{para}">{escape(opening)}</p>'
+        f'<p style="{para};font-weight:600">{strip}</p>'
         '<table cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:680px;border-collapse:'
-        f'collapse;margin:0 0 16px"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>'
+        f'collapse;margin:0 0 16px"><thead><tr>{head}</tr></thead>{body}</table>'
         f'<p style="{para}">{escape(closing)}</p>'
         f'<p style="margin:0;color:{EMAIL_SOFT};font-size:12px">{escape(_made_from(source_name, as_of))}</p></div>'
     )
@@ -161,12 +174,12 @@ def _email_row(item: StuckItem, config: dict, cell: str) -> str:
     if item.also_applying:
         who.append(f'<span style="{small}">Also applying for: {escape(_one_line(", ".join(item.also_applying)))}'
                    "</span>")
-    days, word = _waiting_words(item, config)
     colour = BAND_COLOURS[_band(item.days, config)]
     cells = (
         "<br>".join(who),
         escape(_one_line(row.job_title) or "No job title"),
-        f'<b>{escape(days)}</b><br><span style="color:{colour};font-size:12px;font-weight:600">{escape(word)}</span>',
+        f'<b style="color:{colour}">{escape(_waiting_days(item))}</b>'
+        + (f'<br><span style="{small}">{escape(waiting(item))}</span>' if item.days is None else ""),
         escape(_one_line(item.reason)),
         escape(_one_line(item.action)),
     )
@@ -178,11 +191,22 @@ def _email_order(items: list[StuckItem]) -> list[StuckItem]:
     return sorted(items, key=lambda i: (i.days is None, -(i.days or 0)))
 
 
-def _waiting_words(item: StuckItem, config: dict) -> tuple[str, str]:
-    """("41 days", "Very late"), or ("No date", why) when the wait cannot be worked out."""
-    if item.days is None:
-        return "No date", waiting(item)
-    return waiting(item), SEVERITY[_band(item.days, config)]
+def _band_groups(items: list[StuckItem], config: dict) -> list[tuple[str, list[StuckItem]]]:
+    """(band, its items longest wait first) for each band with anyone in it, most urgent first. The group heading
+    names the band, so a row shows only the days."""
+    ordered = _email_order(items)
+    groups = [(band, [i for i in ordered if _band(i.days, config) == band]) for band in BAND_ORDER]
+    return [(band, group) for band, group in groups if group]
+
+
+def _waiting_days(item: StuckItem) -> str:
+    """"41 days", or "No date" when the wait cannot be worked out."""
+    return "No date" if item.days is None else waiting(item)
+
+
+def _waiting_plain(item: StuckItem) -> str:
+    """"41 days", or "No date (why)" when the wait cannot be worked out."""
+    return f"No date ({waiting(item)})" if item.days is None else waiting(item)
 
 
 def _made_from(source_name: str, as_of: date) -> str:
