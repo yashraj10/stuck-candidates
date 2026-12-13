@@ -4,89 +4,99 @@ X-Unsent: 1
 X-Stuck-Candidates: draft
 MIME-Version: 1.0
 Content-Type: multipart/alternative;
- boundary="===============2535150405404690200=="
+ boundary="===============3765227016748069880=="
 
---===============2535150405404690200==
+--===============3765227016748069880==
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 
 Hello Dana Wu,
 
 13 of your candidates have been waiting longer than they should as of 30 Nov =
-2026. The longest wait is first.
+2026. The most overdue are first.
+
+6 Very late =C2=B7 4 Late =C2=B7 2 Due =C2=B7 1 No date
+
+Very late (6)
 
 - Kai Lopez <kai.lopez@example.com>
   Job: Office Assistant
-  Waiting: 20 days (Very late)
+  Waiting: 20 days
   Why: Interview scheduled, no update since
   Next step: Confirm the interview happened and update the status
 
 - Ana Kim <ana.kim@example.com>
   Job: Customer Service Rep
-  Waiting: 19 days (Very late)
+  Waiting: 19 days
   Why: Assessment sent, not yet completed
   Next step: Check the assessment was sent and remind the candidate
 
 - Pia Patel <pia.patel@example.com>
   Job: Customer Service Rep
-  Waiting: 19 days (Very late)
+  Waiting: 19 days
   Why: Offer sent, no answer recorded
   Next step: Follow up on the offer
 
 - Nia Brown <nia.brown@example.com>
   Job: Office Assistant
-  Waiting: 18 days (Very late)
+  Waiting: 18 days
   Why: Assessment sent, not yet completed
   Next step: Check the assessment was sent and remind the candidate
 
 - Sam Santos <sam.santos@example.com>
   Job: Office Assistant
-  Waiting: 16 days (Very late)
+  Waiting: 16 days
   Why: Interview scheduled, no update since
   Next step: Confirm the interview happened and update the status
 
 - Dev Garcia <dev.garcia@example.com>
   Job: Customer Service Rep
-  Waiting: 15 days (Very late)
+  Waiting: 15 days
   Why: Offer sent, no answer recorded
   Next step: Follow up on the offer
 
+Late (4)
+
 - Carla Garcia <carla.garcia@example.com>
   Job: Office Assistant
-  Waiting: 12 days (Late)
+  Waiting: 12 days
   Why: Offer sent, no answer recorded
   Next step: Follow up on the offer
 
 - Omar Patel <omar.patel@example.com>
   Job: Office Assistant
-  Waiting: 11 days (Late)
+  Waiting: 11 days
   Why: Finished the assessment but nobody has called
   Next step: Call the candidate
 
 - Tara Lee <tara.lee@example.com>
   Job: Office Assistant
-  Waiting: 11 days (Late)
+  Waiting: 11 days
   Why: Assessment sent, not yet completed
   Next step: Check the assessment was sent and remind the candidate
 
 - Ana Patel <ana.patel@example.com>
   Job: Customer Service Rep
-  Waiting: 9 days (Late)
+  Waiting: 9 days
   Why: Interview scheduled, no update since
   Next step: Confirm the interview happened and update the status
 
+Due (2)
+
 - Ivan Santos <ivan.santos@example.com>
   Job: Office Assistant
-  Waiting: 4 days (Due)
+  Waiting: 4 days
   Why: Finished the assessment but nobody has called
   Next step: Call the candidate
   Also applying for: Plumber (Interview Scheduled)
 
 - Lena Smith <lena.smith@example.com>
   Job: Customer Service Rep
-  Waiting: 3 days (Due)
+  Waiting: 3 days
   Why: Finished the assessment but nobody has called
   Next step: Call the candidate
+
+No date (1)
 
 - Pia Lee <pia.lee@example.com>
   Job: Customer Service Rep
@@ -98,7 +108,7 @@ Hello Dana Wu,
 Please update their status in Discovered once you have acted. Thank you.
 This list was made from sample_export.csv on 30 Nov 2026.
 
---===============2535150405404690200==
+--===============3765227016748069880==
 Content-Type: text/html; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 MIME-Version: 1.0
@@ -111,163 +121,170 @@ padding:16px;background:#ffffff">
 goe UI,Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.45;colo=
 r:#1d2b2e;background:#ffffff"><p style=3D"margin:0 0 14px">Hello Dana Wu,</p>=
 <p style=3D"margin:0 0 14px">13 of your candidates have been waiting longer t=
-han they should as of 30 Nov 2026. The longest wait is first.</p><table cellp=
-adding=3D"0" cellspacing=3D"0" border=3D"0" style=3D"width:100%;max-width:680=
-px;border-collapse:collapse;margin:0 0 16px"><thead><tr><th scope=3D"col" sty=
-le=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;verti=
-cal-align:top;background:#0F3833;color:#ffffff;font-weight:600">Candidate</th=
-><th scope=3D"col" style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2=
-;text-align:left;vertical-align:top;background:#0F3833;color:#ffffff;font-wei=
-ght:600">Job</th><th scope=3D"col" style=3D"padding:10px 12px;border-bottom:1=
-px solid #d5e3e2;text-align:left;vertical-align:top;background:#0F3833;color:=
-#ffffff;font-weight:600">Waiting</th><th scope=3D"col" style=3D"padding:10px =
-12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top;backg=
-round:#0F3833;color:#ffffff;font-weight:600">Why</th><th scope=3D"col" style=
-=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertica=
-l-align:top;background:#0F3833;color:#ffffff;font-weight:600">Next step</th><=
-/tr></thead><tbody><tr><td style=3D"padding:10px 12px;border-bottom:1px solid=
- #d5e3e2;text-align:left;vertical-align:top"><b>Kai Lopez</b><br><span style=
-=3D"color:#5d6b6f;font-size:12px">kai.lopez@example.com</span></td><td style=
-=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertica=
-l-align:top">Office Assistant</td><td style=3D"padding:10px 12px;border-botto=
-m:1px solid #d5e3e2;text-align:left;vertical-align:top"><b>20 days</b><br><sp=
-an style=3D"color:#b3261e;font-size:12px;font-weight:600">Very late</span></t=
-d><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:l=
-eft;vertical-align:top">Interview scheduled, no update since</td><td style=3D=
-"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-a=
-lign:top">Confirm the interview happened and update the status</td></tr><tr><=
-td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left=
-;vertical-align:top"><b>Ana Kim</b><br><span style=3D"color:#5d6b6f;font-size=
-:12px">ana.kim@example.com</span></td><td style=3D"padding:10px 12px;border-b=
-ottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Customer Service =
-Rep</td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-a=
-lign:left;vertical-align:top"><b>19 days</b><br><span style=3D"color:#b3261e;=
-font-size:12px;font-weight:600">Very late</span></td><td style=3D"padding:10p=
-x 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">As=
-sessment sent, not yet completed</td><td style=3D"padding:10px 12px;border-bo=
-ttom:1px solid #d5e3e2;text-align:left;vertical-align:top">Check the assessme=
-nt was sent and remind the candidate</td></tr><tr><td style=3D"padding:10px 1=
-2px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top"><b>Pi=
-a Patel</b><br><span style=3D"color:#5d6b6f;font-size:12px">pia.patel@example=
-.com</span></td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e=
-2;text-align:left;vertical-align:top">Customer Service Rep</td><td style=3D"p=
-adding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-ali=
-gn:top"><b>19 days</b><br><span style=3D"color:#b3261e;font-size:12px;font-we=
-ight:600">Very late</span></td><td style=3D"padding:10px 12px;border-bottom:1=
-px solid #d5e3e2;text-align:left;vertical-align:top">Offer sent, no answer re=
-corded</td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;tex=
-t-align:left;vertical-align:top">Follow up on the offer</td></tr><tr><td styl=
-e=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertic=
-al-align:top"><b>Nia Brown</b><br><span style=3D"color:#5d6b6f;font-size:12px=
-">nia.brown@example.com</span></td><td style=3D"padding:10px 12px;border-bott=
-om:1px solid #d5e3e2;text-align:left;vertical-align:top">Office Assistant</td=
-><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:le=
-ft;vertical-align:top"><b>18 days</b><br><span style=3D"color:#b3261e;font-si=
-ze:12px;font-weight:600">Very late</span></td><td style=3D"padding:10px 12px;=
+han they should as of 30 Nov 2026. The most overdue are first.</p><p style=3D=
+"margin:0 0 14px;font-weight:600"><span style=3D"color:#b3261e">6 Very late</=
+span> <span style=3D"color:#5d6b6f">=C2=B7</span> <span style=3D"color:#b4500=
+b">4 Late</span> <span style=3D"color:#5d6b6f">=C2=B7</span> <span style=3D"c=
+olor:#8a6100">2 Due</span> <span style=3D"color:#5d6b6f">=C2=B7</span> <span =
+style=3D"color:#5d6b6f">1 No date</span></p><table cellpadding=3D"0" cellspac=
+ing=3D"0" border=3D"0" style=3D"width:100%;max-width:680px;border-collapse:co=
+llapse;margin:0 0 16px"><thead><tr><th scope=3D"col" style=3D"padding:10px 12=
+px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top;backgro=
+und:#0F3833;color:#ffffff;font-weight:600">Candidate</th><th scope=3D"col" st=
+yle=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vert=
+ical-align:top;background:#0F3833;color:#ffffff;font-weight:600">Job</th><th =
+scope=3D"col" style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text=
+-align:left;vertical-align:top;background:#0F3833;color:#ffffff;font-weight:6=
+00">Waiting</th><th scope=3D"col" style=3D"padding:10px 12px;border-bottom:1p=
+x solid #d5e3e2;text-align:left;vertical-align:top;background:#0F3833;color:#=
+ffffff;font-weight:600">Why</th><th scope=3D"col" style=3D"padding:10px 12px;=
+border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top;background=
+:#0F3833;color:#ffffff;font-weight:600">Next step</th></tr></thead><tbody><tr=
+><th colspan=3D"5" scope=3D"rowgroup" style=3D"padding:10px 12px;border-botto=
+m:1px solid #d5e3e2;text-align:left;vertical-align:top;background:#f1f8f8;col=
+or:#b3261e;font-weight:700">Very late (6)</th></tr><tr><td style=3D"padding:1=
+0px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">=
+<b>Kai Lopez</b><br><span style=3D"color:#5d6b6f;font-size:12px">kai.lopez@ex=
+ample.com</span></td><td style=3D"padding:10px 12px;border-bottom:1px solid #=
+d5e3e2;text-align:left;vertical-align:top">Office Assistant</td><td style=3D"=
+padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-al=
+ign:top"><b style=3D"color:#b3261e">20 days</b></td><td style=3D"padding:10px=
+ 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Int=
+erview scheduled, no update since</td><td style=3D"padding:10px 12px;border-b=
+ottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Confirm the inter=
+view happened and update the status</td></tr><tr><td style=3D"padding:10px 12=
+px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top"><b>Ana=
+ Kim</b><br><span style=3D"color:#5d6b6f;font-size:12px">ana.kim@example.com<=
+/span></td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;tex=
+t-align:left;vertical-align:top">Customer Service Rep</td><td style=3D"paddin=
+g:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:to=
+p"><b style=3D"color:#b3261e">19 days</b></td><td style=3D"padding:10px 12px;=
 border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Assessmen=
 t sent, not yet completed</td><td style=3D"padding:10px 12px;border-bottom:1p=
 x solid #d5e3e2;text-align:left;vertical-align:top">Check the assessment was =
 sent and remind the candidate</td></tr><tr><td style=3D"padding:10px 12px;bor=
-der-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top"><b>Sam Santo=
-s</b><br><span style=3D"color:#5d6b6f;font-size:12px">sam.santos@example.com<=
-/span></td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;tex=
-t-align:left;vertical-align:top">Office Assistant</td><td style=3D"padding:10=
-px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top"><=
-b>16 days</b><br><span style=3D"color:#b3261e;font-size:12px;font-weight:600"=
->Very late</span></td><td style=3D"padding:10px 12px;border-bottom:1px solid =
-#d5e3e2;text-align:left;vertical-align:top">Interview scheduled, no update si=
-nce</td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-a=
-lign:left;vertical-align:top">Confirm the interview happened and update the s=
-tatus</td></tr><tr><td style=3D"padding:10px 12px;border-bottom:1px solid #d5=
-e3e2;text-align:left;vertical-align:top"><b>Dev Garcia</b><br><span style=3D"=
-color:#5d6b6f;font-size:12px">dev.garcia@example.com</span></td><td style=3D"=
-padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-al=
-ign:top">Customer Service Rep</td><td style=3D"padding:10px 12px;border-botto=
-m:1px solid #d5e3e2;text-align:left;vertical-align:top"><b>15 days</b><br><sp=
-an style=3D"color:#b3261e;font-size:12px;font-weight:600">Very late</span></t=
-d><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:l=
-eft;vertical-align:top">Offer sent, no answer recorded</td><td style=3D"paddi=
-ng:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:t=
-op">Follow up on the offer</td></tr><tr><td style=3D"padding:10px 12px;border=
--bottom:1px solid #d5e3e2;text-align:left;vertical-align:top"><b>Carla Garcia=
-</b><br><span style=3D"color:#5d6b6f;font-size:12px">carla.garcia@example.com=
-</span></td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;te=
-xt-align:left;vertical-align:top">Office Assistant</td><td style=3D"padding:1=
-0px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">=
-<b>12 days</b><br><span style=3D"color:#b4500b;font-size:12px;font-weight:600=
-">Late</span></td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e=
-3e2;text-align:left;vertical-align:top">Offer sent, no answer recorded</td><t=
-d style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;=
-vertical-align:top">Follow up on the offer</td></tr><tr><td style=3D"padding:=
+der-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top"><b>Pia Patel=
+</b><br><span style=3D"color:#5d6b6f;font-size:12px">pia.patel@example.com</s=
+pan></td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-=
+align:left;vertical-align:top">Customer Service Rep</td><td style=3D"padding:=
 10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top"=
-><b>Omar Patel</b><br><span style=3D"color:#5d6b6f;font-size:12px">omar.patel=
-@example.com</span></td><td style=3D"padding:10px 12px;border-bottom:1px soli=
-d #d5e3e2;text-align:left;vertical-align:top">Office Assistant</td><td style=
-=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertica=
-l-align:top"><b>11 days</b><br><span style=3D"color:#b4500b;font-size:12px;fo=
-nt-weight:600">Late</span></td><td style=3D"padding:10px 12px;border-bottom:1=
-px solid #d5e3e2;text-align:left;vertical-align:top">Finished the assessment =
-but nobody has called</td><td style=3D"padding:10px 12px;border-bottom:1px so=
-lid #d5e3e2;text-align:left;vertical-align:top">Call the candidate</td></tr><=
-tr><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:=
-left;vertical-align:top"><b>Tara Lee</b><br><span style=3D"color:#5d6b6f;font=
--size:12px">tara.lee@example.com</span></td><td style=3D"padding:10px 12px;bo=
+><b style=3D"color:#b3261e">19 days</b></td><td style=3D"padding:10px 12px;bo=
+rder-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Offer sent,=
+ no answer recorded</td><td style=3D"padding:10px 12px;border-bottom:1px soli=
+d #d5e3e2;text-align:left;vertical-align:top">Follow up on the offer</td></tr=
+><tr><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-alig=
+n:left;vertical-align:top"><b>Nia Brown</b><br><span style=3D"color:#5d6b6f;f=
+ont-size:12px">nia.brown@example.com</span></td><td style=3D"padding:10px 12p=
+x;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Office =
+Assistant</td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;=
+text-align:left;vertical-align:top"><b style=3D"color:#b3261e">18 days</b></t=
+d><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:l=
+eft;vertical-align:top">Assessment sent, not yet completed</td><td style=3D"p=
+adding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-ali=
+gn:top">Check the assessment was sent and remind the candidate</td></tr><tr><=
+td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left=
+;vertical-align:top"><b>Sam Santos</b><br><span style=3D"color:#5d6b6f;font-s=
+ize:12px">sam.santos@example.com</span></td><td style=3D"padding:10px 12px;bo=
 rder-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Office Assi=
 stant</td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text=
--align:left;vertical-align:top"><b>11 days</b><br><span style=3D"color:#b4500=
-b;font-size:12px;font-weight:600">Late</span></td><td style=3D"padding:10px 1=
-2px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Asses=
-sment sent, not yet completed</td><td style=3D"padding:10px 12px;border-botto=
-m:1px solid #d5e3e2;text-align:left;vertical-align:top">Check the assessment =
-was sent and remind the candidate</td></tr><tr><td style=3D"padding:10px 12px=
-;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top"><b>Ana P=
-atel</b><br><span style=3D"color:#5d6b6f;font-size:12px">ana.patel@example.co=
-m</span></td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;t=
-ext-align:left;vertical-align:top">Customer Service Rep</td><td style=3D"padd=
-ing:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:=
-top"><b>9 days</b><br><span style=3D"color:#b4500b;font-size:12px;font-weight=
-:600">Late</span></td><td style=3D"padding:10px 12px;border-bottom:1px solid =
-#d5e3e2;text-align:left;vertical-align:top">Interview scheduled, no update si=
-nce</td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-a=
-lign:left;vertical-align:top">Confirm the interview happened and update the s=
-tatus</td></tr><tr><td style=3D"padding:10px 12px;border-bottom:1px solid #d5=
-e3e2;text-align:left;vertical-align:top"><b>Ivan Santos</b><br><span style=3D=
-"color:#5d6b6f;font-size:12px">ivan.santos@example.com</span><br><span style=
-=3D"color:#5d6b6f;font-size:12px">Also applying for: Plumber (Interview Sched=
-uled)</span></td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3=
-e2;text-align:left;vertical-align:top">Office Assistant</td><td style=3D"padd=
-ing:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:=
-top"><b>4 days</b><br><span style=3D"color:#8a6100;font-size:12px;font-weight=
-:600">Due</span></td><td style=3D"padding:10px 12px;border-bottom:1px solid #=
-d5e3e2;text-align:left;vertical-align:top">Finished the assessment but nobody=
- has called</td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e=
-2;text-align:left;vertical-align:top">Call the candidate</td></tr><tr><td sty=
+-align:left;vertical-align:top"><b style=3D"color:#b3261e">16 days</b></td><t=
+d style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;=
+vertical-align:top">Interview scheduled, no update since</td><td style=3D"pad=
+ding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align=
+:top">Confirm the interview happened and update the status</td></tr><tr><td s=
+tyle=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;ver=
+tical-align:top"><b>Dev Garcia</b><br><span style=3D"color:#5d6b6f;font-size:=
+12px">dev.garcia@example.com</span></td><td style=3D"padding:10px 12px;border=
+-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Customer Servic=
+e Rep</td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text=
+-align:left;vertical-align:top"><b style=3D"color:#b3261e">15 days</b></td><t=
+d style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;=
+vertical-align:top">Offer sent, no answer recorded</td><td style=3D"padding:1=
+0px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">=
+Follow up on the offer</td></tr></tbody><tbody><tr><th colspan=3D"5" scope=3D=
+"rowgroup" style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-al=
+ign:left;vertical-align:top;background:#f1f8f8;color:#b4500b;font-weight:700"=
+>Late (4)</th></tr><tr><td style=3D"padding:10px 12px;border-bottom:1px solid=
+ #d5e3e2;text-align:left;vertical-align:top"><b>Carla Garcia</b><br><span sty=
+le=3D"color:#5d6b6f;font-size:12px">carla.garcia@example.com</span></td><td s=
+tyle=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;ver=
+tical-align:top">Office Assistant</td><td style=3D"padding:10px 12px;border-b=
+ottom:1px solid #d5e3e2;text-align:left;vertical-align:top"><b style=3D"color=
+:#b4500b">12 days</b></td><td style=3D"padding:10px 12px;border-bottom:1px so=
+lid #d5e3e2;text-align:left;vertical-align:top">Offer sent, no answer recorde=
+d</td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-ali=
+gn:left;vertical-align:top">Follow up on the offer</td></tr><tr><td style=3D"=
+padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-al=
+ign:top"><b>Omar Patel</b><br><span style=3D"color:#5d6b6f;font-size:12px">om=
+ar.patel@example.com</span></td><td style=3D"padding:10px 12px;border-bottom:=
+1px solid #d5e3e2;text-align:left;vertical-align:top">Office Assistant</td><t=
+d style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;=
+vertical-align:top"><b style=3D"color:#b4500b">11 days</b></td><td style=3D"p=
+adding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-ali=
+gn:top">Finished the assessment but nobody has called</td><td style=3D"paddin=
+g:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:to=
+p">Call the candidate</td></tr><tr><td style=3D"padding:10px 12px;border-bott=
+om:1px solid #d5e3e2;text-align:left;vertical-align:top"><b>Tara Lee</b><br><=
+span style=3D"color:#5d6b6f;font-size:12px">tara.lee@example.com</span></td><=
+td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left=
+;vertical-align:top">Office Assistant</td><td style=3D"padding:10px 12px;bord=
+er-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top"><b style=3D"c=
+olor:#b4500b">11 days</b></td><td style=3D"padding:10px 12px;border-bottom:1p=
+x solid #d5e3e2;text-align:left;vertical-align:top">Assessment sent, not yet =
+completed</td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;=
+text-align:left;vertical-align:top">Check the assessment was sent and remind =
+the candidate</td></tr><tr><td style=3D"padding:10px 12px;border-bottom:1px s=
+olid #d5e3e2;text-align:left;vertical-align:top"><b>Ana Patel</b><br><span st=
+yle=3D"color:#5d6b6f;font-size:12px">ana.patel@example.com</span></td><td sty=
 le=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;verti=
-cal-align:top"><b>Lena Smith</b><br><span style=3D"color:#5d6b6f;font-size:12=
-px">lena.smith@example.com</span></td><td style=3D"padding:10px 12px;border-b=
-ottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Customer Service =
-Rep</td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-a=
-lign:left;vertical-align:top"><b>3 days</b><br><span style=3D"color:#8a6100;f=
-ont-size:12px;font-weight:600">Due</span></td><td style=3D"padding:10px 12px;=
-border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Finished =
-the assessment but nobody has called</td><td style=3D"padding:10px 12px;borde=
-r-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Call the candi=
-date</td></tr><tr><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e=
-3e2;text-align:left;vertical-align:top"><b>Pia Lee</b><br><span style=3D"colo=
-r:#5d6b6f;font-size:12px">pia.lee@example.com</span><br><span style=3D"color:=
-#5d6b6f;font-size:12px">Also applying for: Electrician (Assessment Completed)=
-</span></td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;te=
-xt-align:left;vertical-align:top">Customer Service Rep</td><td style=3D"paddi=
-ng:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:t=
-op"><b>No date</b><br><span style=3D"color:#5d6b6f;font-size:12px;font-weight=
-:600">date missing</span></td><td style=3D"padding:10px 12px;border-bottom:1p=
-x solid #d5e3e2;text-align:left;vertical-align:top">Invited to interview but =
-has not booked (status date missing)</td><td style=3D"padding:10px 12px;borde=
-r-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Chase the inte=
-rview booking</td></tr></tbody></table><p style=3D"margin:0 0 14px">Please up=
-date their status in Discovered once you have acted. Thank you.</p><p style=
-=3D"margin:0;color:#5d6b6f;font-size:12px">This list was made from sample_exp=
-ort.csv on 30 Nov 2026.</p></div>
+cal-align:top">Customer Service Rep</td><td style=3D"padding:10px 12px;border=
+-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top"><b style=3D"col=
+or:#b4500b">9 days</b></td><td style=3D"padding:10px 12px;border-bottom:1px s=
+olid #d5e3e2;text-align:left;vertical-align:top">Interview scheduled, no upda=
+te since</td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;t=
+ext-align:left;vertical-align:top">Confirm the interview happened and update =
+the status</td></tr></tbody><tbody><tr><th colspan=3D"5" scope=3D"rowgroup" s=
+tyle=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;ver=
+tical-align:top;background:#f1f8f8;color:#8a6100;font-weight:700">Due (2)</th=
+></tr><tr><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text=
+-align:left;vertical-align:top"><b>Ivan Santos</b><br><span style=3D"color:#5=
+d6b6f;font-size:12px">ivan.santos@example.com</span><br><span style=3D"color:=
+#5d6b6f;font-size:12px">Also applying for: Plumber (Interview Scheduled)</spa=
+n></td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-al=
+ign:left;vertical-align:top">Office Assistant</td><td style=3D"padding:10px 1=
+2px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top"><b st=
+yle=3D"color:#8a6100">4 days</b></td><td style=3D"padding:10px 12px;border-bo=
+ttom:1px solid #d5e3e2;text-align:left;vertical-align:top">Finished the asses=
+sment but nobody has called</td><td style=3D"padding:10px 12px;border-bottom:=
+1px solid #d5e3e2;text-align:left;vertical-align:top">Call the candidate</td>=
+</tr><tr><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-=
+align:left;vertical-align:top"><b>Lena Smith</b><br><span style=3D"color:#5d6=
+b6f;font-size:12px">lena.smith@example.com</span></td><td style=3D"padding:10=
+px 12px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">C=
+ustomer Service Rep</td><td style=3D"padding:10px 12px;border-bottom:1px soli=
+d #d5e3e2;text-align:left;vertical-align:top"><b style=3D"color:#8a6100">3 da=
+ys</b></td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;tex=
+t-align:left;vertical-align:top">Finished the assessment but nobody has calle=
+d</td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-ali=
+gn:left;vertical-align:top">Call the candidate</td></tr></tbody><tbody><tr><t=
+h colspan=3D"5" scope=3D"rowgroup" style=3D"padding:10px 12px;border-bottom:1=
+px solid #d5e3e2;text-align:left;vertical-align:top;background:#f1f8f8;color:=
+#5d6b6f;font-weight:700">No date (1)</th></tr><tr><td style=3D"padding:10px 1=
+2px;border-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top"><b>Pi=
+a Lee</b><br><span style=3D"color:#5d6b6f;font-size:12px">pia.lee@example.com=
+</span><br><span style=3D"color:#5d6b6f;font-size:12px">Also applying for: El=
+ectrician (Assessment Completed)</span></td><td style=3D"padding:10px 12px;bo=
+rder-bottom:1px solid #d5e3e2;text-align:left;vertical-align:top">Customer Se=
+rvice Rep</td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;=
+text-align:left;vertical-align:top"><b style=3D"color:#5d6b6f">No date</b><br=
+><span style=3D"color:#5d6b6f;font-size:12px">date missing</span></td><td sty=
+le=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align:left;verti=
+cal-align:top">Invited to interview but has not booked (status date missing)<=
+/td><td style=3D"padding:10px 12px;border-bottom:1px solid #d5e3e2;text-align=
+:left;vertical-align:top">Chase the interview booking</td></tr></tbody></tabl=
+e><p style=3D"margin:0 0 14px">Please update their status in Discovered once =
+you have acted. Thank you.</p><p style=3D"margin:0;color:#5d6b6f;font-size:12=
+px">This list was made from sample_export.csv on 30 Nov 2026.</p></div>
 </body></html>
 
---===============2535150405404690200==--
+--===============3765227016748069880==--

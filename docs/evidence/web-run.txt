@@ -309,3 +309,11 @@ By hand with python3 stuck.py --serve and the written page (browser pane, 2026-1
   Ann's export <v2>.csv shows its name as text; the browser's network log shows
   POST http://127.0.0.1:8000/check?as_of=2026-11-30 with no file name in the address; "Check another file"
   returns to the upload page.
+
+By hand for prompt 14 (2026-12-13; the sample written with python3 stuck.py data/sample_export.csv --as-of 2026-11-30):
+  - Apple Mail, email-mike-torres.eml: under the opening sentence ("... The most overdue are first.") the counts
+    line "4 Very late · 1 No date" shows in the band colours, then the table with its five column headings, a
+    full-width "Very late (4)" row over Kai Brown, Hana Lee, Rosa Lopez and Lena Lee (19, 18, 18 and 15 days, bold
+    and red), and a "No date (1)" row over Lena Lee's second application ("No date", "date missing" below it).
+  - Web pages for big files are unchanged by the groups (they leave the formatted copies out): the 10,000-row
+    file still gives 3,999,872 bytes and 2,766 list rows, the 12,000-row file 3,630,782 bytes and 2,466 rows.

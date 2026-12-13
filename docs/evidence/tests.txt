@@ -112,6 +112,12 @@ test_greeting_opening_and_made_from_line (tests.unit.test_email_list.RendererTes
 test_one_row_per_candidate_longest_wait_first_across_jobs_no_date_last (tests.unit.test_email_list.RendererTest.test_one_row_per_candidate_longest_wait_first_across_jobs_no_date_last) ... ok
 test_plain_text_lists_the_same_candidates_in_the_same_order (tests.unit.test_email_list.RendererTest.test_plain_text_lists_the_same_candidates_in_the_same_order) ... ok
 test_severity_uses_the_pages_band_colours_and_bold_days (tests.unit.test_email_list.RendererTest.test_severity_uses_the_pages_band_colours_and_bold_days) ... ok
+test_bands_with_no_one_are_left_out (tests.unit.test_email_list.SeverityGroupsTest.test_bands_with_no_one_are_left_out) ... ok
+test_counts_strip_matches_each_group_and_sums_to_the_total (tests.unit.test_email_list.SeverityGroupsTest.test_counts_strip_matches_each_group_and_sums_to_the_total) ... ok
+test_gmail_copy_on_the_summary_page_has_the_strip_and_groups (tests.unit.test_email_list.SeverityGroupsTest.test_gmail_copy_on_the_summary_page_has_the_strip_and_groups) ... ok
+test_group_order_is_fixed_whatever_order_the_rows_come_in (tests.unit.test_email_list.SeverityGroupsTest.test_group_order_is_fixed_whatever_order_the_rows_come_in) ... ok
+test_plain_text_has_the_counts_line_then_a_heading_per_band_with_the_same_people (tests.unit.test_email_list.SeverityGroupsTest.test_plain_text_has_the_counts_line_then_a_heading_per_band_with_the_same_people) ... ok
+test_strip_and_headings_use_the_band_colours (tests.unit.test_email_list.SeverityGroupsTest.test_strip_and_headings_use_the_band_colours) ... ok
 test_core_imports_nothing_from_render_or_web (tests.unit.test_layers.LayersTest.test_core_imports_nothing_from_render_or_web) ... ok
 test_the_check_sees_relative_imports (tests.unit.test_layers.LayersTest.test_the_check_sees_relative_imports) ... ok
 test_also_applying_only_when_present_and_no_score (tests.unit.test_output.GmailTests.test_also_applying_only_when_present_and_no_score) ... ok
@@ -388,6 +394,6 @@ test_reason_and_action_come_from_config (tests.unit.test_rules.ThresholdTest.tes
 test_default_rule_and_one_issue_per_status (tests.unit.test_rules.UnknownStatusTest.test_default_rule_and_one_issue_per_status) ... ok
 
 ----------------------------------------------------------------------
-Ran 386 tests in 8.790s
+Ran 392 tests in 8.866s
 
 OK

@@ -131,7 +131,7 @@ The results are the same summary page as above, with the same two buttons for ea
 
 ## What you get
 
-**One email draft per hiring manager** (`email-dana-wu.eml`, `email-mike-torres.eml`). Each shows that manager's stuck candidates as one table, the longest wait first across all their jobs, with no date last. The columns are Candidate (name, email and any other job they applied for), Job, Waiting (the days and "Very late", "Late", "Due" or "No date"), Why and Next step. The draft also has a plain-text part with the same rows in the same order, for mail programs that do not show tables. It ends by naming the file and date the list was made from.
+**One email draft per hiring manager** (`email-dana-wu.eml`, `email-mike-torres.eml`). Each opens with a line of counts by how overdue the candidates are, most urgent first, such as "4 Very late · 1 No date" (a group with nobody in it is left out). Then comes one table, grouped under a heading row for each group ("Very late (4)", then "Late", "Due" and "No date"), with the longest wait first inside each group. The columns are Candidate (name, email and any other job they applied for), Job, Waiting (the days, in the group's colour), Why and Next step. The draft also has a plain-text part with the same counts line, groups and rows in the same order, for mail programs that do not show tables. It ends by naming the file and date the list was made from.
 
 Here is the plain-text part of Mike Torres's draft from the sample. Lena Lee has two stuck applications with him, so it counts 5 applications from 4 people:
 
@@ -141,23 +141,27 @@ Subject: Stuck candidates: 5 applications from 4 candidates need your attention 
 
 Hello Mike Torres,
 
-5 applications from 4 of your candidates have been waiting longer than they should as of 30 Nov 2026. The longest wait is first.
+5 applications from 4 of your candidates have been waiting longer than they should as of 30 Nov 2026. The most overdue are first.
+
+4 Very late · 1 No date
+
+Very late (4)
 
 - Kai Brown <kai.brown@example.com>
   Job: Plumber
-  Waiting: 19 days (Very late)
+  Waiting: 19 days
   Why: Invited to interview but has not booked
   Next step: Chase the interview booking
 
 - Hana Lee <hana.lee@example.com>
   Job: HVAC Technician
-  Waiting: 18 days (Very late)
+  Waiting: 18 days
   Why: Assessment sent, not yet completed
   Next step: Check the assessment was sent and remind the candidate
 ...
 ```
 
-**One list page per hiring manager** (`list-dana-wu.html`, `list-mike-torres.html`). The same table as the email, as a page on its own, to print or attach. It prints without splitting a candidate across two pages.
+**One list page per hiring manager** (`list-dana-wu.html`, `list-mike-torres.html`). The same counts line and grouped table as the email, as a page on its own, to print or attach. It prints without splitting a candidate across two pages.
 
 **One summary page for you** (`summary.html`). A menu on the left (a bar across the top on a phone) shows the file name and the date it was checked for, then four screens, each with its count: **Stuck**, **Data problems**, **Not stuck** and **Rules**. "Rules" carries a "Changed" tag when the rules in use differ from the settings' own. The browser's back button goes back to the screen before. In the browser version, "Check another file" sits under the file name and takes you back to the upload page.
 
