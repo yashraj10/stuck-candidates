@@ -14,6 +14,8 @@ python3 -m unittest discover -s backend/tests -t backend
 
 `docs/evidence/` holds the test output, the sample run, a run on a file with every problem at once, and large-file timings. Its [README.md](evidence/README.md) maps each messy case to the test that proves it.
 
+`backend/tests/unit/test_docs.py` keeps the top-level README short and plain for the office manager (300 words or fewer, no code blocks, no technical words, the live site's address), and checks that every relative link in `README.md` and `docs/` points at a file and heading that exist.
+
 ## Mutation check
 
 To check that the tests would catch real mistakes, parts of the code were broken on purpose, one at a time, and the tests were run against each break. Every break is caught. The breaks and the tests that catch them are listed in [the evidence README](evidence/README.md#mutation-check) and [the independent review](evidence/independent-review.md).
