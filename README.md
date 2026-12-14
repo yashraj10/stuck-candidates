@@ -7,7 +7,7 @@ Turns this week's Discovered export into a list of candidates who have waited to
 1. Export this week's candidates from Discovered as a CSV file.
 2. Open https://stuck-candidates-seven.vercel.app/, drop the file in and press **Check the file**.
 3. Read the **Stuck** list. Then look at **Data problems** for anything to fix in Discovered.
-4. For each hiring manager under **Drafts to send**: click **Write in Gmail**, then **Open Gmail**. Click in the new message, paste (Cmd+V, or Ctrl+V on Windows), check it and send.
+4. For each hiring manager under **Drafts to send**: click **Write in Gmail**, then **Open Gmail**. Click in the new message, paste (Cmd+V, or Ctrl+V on Windows), check it and send. Using Outlook or Apple Mail instead? Click **Download draft**, open the file, check it and send.
 
 ## If something looks wrong
 
