@@ -31,7 +31,8 @@ frontend/
   styles/                    base.css (every page), upload.css (web pages), list.css (list pages)
   scripts/                   summary.js (screens, filters, rules, Write in Gmail), upload.js
 data/sample_export.csv       the sample export
-docs/                        this file and evidence/ (test output, sample runs, timings)
+docs/                        the technical guides (README.md lists them), this file, and evidence/
+                             (test output, sample runs, timings)
 ```
 
 ## How a file becomes pages

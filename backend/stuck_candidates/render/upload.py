@@ -15,8 +15,8 @@ MAX_KEPT_FILE_BYTES = 1_500_000  # the upload page keeps a file this size or sma
 SAMPLE = Path(__file__).resolve().parents[3] / "data" / "sample_export.csv"  # data/ at the repository root
 SAMPLE_AS_OF = "2026-11-30"
 TOO_BIG = ("The web version takes files up to 4 MB. For a larger file, run the tool on your computer: download it "
-           "from GitHub, then run python3 stuck.py your-export.csv (the README explains each step). It has no size "
-           "limit.")
+           "from GitHub, then run python3 stuck.py your-export.csv (docs/RUN_ON_YOUR_COMPUTER.md explains each "
+           "step). It has no size limit.")
 
 
 def upload_page(config: dict) -> str:

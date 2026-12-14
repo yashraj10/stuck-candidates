@@ -25,8 +25,9 @@ The tool does not crash on blank fields, mixed date formats, duplicates,
 reordered or unknown columns, an empty file or a 10,000-row file. A test proves
 each of these.
 
-It runs from the README on a clean machine in under 10 minutes, with Python
-only and nothing to install.
+It runs from [docs/RUN_ON_YOUR_COMPUTER.md](docs/RUN_ON_YOUR_COMPUTER.md) (the
+README, until the docs were split up) on a clean machine in under 10 minutes,
+with Python only and nothing to install.
 
 ## What "stuck" means
 
